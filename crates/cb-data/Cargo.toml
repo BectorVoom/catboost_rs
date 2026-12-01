@@ -2,6 +2,7 @@
 name = "cb-data"
 version = "0.1.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "Pool, dataset, and quantization layer for catboost-rs (realized in Phase 2)"
 
 [lints]

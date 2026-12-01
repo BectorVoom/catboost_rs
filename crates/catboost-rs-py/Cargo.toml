@@ -2,6 +2,7 @@
 name = "catboost-rs-py"
 version = "0.1.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "PyO3 binding crate exposing the catboost-rs facade as the `catboost_rs` Python module (Phase 8)"
 
 [lints]

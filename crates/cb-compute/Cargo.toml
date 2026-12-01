@@ -2,6 +2,7 @@
 name = "cb-compute"
 version = "0.1.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "Pure-generic compute boundary (R: Runtime / F: Float seam) for catboost-rs (realized in Phase 3)"
 
 [lints]

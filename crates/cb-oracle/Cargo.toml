@@ -2,6 +2,7 @@
 name = "cb-oracle"
 version = "0.1.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "Oracle parity harness: read committed fixtures and compare to actuals at <= 1e-5"
 
 [lints]
