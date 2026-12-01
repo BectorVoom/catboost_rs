@@ -515,8 +515,13 @@ fn erfc_large(ax: f64) -> f64 {
 }
 
 /// Evaluate a polynomial whose `coeffs` are in DESCENDING degree by Horner's
-/// method, without panicking indexing (the iterator fold visits each coefficient
-/// in order). `horner([a,b,c], x) = (a*x + b)*x + c`.
+/// method, without panicking indexing (the loop visits each coefficient in
+/// order). `horner([a,b,c], x) = (a*x + b)*x + c`. This is a polynomial
+/// evaluation, not a summation, so it is not routed through `cb_core::sum_f64`.
 fn horner(coeffs: &[f64], x: f64) -> f64 {
-    coeffs.iter().fold(0.0, |acc, &c| acc * x + c)
+    let mut acc = 0.0;
+    for &c in coeffs {
+        acc = acc * x + c;
+    }
+    acc
 }

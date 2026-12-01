@@ -74,7 +74,7 @@ impl TCtrHistory {
     /// integer sum (not a float reduction).
     #[must_use]
     pub fn total(&self) -> i64 {
-        self.n.iter().sum()
+        self.n.iter().sum::<i64>()
     }
 
     /// Increment the count of `class` by one (`++elem[targetClass]`). A class
@@ -554,14 +554,14 @@ pub fn online_class_prefix(
     target_border_idx: usize,
     ctr_type: crate::ctr::ECtrType,
 ) -> (f64, i64) {
-    let total: i64 = counts.iter().sum();
+    let total = counts.iter().sum::<i64>();
 
     let num = if matches!(ctr_type, crate::ctr::ECtrType::Buckets) {
         counts.get(target_border_idx).copied().unwrap_or(0)
     } else {
-        let head: i64 = (0..=target_border_idx)
+        let head = (0..=target_border_idx)
             .map(|c| counts.get(c).copied().unwrap_or(0))
-            .sum();
+            .sum::<i64>();
         total.saturating_sub(head)
     };
 

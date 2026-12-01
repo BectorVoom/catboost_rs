@@ -14,7 +14,7 @@
 //!    [`PredictionType::Probability`]) — the upstream binary convention.
 
 use catboost_rs::{Loss, PredictionType};
-use numpy::{IntoPyArray, PyArray1, PyArray2, ToPyArray};
+use numpy::{IntoPyArray, PyArray2, ToPyArray};
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 

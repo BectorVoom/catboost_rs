@@ -31,9 +31,12 @@ for dir in "${CORE_DIRS[@]}"; do
     case "$file" in
       *_test.rs) continue ;;
     esac
-    if grep -In 'anyhow' "$file" >/dev/null 2>&1; then
+    # Ignore comment-only lines (`//`, `///`, `//!`): prose that NAMES the ban
+    # (e.g. "no `anyhow`") is not a use of the crate.
+    hits="$(grep -In 'anyhow' "$file" | grep -vE '^[0-9]+:[[:space:]]*//' || true)"
+    if [ -n "$hits" ]; then
       echo "D-14 violation: 'anyhow' referenced in core library code: $file"
-      grep -In 'anyhow' "$file" || true
+      echo "$hits"
       violations=1
     fi
   done < <(grep -RIl --include='*.rs' -e 'anyhow' "$dir" 2>/dev/null || true)

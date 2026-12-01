@@ -161,7 +161,7 @@ fn update_part_props_matches_ordered_serial_f64() {
     // fold is exercised. f64 channel.
     let sizes = [1usize, 5, 32, 33, 64, 100, 7, 50, 0, 3];
     let offsets = offsets_from_sizes(&sizes);
-    let n: usize = sizes.iter().sum();
+    let n = sizes.iter().sum::<usize>();
     let stat = synth_stat_f64(n, 2024);
 
     let dev = run_update_part_props(&stat, &offsets);
@@ -181,7 +181,7 @@ fn update_part_props_matches_ordered_serial_f32() {
     // is the generous f32-vs-f64-baseline bound, NOT the signed-off epsilon).
     let sizes = [3usize, 40, 64, 1, 17, 80];
     let offsets = offsets_from_sizes(&sizes);
-    let n: usize = sizes.iter().sum();
+    let n = sizes.iter().sum::<usize>();
     let stat_f64 = synth_stat_f64(n, 7);
     let stat_f32: Vec<f32> = stat_f64.iter().map(|&v| v as f32).collect();
 

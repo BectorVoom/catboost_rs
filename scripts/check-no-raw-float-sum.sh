@@ -9,6 +9,8 @@
 # `.fold(0.0, +)` family) in non-test Rust source. Two paths are excluded:
 #   * `*_test.rs` — test code may sum freely (it builds expected values).
 #   * `crates/cb-core/src/reduction.rs` — THE sanctioned primitive (D-07).
+# Comment-only lines are ignored. Integer sums must be turbofish-typed
+# (`.sum::<usize>()`) so they are visibly not float sums and do not match.
 # Exits 1 on any violation.
 set -euo pipefail
 
@@ -44,9 +46,13 @@ for dir in "${CORE_DIRS[@]}"; do
       *_test.rs) continue ;;
       "$REDUCTION_PRIMITIVE") continue ;;
     esac
-    if grep -InE "$SUM_PATTERN" "$file" >/dev/null 2>&1; then
+    # Ignore comment-only lines (`//`, `///`, `//!`): prose that NAMES the ban
+    # (e.g. "never a naive `.sum()`") is not a summation. Integer sums must be
+    # written turbofish-typed (`.sum::<usize>()`), which this pattern skips.
+    hits="$(grep -InE "$SUM_PATTERN" "$file" | grep -vE '^[0-9]+:[[:space:]]*//' || true)"
+    if [ -n "$hits" ]; then
       echo "D-08 violation: raw float summation in core library code: $file"
-      grep -InE "$SUM_PATTERN" "$file" || true
+      echo "$hits"
       violations=1
     fi
   done < <(grep -RIlE --include='*.rs' -e "$SUM_PATTERN" "$dir" 2>/dev/null || true)

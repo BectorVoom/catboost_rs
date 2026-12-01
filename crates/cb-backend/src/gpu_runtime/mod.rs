@@ -4762,7 +4762,6 @@ fn resident_phantom_bucket_count(float_leaf_of: &[usize], cat_bucket: &[u32]) ->
         .len()
 }
 
-#[allow(clippy::too_many_arguments)]
 /// Grow ONE oblivious tree under ORDERED boosting, device-resident (FPP-19, T22).
 ///
 /// # What differs from [`grow_oblivious_tree_resident`], and what deliberately does not

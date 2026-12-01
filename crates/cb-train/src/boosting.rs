@@ -4632,7 +4632,6 @@ fn snapshot_scope_ok(
 /// computes OnLearnOnly cardinalities, feeds the REAL cat set to
 /// [`tensor_ctr_candidates`], and materializes a per-candidate combined-projection
 /// online CTR feature column ([`crate::materialize_ctr_feature`]).
-#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 /// `thread_count` entry point: run the whole fit inside a rayon pool of exactly
 /// the requested size, then delegate to the unchanged implementation.
 ///
@@ -4646,7 +4645,7 @@ fn snapshot_scope_ok(
 ///
 /// This CANNOT change the model — see [`ExtraBoostParams::thread_count`]. It only
 /// bounds how many workers the parallel-over-features passes may occupy.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn train_inner<R: Runtime + Sync>(
     runtime: &R,
     feature_values: &[Vec<f32>],

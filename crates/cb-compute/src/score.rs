@@ -264,7 +264,7 @@ pub fn multi_dim_split_score_into(
 /// (`score_calcers.cuh:22-24`). Returned as a `Vec` so the caller folds through the
 /// single sanctioned reduction primitive (D-08).
 fn solar_l2_terms(per_dim_leaves: &[Vec<LeafStats>]) -> Vec<f64> {
-    let mut terms: Vec<f64> = Vec::with_capacity(per_dim_leaves.iter().map(Vec::len).sum());
+    let mut terms: Vec<f64> = Vec::with_capacity(per_dim_leaves.iter().map(Vec::len).sum::<usize>());
     for leaves in per_dim_leaves {
         for &stats in leaves {
             let sum = stats.sum_weighted_delta;
@@ -284,7 +284,7 @@ fn solar_l2_terms(per_dim_leaves: &[Vec<LeafStats>]) -> Vec<f64> {
 /// `adjust = weight>1.0 ? weight/(weight-1.0) : 0.0; adjust*=adjust;
 /// weight>0.0 ? adjust*(-sum*sum)/weight : 0.0`.
 fn loo_l2_terms(per_dim_leaves: &[Vec<LeafStats>]) -> Vec<f64> {
-    let mut terms: Vec<f64> = Vec::with_capacity(per_dim_leaves.iter().map(Vec::len).sum());
+    let mut terms: Vec<f64> = Vec::with_capacity(per_dim_leaves.iter().map(Vec::len).sum::<usize>());
     for leaves in per_dim_leaves {
         for &stats in leaves {
             let sum = stats.sum_weighted_delta;
@@ -310,7 +310,7 @@ fn loo_l2_terms(per_dim_leaves: &[Vec<LeafStats>]) -> Vec<f64> {
 /// `adjust = weight>2.0 ? weight*(weight-2.0)/(weight*weight-3.0*weight+1.0) : 0.0;
 /// weight>0.0 ? adjust*(-sum*sum)/weight : 0.0`.
 fn sat_l2_terms(per_dim_leaves: &[Vec<LeafStats>]) -> Vec<f64> {
-    let mut terms: Vec<f64> = Vec::with_capacity(per_dim_leaves.iter().map(Vec::len).sum());
+    let mut terms: Vec<f64> = Vec::with_capacity(per_dim_leaves.iter().map(Vec::len).sum::<usize>());
     for leaves in per_dim_leaves {
         for &stats in leaves {
             let sum = stats.sum_weighted_delta;

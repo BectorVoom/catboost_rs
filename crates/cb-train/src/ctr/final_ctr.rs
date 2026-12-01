@@ -139,7 +139,7 @@ pub fn build_final_ctr(
             // here). totalSampleCount is the number of accumulated documents
             // (sum of every bucket total).
             table.int_counts = acc.total_counts.clone();
-            table.counter_denominator = acc.total_counts.iter().copied().sum();
+            table.counter_denominator = acc.total_counts.iter().copied().sum::<i64>();
         }
     }
 
