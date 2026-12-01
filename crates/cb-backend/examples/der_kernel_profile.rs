@@ -2,8 +2,8 @@
 //! `bench/perf_param_cpu/KERNEL-DESIGN-PASS.md` §3-§5.
 //!
 //! ```text
-//! cargo run -p cb-backend --release --example der_kernel_profile -- e2e 15
-//! cargo run -p cb-backend --release --example der_kernel_profile -- vec 11
+//! cargo run -p catboost-pure-backend --release --example der_kernel_profile -- e2e 15
+//! cargo run -p catboost-pure-backend --release --example der_kernel_profile -- vec 11
 //! ```
 //!
 //! `e2e` times `CpuBackend::compute_gradients` per loss (what the trainer pays);

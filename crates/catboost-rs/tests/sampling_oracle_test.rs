@@ -17,7 +17,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{
+use catboost_pure::{
     CatBoostBuilder, EBootstrapType, ESamplingFrequency, ESamplingUnit, IngestSource, OwnedColumns,
     Pool,
 };

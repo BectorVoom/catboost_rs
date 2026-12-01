@@ -40,7 +40,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{
+use catboost_pure::{
     CatBoostBuilder, EScoreFunction, IngestSource, LeafMethod, Loss, Model, OwnedColumns, Pool,
     PredictionType,
 };

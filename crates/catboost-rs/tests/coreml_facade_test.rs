@@ -1,4 +1,4 @@
-//! EXPORT-02 (CM-03) facade integration: `catboost_rs::Model::save_coreml` on a
+//! EXPORT-02 (CM-03) facade integration: `catboost_pure::Model::save_coreml` on a
 //! guard-passing model loaded via the already-`pub` `Model::load_cbm` writes a
 //! well-formed `.mlmodel` file, and rejects a categorical/CTR model with the
 //! typed `CatBoostError::CoreMlExport`. Reuses committed `cb-oracle` fixtures
@@ -13,7 +13,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostError, Model};
+use catboost_pure::{CatBoostError, Model};
 
 fn fixture(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

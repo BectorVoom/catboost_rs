@@ -1,16 +1,22 @@
 [package]
-name = "cb-data"
-version = "0.1.0"
-edition = "2021"
-license = "Apache-2.0"
-description = "Pool, dataset, and quantization layer for catboost-rs (realized in Phase 2)"
+name = "catboost-pure-data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pool, data ingestion and quantization for catboost-pure (internal crate)"
+repository.workspace = true
+
+# Published as `catboost-pure-data`; the library keeps its short name so
+# in-workspace code can keep using `cb_data::`.
+[lib]
+name = "cb_data"
 
 [lints]
 workspace = true
 
 [dependencies]
 # NOTE: `anyhow` is intentionally absent (D-14 structural ban). Do not add it.
-cb-core = { path = "../cb-core" }
+cb-core = { package = "catboost-pure-core", version = "0.2.0", path = "../cb-core" }
 thiserror.workspace = true
 arrow.workspace = true
 polars.workspace = true

@@ -1,6 +1,6 @@
 //! Unit tests for [`super`] tensor-CTR projection enumeration, the combined
 //! projection hash fold, and the `max_ctr_complexity` gate (ORD-05). Test names
-//! carry the `projection` substring (the module path) so `cargo test -p cb-train
+//! carry the `projection` substring (the module path) so `cargo test -p catboost-pure-train
 //! projection` selects all of them.
 
 use super::{

@@ -141,7 +141,7 @@ mod device {
         // `TrainedModel` exposes no activation flag, so there is nothing to assert here.
         // Activation is verified OUT OF BAND:
         //
-        //     CB_GPU_PROF=1 cargo test -p cb-train --no-default-features --features rocm \
+        //     CB_GPU_PROF=1 cargo test -p catboost-pure-train --no-default-features --features rocm \
         //         --test device_ordered_fit_test -- --nocapture
         //
         // which must print one line per iteration:

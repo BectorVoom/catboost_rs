@@ -6,7 +6,7 @@
 //! host-prep change can be measured without a Colab/Kaggle round-trip.
 //!
 //! Run (mirror bench/full_param_gpu_speed/bench.py's device-eligible RMSE cell):
-//!   CB_FIT_BENCH=1 CB_GPU_PROF=1 cargo test -p catboost-rs --release \
+//!   CB_FIT_BENCH=1 CB_GPU_PROF=1 cargo test -p catboost-pure --release \
 //!     --no-default-features --features rocm --test fit_full_bench_test -- --nocapture
 //! Emulate the 2-vCPU Colab host with: RAYON_NUM_THREADS=2 taskset -c 0,1 <cmd>.
 //! Knobs: BN (rows, default 1_000_000), BNF (features, 50), BITERS (30), BDEPTH (6),
@@ -23,7 +23,7 @@
     clippy::indexing_slicing
 )]
 
-use catboost_rs::{CatBoostBuilder, EBootstrapType, IngestSource, Loss, OwnedColumns, Pool};
+use catboost_pure::{CatBoostBuilder, EBootstrapType, IngestSource, Loss, OwnedColumns, Pool};
 use std::time::Instant;
 
 fn envn(k: &str, d: usize) -> usize {

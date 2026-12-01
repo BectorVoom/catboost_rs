@@ -14,7 +14,7 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use catboost_rs::{CatBoostBuilder, IngestSource, OwnedColumns, Pool};
+use catboost_pure::{CatBoostBuilder, IngestSource, OwnedColumns, Pool};
 use cb_compute::Loss;
 
 /// A deterministic numeric corpus — no fixture needed, these tests assert

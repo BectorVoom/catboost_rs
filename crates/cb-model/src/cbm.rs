@@ -1218,7 +1218,7 @@ fn derived_cat_width<'a>(splits: impl Iterator<Item = &'a ModelSplit>) -> usize 
 /// unusable through the facade: `needs_cat_columns()` was true while the
 /// declared width said "expects 0", so `Model::cat_columns` rejected the very
 /// pool the model was fit on. The predict-side check treats this value as a
-/// MINIMUM for exactly this reason — see `catboost_rs::Model::cat_columns`.
+/// MINIMUM for exactly this reason — see `catboost_pure::Model::cat_columns`.
 fn decoded_cat_width<'a>(
     trees: &TModelTrees,
     splits: impl Iterator<Item = &'a ModelSplit>,

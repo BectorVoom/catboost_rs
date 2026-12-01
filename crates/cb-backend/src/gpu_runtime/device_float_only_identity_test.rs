@@ -74,7 +74,7 @@ fn packed_cindex_json(words: &[u32], offsets: &[u32], shifts: &[u32], masks: &[u
 /// plan-base SHA:
 ///
 /// ```text
-/// cargo test -p cb-backend --lib gpu_runtime::device_float_only_identity_test -- --ignored
+/// cargo test -p catboost-pure-backend --lib gpu_runtime::device_float_only_identity_test -- --ignored
 /// ```
 ///
 /// `#[ignore]`d so a routine `cargo test` can never rewrite the bytes T29b

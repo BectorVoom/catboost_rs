@@ -1,9 +1,15 @@
 [package]
-name = "cb-compute"
-version = "0.1.0"
-edition = "2021"
-license = "Apache-2.0"
-description = "Pure-generic compute boundary (R: Runtime / F: Float seam) for catboost-rs (realized in Phase 3)"
+name = "catboost-pure-compute"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Backend-generic losses, scoring and leaf estimation for catboost-pure (internal crate)"
+repository.workspace = true
+
+# Published as `catboost-pure-compute`; the library keeps its short name so
+# in-workspace code can keep using `cb_compute::`.
+[lib]
+name = "cb_compute"
 
 [lints]
 workspace = true
@@ -12,8 +18,8 @@ workspace = true
 # D-03: cb-compute is a PURE-GENERIC crate. It MUST NOT depend on `cubecl` or any
 # backend runtime — the concrete runtime is bound only in `cb-backend` (D-02).
 # NOTE: `anyhow` is intentionally absent (D-14 structural ban). Do not add it.
-cb-core = { path = "../cb-core" }
-cb-data = { path = "../cb-data" }
+cb-core = { package = "catboost-pure-core", version = "0.2.0", path = "../cb-core" }
+cb-data = { package = "catboost-pure-data", version = "0.2.0", path = "../cb-data" }
 
 [dev-dependencies]
 # Test-only JSON reader for the depth-6 cross-check fixture (Plan 11-01 Task 2).

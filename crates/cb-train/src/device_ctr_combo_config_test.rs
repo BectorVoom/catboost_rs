@@ -69,7 +69,7 @@
 //!     to the predicate, and a mismatch is now unambiguously a regression.
 //!
 //! Every task that mutates the gate expression runs
-//! `cargo test -p cb-train --lib device_ctr_combo_config_tests`.
+//! `cargo test -p catboost-pure-train --lib device_ctr_combo_config_tests`.
 
 use cb_compute::DeviceCtrAveraging;
 

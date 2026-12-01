@@ -2,6 +2,15 @@
 resolver = "2"
 members = ["crates/*"]
 
+# Shared package metadata. Crates opt in with `<field>.workspace = true`.
+# Published names are `catboost-pure` (public API) and `catboost-pure-*`
+# (internal); `cb-oracle` and `catboost-rs-py` are `publish = false`.
+[workspace.package]
+version    = "0.2.0"
+edition    = "2021"
+license    = "Apache-2.0"
+repository = "https://github.com/BectorVoom/catboost_rs"
+
 # Centralized clippy restriction-lint policy (D-13). Each library crate opts in
 # with `[lints] workspace = true`. These four restriction lints are denied
 # workspace-wide; test code is exempted in-code via

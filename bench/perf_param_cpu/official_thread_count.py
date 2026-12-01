@@ -137,7 +137,7 @@ def main():
 
     print(
         "\nCompare against the Rust cell:\n"
-        "  CB_PERF_BENCH=1 BREPS=%d cargo test -p catboost-rs --release \\\n"
+        "  CB_PERF_BENCH=1 BREPS=%d cargo test -p catboost-pure --release \\\n"
         "    --test perf_param_bench_test thread_count -- --nocapture --test-threads=1"
         % REPS
     )

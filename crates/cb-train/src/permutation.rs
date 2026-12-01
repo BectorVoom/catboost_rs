@@ -70,7 +70,7 @@ use cb_core::TFastRng64;
 
 // Tests live in a dedicated sibling file (source/test separation, CLAUDE.md /
 // AGENTS.md — no test body in this production file), mounted as a child module
-// so `cargo test -p cb-train permutation` selects them.
+// so `cargo test -p catboost-pure-train permutation` selects them.
 #[cfg(test)]
 #[path = "permutation_test.rs"]
 mod tests;

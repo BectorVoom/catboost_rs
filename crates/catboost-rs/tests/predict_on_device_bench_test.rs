@@ -5,7 +5,7 @@
 //!
 //! This is `#[ignore]` by design (SPEC §6 AT-S6): it does NOT run in the default
 //! `cargo test` set. Run it on demand with
-//! `cargo test -p catboost-rs --test predict_on_device_bench_test -- --ignored`.
+//! `cargo test -p catboost-pure --test predict_on_device_bench_test -- --ignored`.
 //! The numeric oracle is the shipped CPU `cb_model::predict_raw` (D-04, read-only);
 //! device accumulation is within-`SCORE_BOUND` of the order-locked `sum_f64`, NOT
 //! bit-exact (D-08).
@@ -18,7 +18,7 @@
 
 use std::time::Instant;
 
-use catboost_rs::{CatBoostBuilder, IngestSource, Loss, Model, OwnedColumns, Pool};
+use catboost_pure::{CatBoostBuilder, IngestSource, Loss, Model, OwnedColumns, Pool};
 
 /// `SCORE_BOUND` under the default `cpu` (f64) backend (score_split.rs:70-73).
 const SCORE_BOUND: f64 = 1e-9;

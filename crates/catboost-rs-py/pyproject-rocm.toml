@@ -50,7 +50,7 @@ build-backend = "maturin"
 # Separate distribution name (D-08). `catboost-rs[rocm]` (cpu pyproject) depends
 # on THIS distribution.
 name = "catboost-rs-rocm"
-version = "0.1.0"
+version = "0.2.0"
 description = "Rust-native CatBoost (ROCm/HIP backend) — scikit-learn-compatible and CatBoost-native Python bindings"
 requires-python = ">=3.12"
 readme = "README.md"

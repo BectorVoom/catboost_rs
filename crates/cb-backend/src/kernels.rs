@@ -3295,7 +3295,7 @@ mod gradient;
 
 // Block-reduce primitive oracle (source/test separation): the self-oracle vs
 // `cb-core::sum_f64` lives in `kernels/reduce.rs`, mounted at `kernels::reduce`
-// so `cargo test -p cb-backend ... kernels::reduce` selects it (D-7.1-09). UNLIKE
+// so `cargo test -p catboost-pure-backend ... kernels::reduce` selects it (D-7.1-09). UNLIKE
 // the cpu-only spike harnesses above, it runs over the generic `SelectedRuntime`,
 // so it builds/runs under EVERY backend (the rocm in-env oracle + wgpu host run).
 #[cfg(test)]
@@ -3313,7 +3313,7 @@ mod shared_memory_cube_independence_test;
 
 // Block-scan primitive oracle (source/test separation): the inclusive/exclusive
 // prefix-sum self-oracle vs a Rust CPU prefix-sum lives in `kernels/scan.rs`,
-// mounted at `kernels::scan` so `cargo test -p cb-backend ... kernels::scan`
+// mounted at `kernels::scan` so `cargo test -p catboost-pure-backend ... kernels::scan`
 // selects it (GPU-01 scan). Runs over the generic `SelectedRuntime`, so it
 // builds/runs under EVERY backend (the rocm in-env oracle + wgpu host run).
 #[cfg(test)]

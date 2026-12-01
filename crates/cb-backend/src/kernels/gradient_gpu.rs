@@ -1195,7 +1195,7 @@ fn cb_compute_is_cubecl_free() {
     // dependency, so the comparison is independent of the device path under test.
     //
     // The AUTHORITATIVE SC-4 gate is the `cargo tree` command run in verification:
-    //   `cargo tree -e features -p cb-compute | grep -ci cubecl`  ==  0
+    //   `cargo tree -e features -p catboost-pure-compute | grep -ci cubecl`  ==  0
     // and `git diff --stat` showing cb-compute/cb-core/cb-model byte-unchanged this
     // phase. This test makes that intent DISCOVERABLE in the oracle file (a
     // programmatic dependency-graph walk from a unit test is awkward and would

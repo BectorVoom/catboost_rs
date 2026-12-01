@@ -12,7 +12,7 @@
 //! a real regression. Run with a real device:
 //!
 //! ```text
-//! cargo test -p cb-backend --no-default-features --features rocm \
+//! cargo test -p catboost-pure-backend --no-default-features --features rocm \
 //!     --lib gpu_runtime::ordered_split_score_test
 //! ```
 //!

@@ -1,5 +1,5 @@
 //! The strict first-wins split tie-break tests (TRAIN-02, Pitfall 1) — the
-//! parity landmine. Mounted at `tree::tie_break` so `cargo test -p cb-train
+//! parity landmine. Mounted at `tree::tie_break` so `cargo test -p catboost-pure-train
 //! tree::tie_break` selects exactly these.
 //!
 //! Equal-gain candidates MUST resolve to the FIRST one in upstream candidate

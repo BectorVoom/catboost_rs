@@ -604,16 +604,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "catboost-rs"
-version = "0.1.0"
+name = "catboost-pure"
+version = "0.2.0"
 dependencies = [
- "cb-backend",
- "cb-compute",
- "cb-core",
- "cb-data",
- "cb-model",
+ "catboost-pure-backend",
+ "catboost-pure-compute",
+ "catboost-pure-core",
+ "catboost-pure-data",
+ "catboost-pure-model",
+ "catboost-pure-train",
  "cb-oracle",
- "cb-train",
  "ndarray",
  "ndarray-npy",
  "rayon",
@@ -622,29 +622,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "catboost-rs-py"
-version = "0.1.0"
-dependencies = [
- "arrow",
- "catboost-rs",
- "cb-core",
- "cb-data",
- "cb-model",
- "numpy",
- "prost",
- "pyo3",
- "pyo3-arrow",
- "rayon",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "cb-backend"
-version = "0.1.0"
+name = "catboost-pure-backend"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
- "cb-compute",
- "cb-core",
+ "catboost-pure-compute",
+ "catboost-pure-core",
  "cubecl",
  "ndarray",
  "ndarray-npy",
@@ -653,27 +636,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "cb-compute"
-version = "0.1.0"
+name = "catboost-pure-compute"
+version = "0.2.0"
 dependencies = [
- "cb-core",
- "cb-data",
+ "catboost-pure-core",
+ "catboost-pure-data",
  "serde_json",
 ]
 
 [[package]]
-name = "cb-core"
-version = "0.1.0"
+name = "catboost-pure-core"
+version = "0.2.0"
 dependencies = [
  "thiserror 2.0.18",
 ]
 
 [[package]]
-name = "cb-data"
-version = "0.1.0"
+name = "catboost-pure-data"
+version = "0.2.0"
 dependencies = [
  "arrow",
- "cb-core",
+ "catboost-pure-core",
  "cb-oracle",
  "ndarray",
  "ndarray-npy",
@@ -683,15 +666,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "cb-model"
-version = "0.1.0"
+name = "catboost-pure-model"
+version = "0.2.0"
 dependencies = [
- "cb-backend",
- "cb-compute",
- "cb-core",
- "cb-data",
+ "catboost-pure-backend",
+ "catboost-pure-compute",
+ "catboost-pure-core",
+ "catboost-pure-data",
+ "catboost-pure-train",
  "cb-oracle",
- "cb-train",
  "flatbuffers",
  "ndarray",
  "ndarray-npy",
@@ -702,39 +685,56 @@ dependencies = [
 ]
 
 [[package]]
-name = "cb-oracle"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "approx",
- "cb-backend",
- "cb-compute",
- "cb-core",
- "cb-data",
- "cb-train",
- "ndarray",
- "ndarray-npy",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "cb-train"
-version = "0.1.0"
+name = "catboost-pure-train"
+version = "0.2.0"
 dependencies = [
  "approx",
- "cb-backend",
- "cb-compute",
- "cb-core",
- "cb-data",
- "cb-model",
+ "catboost-pure-backend",
+ "catboost-pure-compute",
+ "catboost-pure-core",
+ "catboost-pure-data",
+ "catboost-pure-model",
  "cb-oracle",
  "ndarray",
  "ndarray-npy",
  "rayon",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "catboost-rs-py"
+version = "0.2.0"
+dependencies = [
+ "arrow",
+ "catboost-pure",
+ "catboost-pure-core",
+ "catboost-pure-data",
+ "catboost-pure-model",
+ "numpy",
+ "prost",
+ "pyo3",
+ "pyo3-arrow",
+ "rayon",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "cb-oracle"
+version = "0.2.0"
+dependencies = [
+ "anyhow",
+ "approx",
+ "catboost-pure-backend",
+ "catboost-pure-compute",
+ "catboost-pure-core",
+ "catboost-pure-data",
+ "catboost-pure-train",
+ "ndarray",
+ "ndarray-npy",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -772,9 +772,9 @@ checksum = "613afe47fcd5fac7ccf1db93babcb082c5994d996f20b8b159f2ad1658eb5724"
 
 [[package]]
 name = "chacha20"
-version = "0.10.0"
+version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6f8d983286843e49675a4b7a2d174efe136dc93a18d69130dd18198a6c167601"
+checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.0",
@@ -4891,9 +4891,9 @@ dependencies = [
 
 [[package]]
 name = "spin"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5fe4ccb98d9c292d56fec89a5e07da7fc4cf0dc11e156b41793132775d3e591"
+checksum = "023a211cb3138dbc438680b32560ad89f699977624c9f8dbb95a47d5b4c07dd3"
 dependencies = [
  "lock_api",
  "portable-atomic",

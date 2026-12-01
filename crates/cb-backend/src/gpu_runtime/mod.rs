@@ -696,7 +696,7 @@ fn device_supports_u64_atomic_add<R: cubecl::Runtime>(
 /// on a device WORKER thread while the host blocks on the mpsc receive for that unit, so
 /// an ungated launch does not fail — it HANGS, or silently returns the all-zero output
 /// buffer it allocated. Both are far worse than a typed error: the first wedges
-/// `cargo test -p cb-backend`, the second is indistinguishable from a real numerical
+/// `cargo test -p catboost-pure-backend`, the second is indistinguishable from a real numerical
 /// regression. Gate on the advertised capability and surface [`CbError::Unsupported`]
 /// BEFORE the launch, exactly as the sibling `Atomic<u64>` fills already do.
 fn device_supports_channel_atomic_add<R: cubecl::Runtime>(

@@ -9,7 +9,7 @@ fed a byte-identical LCG corpus.
 Reproduce:
 
 ```
-CB_PERF_BENCH=1 BREPS=4 cargo test -p catboost-rs --release \
+CB_PERF_BENCH=1 BREPS=4 cargo test -p catboost-pure --release \
   --test perf_param_bench_test -- --nocapture --test-threads=1
 python bench/perf_param_cpu/official_thread_count.py
 ```

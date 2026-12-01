@@ -145,8 +145,8 @@ against the scalar single-unit launch, and `cpu_runtime_test` gained a padded-ta
 Reproduce (the harness lives in the crate now):
 
 ```
-cargo run -p cb-backend --release --example der_kernel_profile -- e2e 15
-cargo run -p cb-backend --release --example der_kernel_profile -- vec 11
+cargo run -p catboost-pure-backend --release --example der_kernel_profile -- e2e 15
+cargo run -p catboost-pure-backend --release --example der_kernel_profile -- vec 11
 ```
 
 ## 3. Where the time actually went (sampling profile)

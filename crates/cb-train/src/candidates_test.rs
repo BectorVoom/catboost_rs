@@ -4,7 +4,7 @@
 //! constant column (`cardinality <= 1`) skipped — reproducing the upstream
 //! `AddOneHotFeatures` skip predicate `(count > max) || (count <= 1)`
 //! (`greedy_tensor_search.cpp:171-197`). Test names carry the `one_hot_threshold`
-//! substring so the plan's `cargo test -p cb-train one_hot_threshold` selects
+//! substring so the plan's `cargo test -p catboost-pure-train one_hot_threshold` selects
 //! all of them.
 
 use crate::candidates::{

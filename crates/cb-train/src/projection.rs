@@ -44,7 +44,7 @@
 
 // Tests live in a dedicated sibling file (source/test separation, CLAUDE.md /
 // AGENTS.md). Mounted as a CHILD module of `projection` so the canonical filter
-// `cargo test -p cb-train projection` selects them.
+// `cargo test -p catboost-pure-train projection` selects them.
 #[cfg(test)]
 #[path = "projection_test.rs"]
 mod tests;

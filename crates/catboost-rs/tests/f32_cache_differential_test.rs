@@ -5,7 +5,7 @@
 //! model to the same fit WITHOUT it. This differential is the whole safety
 //! argument; if it ever drifts, the cache is silently changing training data.
 
-use catboost_rs::{CatBoostBuilder, IngestSource, Loss, OwnedColumns};
+use catboost_pure::{CatBoostBuilder, IngestSource, Loss, OwnedColumns};
 
 /// Deterministic f32-origin columns (the cache contract's precondition: the f64
 /// pool values are exact f32 round-trips, as the NumPy f32 ingestion guarantees).

@@ -71,7 +71,7 @@ use cb_core::{sum_f64, CbError, CbResult, TFastRng64};
 
 // Tests live in a dedicated sibling file (source/test separation, CLAUDE.md /
 // AGENTS.md — no test body in this production file), mounted as a child module
-// so `cargo test -p cb-train bootstrap` selects them.
+// so `cargo test -p catboost-pure-train bootstrap` selects them.
 #[cfg(test)]
 #[path = "bootstrap_test.rs"]
 mod tests;

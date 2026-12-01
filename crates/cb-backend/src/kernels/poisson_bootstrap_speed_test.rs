@@ -31,7 +31,7 @@
 //!
 //! # Why this test is `#[ignore]`d (measured 2026-08-07, gfx1151)
 //!
-//! It needs an UNCONTENDED device, and a package-wide `cargo test -p cb-backend --lib`
+//! It needs an UNCONTENDED device, and a package-wide `cargo test -p catboost-pure-backend --lib`
 //! does not provide one: ~260 tests share the GPU, and the default harness runs them on
 //! as many threads as there are cores. The kernel is fine — the measurement is not:
 //!
@@ -62,7 +62,7 @@
 //! what it claims. `run_device_tests.sh` does this; by hand it is:
 //!
 //! ```text
-//! cargo test -p cb-backend --no-default-features --features rocm \
+//! cargo test -p catboost-pure-backend --no-default-features --features rocm \
 //!     --lib kernels::poisson_bootstrap_speed_test -- --ignored --nocapture
 //! ```
 //!

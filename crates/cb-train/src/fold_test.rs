@@ -1,7 +1,7 @@
 //! Unit tests for the TFold body/tail prefix state machine and multi-permutation
 //! fold creation ([`crate::fold`]).
 //!
-//! Test names embed `fold_prefix` so `cargo test -p cb-train fold_prefix`
+//! Test names embed `fold_prefix` so `cargo test -p catboost-pure-train fold_prefix`
 //! selects the boundary lock (the plan's verify command), alongside the
 //! fold-count and fold-creation locks.
 

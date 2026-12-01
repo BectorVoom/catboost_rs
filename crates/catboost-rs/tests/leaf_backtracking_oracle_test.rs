@@ -33,7 +33,9 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostBuilder, IngestSource, LeafEstimationBacktracking, OwnedColumns, Pool};
+use catboost_pure::{
+    CatBoostBuilder, IngestSource, LeafEstimationBacktracking, OwnedColumns, Pool,
+};
 use cb_compute::Loss;
 use ndarray::{Array1, Array2};
 use ndarray_npy::read_npy;

@@ -37,7 +37,7 @@ Only the end-to-end *speed* claim is pending.
 
 ```bash
 # correctness on local hardware first
-cargo test -p cb-train --no-default-features --features rocm --test device_one_hot_parity_test
+cargo test -p catboost-pure-train --no-default-features --features rocm --test device_one_hot_parity_test
 
 # then a Colab T4
 ~/.local/bin/colab new -s onehot-speed --gpu T4

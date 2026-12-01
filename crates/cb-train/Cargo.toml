@@ -1,9 +1,15 @@
 [package]
-name = "cb-train"
-version = "0.1.0"
-edition = "2021"
-license = "Apache-2.0"
-description = "Gradient-boosting training loop for catboost-rs (realized in Phase 3)"
+name = "catboost-pure-train"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Gradient-boosting training loop for catboost-pure (internal crate)"
+repository.workspace = true
+
+# Published as `catboost-pure-train`; the library keeps its short name so
+# in-workspace code can keep using `cb_train::`.
+[lib]
+name = "cb_train"
 
 [lints]
 workspace = true
@@ -24,19 +30,19 @@ wgpu-msl = ["wgpu", "cb-backend/wgpu-msl"]
 
 [dependencies]
 # NOTE: `anyhow` is intentionally absent (D-14 structural ban). Do not add it.
-cb-core = { path = "../cb-core" }
-cb-data = { path = "../cb-data" }
-cb-compute = { path = "../cb-compute" }
+cb-core = { package = "catboost-pure-core", version = "0.2.0", path = "../cb-core" }
+cb-data = { package = "catboost-pure-data", version = "0.2.0", path = "../cb-data" }
+cb-compute = { package = "catboost-pure-compute", version = "0.2.0", path = "../cb-compute" }
 # default-features = false: backend selection is forwarded through the [features]
 # block above, never pinned to cpu via cb-backend's own default (Phase 8).
-cb-backend = { path = "../cb-backend", default-features = false }
+cb-backend = { package = "catboost-pure-backend", version = "0.2.0", path = "../cb-backend", default-features = false }
 # Phase-21 PERF-03: data-parallel per-feature histogram build + border scoring in
 # the grow loop (`tree.rs`). NOT added to cb-compute (D-03 pure-generic boundary).
 rayon.workspace = true
 # ORCH-03 (training snapshot / resume): the snapshot DTO's serde derives and the
 # JSON codec live in PRODUCTION code (`src/snapshot.rs`), so BOTH must be normal
 # dependencies. `serde_json` was previously a DEV-ONLY entry below — a dev-dep is
-# invisible to `cargo build -p cb-train` (the crate's library build) and to every
+# invisible to `cargo build -p catboost-pure-train` (the crate's library build) and to every
 # downstream crate, so leaving it there would compile under `cargo test` and fail
 # the library build. Both are pinned at the workspace root.
 serde.workspace = true
@@ -54,7 +60,7 @@ cb-oracle = { path = "../cb-oracle" }
 # default-features = false: prevents this dev-dep re-enabling cb-backend's default
 # `cpu` (via cb-model -> cb-train -> cb-backend) and unifying cpu+rocm under a
 # workspace `cargo test --features rocm` (WR-03 feature-unification landmine).
-cb-model = { path = "../cb-model", default-features = false }
+cb-model = { package = "catboost-pure-model", path = "../cb-model", default-features = false }
 approx.workspace = true
 ndarray.workspace = true
 ndarray-npy.workspace = true

@@ -35,7 +35,7 @@ use std::sync::OnceLock;
 
 // Tests live in a dedicated sibling file (source/test separation, CLAUDE.md —
 // no test body in this production file), mounted as a child module so
-// `cargo test -p cb-train fast_approx` selects them.
+// `cargo test -p catboost-pure-train fast_approx` selects them.
 #[cfg(test)]
 #[path = "fast_approx_test.rs"]
 mod tests;

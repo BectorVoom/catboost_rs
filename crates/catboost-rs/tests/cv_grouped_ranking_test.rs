@@ -1,4 +1,4 @@
-//! ORCH-01-S5 (AT-S5c): the FULL `catboost_rs::cv` pipeline runs on GROUPED
+//! ORCH-01-S5 (AT-S5c): the FULL `catboost_pure::cv` pipeline runs on GROUPED
 //! folds with a RANKING metric (NDCG) without tripping `eval_grouped`'s
 //! non-contiguous-`group_id` rejection, and returns correctly-shaped
 //! `test-NDCG-mean`/`-std` + `train-NDCG-mean`/`-std` columns.
@@ -16,7 +16,7 @@
     clippy::indexing_slicing
 )]
 
-use catboost_rs::{cv, CatBoostBuilder, IngestSource, OwnedColumns, Pool};
+use catboost_pure::{cv, CatBoostBuilder, IngestSource, OwnedColumns, Pool};
 
 /// A small grouped ranking Pool: 4 groups × 3 rows (contiguous `group_id`),
 /// 2 float features, graded relevance labels in {0,1,2}.

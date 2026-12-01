@@ -86,7 +86,7 @@ fn one_hot_params(depth: usize, iterations: usize, one_hot_max_size: u32) -> Boo
 fn device_one_hot_parity_skips_without_a_device() {
     println!(
         "[T28] SKIP device one-hot parity: `GpuBackend` is not compiled under the cpu/wgpu \
-         features. Run with: cargo test -p cb-train --no-default-features --features rocm \
+         features. Run with: cargo test -p catboost-pure-train --no-default-features --features rocm \
          --test device_one_hot_parity_test"
     );
 }

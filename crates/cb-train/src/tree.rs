@@ -85,8 +85,8 @@ use crate::fold::{body_sum_weights, body_tail_segments};
 
 // Tests live in dedicated sibling files (source/test separation, CLAUDE.md /
 // AGENTS.md — no test body in this production file). Mounted as CHILD modules of
-// `tree` so the canonical filters select them: `cargo test -p cb-train tree::`
-// selects all tree tests; `cargo test -p cb-train tree::tie_break` selects the
+// `tree` so the canonical filters select them: `cargo test -p catboost-pure-train tree::`
+// selects all tree tests; `cargo test -p catboost-pure-train tree::tie_break` selects the
 // Pitfall-1 tie-break tests (mounted at `tree::tie_break`).
 #[cfg(test)]
 #[path = "tree_test.rs"]

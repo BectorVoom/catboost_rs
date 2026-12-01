@@ -63,7 +63,7 @@ Rejections are discovered on the GPU box and reported with their real message.
 
 ```bash
 # 1. correctness on local hardware first
-cargo test -p cb-train --no-default-features --features rocm \
+cargo test -p catboost-pure-train --no-default-features --features rocm \
     --test string_param_device_routing_test
 
 # 2. review the grid without a GPU

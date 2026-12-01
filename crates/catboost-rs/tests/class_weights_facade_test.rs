@@ -29,7 +29,7 @@
     clippy::indexing_slicing
 )]
 
-use catboost_rs::{AutoClassWeights, CatBoostBuilder, IngestSource, Loss, OwnedColumns, Pool};
+use catboost_pure::{AutoClassWeights, CatBoostBuilder, IngestSource, Loss, OwnedColumns, Pool};
 
 const N: usize = 120;
 

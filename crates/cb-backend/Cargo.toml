@@ -1,9 +1,15 @@
 [package]
-name = "cb-backend"
-version = "0.1.0"
-edition = "2021"
-license = "Apache-2.0"
-description = "Sole feature-gated runtime-alias owner for catboost-rs (CubeCL runtime wired in Phase 7)"
+name = "catboost-pure-backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CubeCL kernels and compile-time backend selection for catboost-pure (internal crate)"
+repository.workspace = true
+
+# Published as `catboost-pure-backend`; the library keeps its short name so
+# in-workspace code can keep using `cb_backend::`.
+[lib]
+name = "cb_backend"
 
 [lints]
 workspace = true
@@ -21,8 +27,8 @@ cubecl.workspace = true
 bytemuck.workspace = true
 # cb-backend implements cb-compute's abstract Runtime trait by launching the
 # `#[cube]` kernels (D-03 keeps cubecl OUT of cb-compute, not the reverse).
-cb-compute = { path = "../cb-compute" }
-cb-core = { path = "../cb-core" }
+cb-compute = { package = "catboost-pure-compute", version = "0.2.0", path = "../cb-compute" }
+cb-core = { package = "catboost-pure-core", version = "0.2.0", path = "../cb-core" }
 # Host-side parallelism for the per-fit prep transforms (cindex pack, value-range
 # validation) — order-preserving `par_*` only, so outputs stay byte-identical to the
 # serial loops (GPU round-3 perf pass).

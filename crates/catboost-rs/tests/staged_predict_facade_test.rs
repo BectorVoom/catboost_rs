@@ -1,4 +1,4 @@
-//! SP-03 facade integration: `catboost_rs::Model::staged_predict` narrows a
+//! SP-03 facade integration: `catboost_pure::Model::staged_predict` narrows a
 //! `Pool` to float columns, delegates to `cb_model::predict_raw_staged`, applies
 //! `None` defaults, guards non-scalar/non-oblivious/CTR models, and maps a
 //! wrong-width pool to `FeatureMismatch`. Exercised through the PUBLISHED facade.
@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostError, IngestSource, Model, OwnedColumns, Pool};
+use catboost_pure::{CatBoostError, IngestSource, Model, OwnedColumns, Pool};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 
@@ -103,7 +103,7 @@ fn staged_predict_rejects_non_scalar_oblivious() {
 /// one-hot split failed — no error, plausible numbers, entirely wrong.
 #[test]
 fn staged_predict_rejects_a_one_hot_model() {
-    use catboost_rs::{CatBoostBuilder, Loss};
+    use catboost_pure::{CatBoostBuilder, Loss};
 
     let n = 40_usize;
     let label: Vec<f64> = (0..n).map(|i| (i % 2) as f64).collect();

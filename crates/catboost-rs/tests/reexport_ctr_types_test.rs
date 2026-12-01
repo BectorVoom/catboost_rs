@@ -1,11 +1,11 @@
 //! F07 — the CTR knob types are reachable from the published crate alone.
 //!
 //! This is an INTEGRATION target, so it compiles as a SEPARATE crate: it can
-//! only name what `catboost_rs` actually re-exports. If `ECtrType` or
+//! only name what `catboost_pure` actually re-exports. If `ECtrType` or
 //! `CounterCalcMethod` were reachable only via `cb_train`, an external caller
 //! could name `CatBoostBuilder::simple_ctr` but not construct its argument.
 
-use catboost_rs::{CatBoostBuilder, CounterCalcMethod, ECtrType};
+use catboost_pure::{CatBoostBuilder, CounterCalcMethod, ECtrType};
 
 #[test]
 fn ctr_knob_types_are_nameable_from_the_published_crate() {

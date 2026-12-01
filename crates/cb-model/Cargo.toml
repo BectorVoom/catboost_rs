@@ -1,9 +1,15 @@
 [package]
-name = "cb-model"
-version = "0.1.0"
-edition = "2021"
-license = "Apache-2.0"
-description = "Model serialization and SHAP for catboost-rs (realized in Phase 4)"
+name = "catboost-pure-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Model application, serialization, SHAP and export for catboost-pure (internal crate)"
+repository.workspace = true
+
+# Published as `catboost-pure-model`; the library keeps its short name so
+# in-workspace code can keep using `cb_model::`.
+[lib]
+name = "cb_model"
 
 [lints]
 workspace = true
@@ -24,13 +30,13 @@ wgpu-msl = ["wgpu", "cb-train/wgpu-msl"]
 
 [dependencies]
 # NOTE: `anyhow` is intentionally absent (D-14 structural ban). Do not add it.
-cb-core = { path = "../cb-core" }
+cb-core = { package = "catboost-pure-core", version = "0.2.0", path = "../cb-core" }
 # default-features = false: backend selection is forwarded through the [features]
 # block above, never pinned to cpu via cb-train's own default (Phase 8).
-cb-train = { path = "../cb-train", default-features = false }
+cb-train = { package = "catboost-pure-train", version = "0.2.0", path = "../cb-train", default-features = false }
 # Categorical hashing single source (calc_cat_feature_hash) for CTR projection
 # at inference — NEVER a model's stored ctr_data hash_map (D Carried-Forward).
-cb-data = { path = "../cb-data" }
+cb-data = { package = "catboost-pure-data", version = "0.2.0", path = "../cb-data" }
 # flatc-generated FlatBuffers bindings runtime (D-01). 25.12.19 reads schemas
 # authored for the vendored flatc 24.3.25 (wire format is version-stable;
 # RESEARCH A1). Vetted OK in the Package Legitimacy Audit.
@@ -62,9 +68,9 @@ cb-oracle = { path = "../cb-oracle" }
 # rocm into the build graph and silently force SelectedRuntime back to CpuRuntime
 # (WR-03 / the feature-unification landmine). The backend is selected through this
 # crate's own [features] passthrough instead.
-cb-backend = { path = "../cb-backend", default-features = false }
+cb-backend = { package = "catboost-pure-backend", path = "../cb-backend", default-features = false }
 # …and the Loss / LeafMethod / EScoreFunction enums for the BoostParams literal.
 # cb-train is already a NORMAL dependency above; these are dev-only.
-cb-compute = { path = "../cb-compute" }
+cb-compute = { package = "catboost-pure-compute", path = "../cb-compute" }
 ndarray.workspace = true
 ndarray-npy.workspace = true

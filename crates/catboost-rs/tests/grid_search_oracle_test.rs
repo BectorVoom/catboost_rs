@@ -1,5 +1,5 @@
-//! ORCH-02-S3 (AT-S3a/b): the published facade `catboost_rs::grid_search`
-//! decomposes into `catboost_rs::cv` per candidate + the documented argbest
+//! ORCH-02-S3 (AT-S3a/b): the published facade `catboost_pure::grid_search`
+//! decomposes into `catboost_pure::cv` per candidate + the documented argbest
 //! selection — a SELF-CONSISTENCY oracle (same seams ⇒ machine precision) on
 //! the frozen `cb-oracle/fixtures/cv/` corpus. No NEW fixtures: the three
 //! candidates differ only in `depth ∈ {2,4,6}`, cross-validated over the same
@@ -13,7 +13,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{
+use catboost_pure::{
     cv, grid_search, randomized_search, CatBoostBuilder, EBootstrapType, ErrorScore, IngestSource,
     OwnedColumns, Pool,
 };

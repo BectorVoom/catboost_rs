@@ -29,7 +29,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{
+use catboost_pure::{
     CatBoostBuilder, EBoostingType, EBootstrapType, EGrowPolicy, IngestSource, OwnedColumns, Pool,
 };
 use cb_compute::{EScoreFunction, LeafMethod, Loss};

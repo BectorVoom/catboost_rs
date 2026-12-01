@@ -219,7 +219,7 @@ fn nonmean_ctr_cbm_bytes_match_the_frozen_baseline() {
     let expected = std::fs::read(&baseline_path).unwrap_or_else(|e| {
         panic!(
             "frozen baseline missing at {} ({e}). Capture it FIRST, BEFORE any W4 \
-             codec change: cargo test -p cb-model --test ctr_nonmean_byte_identity_test \
+             codec change: cargo test -p catboost-pure-model --test ctr_nonmean_byte_identity_test \
              -- --ignored",
             baseline_path.display()
         )

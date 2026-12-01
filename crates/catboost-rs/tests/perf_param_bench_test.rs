@@ -2,7 +2,7 @@
 //! `thread_count`, `rsm` and `langevin`.
 //!
 //! Run:
-//!   CB_PERF_BENCH=1 cargo test -p catboost-rs --release \
+//!   CB_PERF_BENCH=1 cargo test -p catboost-pure --release \
 //!     --test perf_param_bench_test -- --nocapture --test-threads=1
 //!
 //! Knobs: `BN` (rows, default 200_000), `BNF` (features, 20), `BITERS` (20),
@@ -38,7 +38,7 @@
 
 use std::time::Instant;
 
-use catboost_rs::{CatBoostBuilder, IngestSource, Loss, OwnedColumns, Pool};
+use catboost_pure::{CatBoostBuilder, IngestSource, Loss, OwnedColumns, Pool};
 
 fn envn(k: &str, d: usize) -> usize {
     std::env::var(k)

@@ -32,7 +32,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{
+use catboost_pure::{
     CatBoostBuilder, ECtrHistoryUnit, EFinalCtrComputationMode, IngestSource, OwnedColumns, Pool,
 };
 use cb_compute::Loss;

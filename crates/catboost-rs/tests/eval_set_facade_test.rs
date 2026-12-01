@@ -35,7 +35,7 @@
     clippy::indexing_slicing
 )]
 
-use catboost_rs::{
+use catboost_pure::{
     CatBoostBuilder, EOverfittingDetectorType, EvalMetric, IngestSource, OwnedColumns, Pool,
 };
 

@@ -5792,7 +5792,7 @@ fn train_inner_impl<R: Runtime>(
     //      supported score fn), returning Ok(false) to decline. On the default
     //      CpuBackend this is ALWAYS Ok(false), so the CPU grower runs unchanged and
     //      the per-iteration device branch below is inert (the D-04 invariant the
-    //      `cargo test -p cb-train` suite verifies).
+    //      `cargo test -p catboost-pure-train` suite verifies).
     //
     // The decision is made ONCE here (not per tree): Ok(true) commits the whole fit
     // to the device; a later Ok(None) from a covered fit is a mid-run mix and is

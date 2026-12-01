@@ -46,10 +46,10 @@ use crate::projection::{enumerate_projections, TProjection};
 
 // Tests live in a dedicated sibling file (source/test separation, CLAUDE.md /
 // AGENTS.md — no test body in this production file). Mounted as a CHILD module
-// of `candidates` so the canonical filter `cargo test -p cb-train candidates::`
+// of `candidates` so the canonical filter `cargo test -p catboost-pure-train candidates::`
 // selects them; the boundary tests are reachable via the `one_hot_threshold`
 // substring filter the plan's verify command uses
-// (`cargo test -p cb-train one_hot_threshold`).
+// (`cargo test -p catboost-pure-train one_hot_threshold`).
 #[cfg(test)]
 #[path = "candidates_test.rs"]
 mod tests;

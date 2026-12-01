@@ -6,7 +6,7 @@
 //! CatBoost GPU — had no bench at all. This fills that gap so a device-grow change can
 //! be attributed locally instead of via a Kaggle round-trip.
 //!
-//! Run: CB_OBL_BENCH=1 cargo test -p cb-train --release --no-default-features \
+//! Run: CB_OBL_BENCH=1 cargo test -p catboost-pure-train --release --no-default-features \
 //!        --features rocm --test gpu_oblivious_bench_test -- --nocapture
 //! Add CB_GPU_PROF=1 for per-stage attribution (fill / derive / score / split /
 //! stats_read / leaf_apply_der), which is how the `partition_update` contention

@@ -1,4 +1,4 @@
-//! FSTR-02 facade integration: `catboost_rs::Model::feature_importance_with_data`
+//! FSTR-02 facade integration: `catboost_pure::Model::feature_importance_with_data`
 //! for `LossFunctionChange` maps the model's trained loss name to the matching
 //! Min-optimized `EvalMetric` final-error closure, delegates to
 //! `cb_model::loss_function_change`, and rejects out-of-scope losses with a typed
@@ -14,7 +14,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostError, FeatureImportanceType, Model, OwnedColumns, Pool};
+use catboost_pure::{CatBoostError, FeatureImportanceType, Model, OwnedColumns, Pool};
 use cb_data::ingest::IngestSource;
 use cb_oracle::load_f64_vec;
 use ndarray::Array2;

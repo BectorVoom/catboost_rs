@@ -25,7 +25,9 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostBuilder, IngestSource, LeafEstimationBacktracking, OwnedColumns, Pool};
+use catboost_pure::{
+    CatBoostBuilder, IngestSource, LeafEstimationBacktracking, OwnedColumns, Pool,
+};
 use cb_compute::Loss;
 use ndarray::{Array1, Array2};
 use ndarray_npy::read_npy;
@@ -275,7 +277,7 @@ fn multi_step_with_exact_leaf_is_rejected() {
 fn multi_step_with_a_non_symmetric_grow_policy_is_rejected() {
     let pool = pool_of(load_x("X.npy"), load_y("y.npy"));
     let err = builder(5, LeafEstimationBacktracking::No)
-        .grow_policy(catboost_rs::EGrowPolicy::Depthwise)
+        .grow_policy(catboost_pure::EGrowPolicy::Depthwise)
         .fit(&pool)
         .expect_err("non-symmetric + multi-step must be rejected");
     assert!(err.to_string().contains("leaf_estimation_iterations"));
@@ -286,7 +288,7 @@ fn multi_step_with_a_non_symmetric_grow_policy_is_rejected() {
 fn one_iteration_is_allowed_everywhere_the_gate_refuses_many() {
     let pool = pool_of(load_x("X.npy"), load_y("y.npy"));
     builder(1, LeafEstimationBacktracking::No)
-        .grow_policy(catboost_rs::EGrowPolicy::Depthwise)
+        .grow_policy(catboost_pure::EGrowPolicy::Depthwise)
         .fit(&pool)
         .expect("one leaf iteration must stay allowed under every grow policy");
 }

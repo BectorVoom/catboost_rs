@@ -12,7 +12,7 @@
 //! device tree grows, so `0` means the fit fell back to the CPU grower and
 //! `iterations` means it committed.
 //!
-//! Run with: `cargo test -p cb-train --no-default-features --features rocm \
+//! Run with: `cargo test -p catboost-pure-train --no-default-features --features rocm \
 //!            --test string_param_device_routing_test`
 //! (a blanket `--features rocm` leaves the default `cpu` feature on and
 //! `SelectedRuntime` silently resolves to cubecl-cpu — a false negative).

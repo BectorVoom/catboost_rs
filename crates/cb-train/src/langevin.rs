@@ -211,7 +211,7 @@ pub fn posterior_sampling_shrink_rate(learn_sample_count: usize) -> f64 {
 
 // Tests live in a dedicated sibling file (source/test separation, CLAUDE.md /
 // AGENTS.md — no test body in this production file), mounted as a child module
-// so `cargo test -p cb-train langevin` selects them.
+// so `cargo test -p catboost-pure-train langevin` selects them.
 #[cfg(test)]
 #[path = "langevin_test.rs"]
 mod tests;

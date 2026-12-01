@@ -13,7 +13,7 @@
 # even if it passes standalone.
 #
 # ONE `--test <name>` PER BINARY IS MANDATORY, and it is not a stylistic choice (R-10):
-# a package-wide `cargo test -p cb-train --no-default-features --features rocm` fails
+# a package-wide `cargo test -p catboost-pure-train --no-default-features --features rocm` fails
 # `E0432` because ~52 test files `use cb_backend::CpuBackend;` at module scope, which is
 # not compiled under rocm — the whole run dies before any device test executes. The CTR
 # binaries below are therefore separate `--test` invocations rather than one filtered
@@ -69,7 +69,7 @@ TESTS=(
 
 fail=0
 for t in "${TESTS[@]}"; do
-  out=$(cargo test -p cb-train --no-default-features --features rocm --test "$t" 2>&1)
+  out=$(cargo test -p catboost-pure-train --no-default-features --features rocm --test "$t" 2>&1)
   line=$(printf '%s\n' "$out" | grep -E '^test result:' | head -1)
   if printf '%s\n' "$out" | grep -q 'test result: FAILED\|^error'; then
     echo "FAIL  $t  ${line:-<no result line>}"
@@ -92,7 +92,7 @@ PERF_TESTS=(
 )
 
 for t in "${PERF_TESTS[@]}"; do
-  out=$(cargo test -p cb-backend --no-default-features --features rocm \
+  out=$(cargo test -p catboost-pure-backend --no-default-features --features rocm \
           --lib "$t" -- --ignored --nocapture --test-threads=1 2>&1)
   line=$(printf '%s\n' "$out" | grep -E '^test result:' | head -1)
   if printf '%s\n' "$out" | grep -q 'test result: FAILED\|^error'; then

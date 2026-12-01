@@ -32,15 +32,15 @@ run() {
 }
 
 for t in "${FACADE_TESTS[@]}"; do
-  run cargo test -p catboost-rs --test "$t" -- --test-threads=4
+  run cargo test -p catboost-pure --test "$t" -- --test-threads=4
 done
 
 # feature_border_type lives in cb-data (the binarizer itself).
-run cargo test -p cb-data border_type
-run cargo test -p cb-data nan_mode
+run cargo test -p catboost-pure-data border_type
+run cargo test -p catboost-pure-data nan_mode
 
 # The device-routing pins for the string-param wave.
-run cargo test -p cb-train --test string_param_device_routing_test
+run cargo test -p catboost-pure-train --test string_param_device_routing_test
 
 if [ "$status" -eq 0 ]; then
   echo "ALL STRING-PARAM ORACLES PASSED"

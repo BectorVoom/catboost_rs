@@ -50,7 +50,7 @@ use cb_core::{sum_f64, TFastRng64};
 use crate::permutation::{permutations, shuffle_in_place};
 
 // Tests live in a dedicated sibling file (source/test separation, CLAUDE.md /
-// AGENTS.md), mounted as a child module so `cargo test -p cb-train fold` and
+// AGENTS.md), mounted as a child module so `cargo test -p catboost-pure-train fold` and
 // `... fold_prefix` select them.
 #[cfg(test)]
 #[path = "fold_test.rs"]

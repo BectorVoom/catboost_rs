@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use catboost_rs::{CatBoostBuilder, ECtrType, IngestSource, Loss, OwnedColumns, Pool};
+use catboost_pure::{CatBoostBuilder, ECtrType, IngestSource, Loss, OwnedColumns, Pool};
 use cb_data::stringify_int_category;
 use cb_model::ModelSplit;
 use ndarray::Array2;

@@ -1,4 +1,4 @@
-//! EXPORT-01f facade integration: `catboost_rs::Model::save_onnx` on a
+//! EXPORT-01f facade integration: `catboost_pure::Model::save_onnx` on a
 //! guard-passing model loaded via the already-`pub` `Model::load_cbm` writes
 //! a well-formed ONNX file (AT-01f-1a). Reuses the existing
 //! `model_serde/{regression,binclf}` `.cbm` fixtures already committed under
@@ -14,7 +14,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::Model;
+use catboost_pure::Model;
 
 fn fixture(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))

@@ -10,7 +10,9 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostBuilder, CatBoostError, IngestSource, Loss, Model, OwnedColumns, Pool};
+use catboost_pure::{
+    CatBoostBuilder, CatBoostError, IngestSource, Loss, Model, OwnedColumns, Pool,
+};
 
 /// A scratch path for a save/load round-trip, unique per test name.
 fn scratch(name: &str) -> PathBuf {

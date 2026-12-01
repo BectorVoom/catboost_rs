@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use catboost_rs::{
+use catboost_pure::{
     CatBoostBuilder, CatBoostError, ECtrType, IngestSource, Loss, Model, OwnedColumns, Pool,
 };
 use cb_data::stringify_int_category;

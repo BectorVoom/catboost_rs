@@ -1,4 +1,4 @@
-//! FSTR-03b facade integration: `catboost_rs::Model::partial_dependence` projects
+//! FSTR-03b facade integration: `catboost_pure::Model::partial_dependence` projects
 //! a `Pool` to float columns, delegates to `cb_model::partial_dependence`, and maps
 //! errors — reproducing the committed upstream `catboost==1.2.10` fixtures
 //! (`cb-oracle/fixtures/partial_dependence/`) through the PUBLISHED facade.
@@ -11,7 +11,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostError, Model, OwnedColumns, PdpError, Pool};
+use catboost_pure::{CatBoostError, Model, OwnedColumns, PdpError, Pool};
 use cb_data::ingest::IngestSource;
 use cb_oracle::{assert_abs_close, load_f64_vec};
 use ndarray::Array2;

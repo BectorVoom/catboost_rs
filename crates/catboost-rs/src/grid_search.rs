@@ -5,7 +5,7 @@
 //! seams ([`crate::cv::cv`], [`CatBoostBuilder::fit`],
 //! [`cb_train::parse_metric`], [`cb_train::fisher_yates_permutation`]) and never
 //! re-implements them (D-04 no-regression). It lives in the `catboost-rs` facade
-//! because only the facade can reach `catboost_rs::cv` /
+//! because only the facade can reach `catboost_pure::cv` /
 //! `CatBoostBuilder::fit` / `Model`.
 //!
 //! Selection rule (first slice): the PRIMARY metric is `metrics[0]`; a

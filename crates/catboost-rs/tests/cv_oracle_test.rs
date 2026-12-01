@@ -1,4 +1,4 @@
-//! ORCH-01-S5 (AT-S5): the published facade `catboost_rs::cv` reproduces
+//! ORCH-01-S5 (AT-S5): the published facade `catboost_pure::cv` reproduces
 //! upstream `catboost.cv(pool, params, folds=<fixed>, shuffle=False)`'s
 //! per-iteration `test-`/`train-` RMSE mean/std columns ≤1e-5 on the frozen
 //! `cb-oracle/fixtures/cv/` fixtures.
@@ -25,7 +25,7 @@
 
 use std::path::PathBuf;
 
-use catboost_rs::{cv, CatBoostBuilder, EBootstrapType, IngestSource, OwnedColumns, Pool};
+use catboost_pure::{cv, CatBoostBuilder, EBootstrapType, IngestSource, OwnedColumns, Pool};
 use cb_oracle::{compare_stage, load_f64_vec, Stage};
 use ndarray::{Array1, Array2};
 use ndarray_npy::read_npy;

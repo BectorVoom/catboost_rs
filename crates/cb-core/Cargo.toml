@@ -1,9 +1,15 @@
 [package]
-name = "cb-core"
-version = "0.1.0"
-edition = "2021"
-license = "Apache-2.0"
-description = "Shared error types and core primitives for catboost-rs"
+name = "catboost-pure-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared error types and core primitives for catboost-pure (internal crate)"
+repository.workspace = true
+
+# Published as `catboost-pure-core`; the library keeps its short name so
+# in-workspace code can keep using `cb_core::`.
+[lib]
+name = "cb_core"
 
 [lints]
 workspace = true

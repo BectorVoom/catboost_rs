@@ -52,12 +52,12 @@ pub use cb_model::{FeatureImportanceType, PredictionType};
 pub use cb_model::{PartialDependence, PdpError};
 
 // Re-export the ONNX export error type (EXPORT-01) so callers can match on
-// `catboost_rs::OnnxExportError` sub-variants (via `CatBoostError::Export`)
+// `catboost_pure::OnnxExportError` sub-variants (via `CatBoostError::Export`)
 // entirely through the published crate, mirroring the `PdpError` precedent.
 pub use cb_model::OnnxExportError;
 
 // Re-export the CoreML export error type (EXPORT-02) so callers can match on
-// `catboost_rs::CoreMlExportError` sub-variants (via `CatBoostError::CoreMlExport`)
+// `catboost_pure::CoreMlExportError` sub-variants (via `CatBoostError::CoreMlExport`)
 // entirely through the published crate, mirroring the `OnnxExportError` precedent.
 pub use cb_model::CoreMlExportError;
 

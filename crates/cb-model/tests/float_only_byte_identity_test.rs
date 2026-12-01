@@ -278,7 +278,7 @@ fn float_only_cbm_bytes_match_the_frozen_plan_base_baseline() {
     let expected = std::fs::read(&baseline_path).unwrap_or_else(|e| {
         panic!(
             "frozen baseline missing at {} ({e}). Capture it FIRST, at the plan-base \
-             SHA: cargo test -p cb-model --test float_only_byte_identity_test -- --ignored",
+             SHA: cargo test -p catboost-pure-model --test float_only_byte_identity_test -- --ignored",
             baseline_path.display()
         )
     });
