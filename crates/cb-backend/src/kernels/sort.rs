@@ -48,7 +48,11 @@ fn run_reorder_one_bit(keys: &[u32], values: &[u32], bit: u32) -> (Vec<u32>, Vec
     assert_eq!(n, values.len(), "keys/values length mismatch");
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim { x: cube_dim() as u32, y: 1, z: 1 };
+    let dim32 = CubeDim {
+        x: cube_dim() as u32,
+        y: 1,
+        z: 1,
+    };
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 
@@ -109,13 +113,21 @@ fn run_radix_sort(keys: &[u32], values: &[u32]) -> (Vec<u32>, Vec<u32>) {
     }
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim { x: cube_dim() as u32, y: 1, z: 1 };
+    let dim32 = CubeDim {
+        x: cube_dim() as u32,
+        y: 1,
+        z: 1,
+    };
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 
     // Number of LSD passes = bit-width of the largest key (0 keys ⇒ already sorted).
     let max_key = keys.iter().copied().max().unwrap_or(0);
-    let num_bits = if max_key == 0 { 0 } else { 32 - max_key.leading_zeros() };
+    let num_bits = if max_key == 0 {
+        0
+    } else {
+        32 - max_key.leading_zeros()
+    };
 
     let mut cur_keys = client.create(cubecl::bytes::Bytes::from_elems(keys.to_vec()));
     let mut cur_vals = client.create(cubecl::bytes::Bytes::from_elems(values.to_vec()));
@@ -209,7 +221,9 @@ fn reorder_one_bit_matches_serial_stable_partition_large_n() {
     // n = 5000 >> CUBE_DIM: a stable single-bit reorder vs the inline serial stable
     // partition, across several bit positions.
     let n = 5000usize;
-    let keys: Vec<u32> = (0..n).map(|k| (k as u32).wrapping_mul(2654435761).wrapping_add(7) & 0xFFFF).collect();
+    let keys: Vec<u32> = (0..n)
+        .map(|k| (k as u32).wrapping_mul(2654435761).wrapping_add(7) & 0xFFFF)
+        .collect();
     let values: Vec<u32> = (0..n as u32).collect();
     for &bit in &[0u32, 1, 3, 7, 15] {
         let (dk, dv) = run_reorder_one_bit(&keys, &values, bit);
@@ -242,7 +256,10 @@ fn radix_sort_is_stable_on_duplicate_keys() {
     // Keys sorted.
     let (ek, ev) = cpu_stable_sort(&keys, &values);
     assert_eq!(dk, ek, "radix sort keys must match the stable serial sort");
-    assert_eq!(dv, ev, "radix sort must be STABLE (values match the stable serial sort)");
+    assert_eq!(
+        dv, ev,
+        "radix sort must be STABLE (values match the stable serial sort)"
+    );
 
     // Explicitly: key 0 → [5]; key 1 → indices [1,3,6] ascending; key 2 → [0,2,4].
     assert_eq!(dk, vec![0u32, 1, 1, 1, 2, 2, 2]);
@@ -253,7 +270,9 @@ fn radix_sort_is_stable_on_duplicate_keys() {
 fn radix_sort_matches_serial_stable_sort_large_n() {
     // n = 5000 >> CUBE_DIM, many duplicate keys (mod 97) to stress stability at scale.
     let n = 5000usize;
-    let keys: Vec<u32> = (0..n).map(|k| ((k as u32).wrapping_mul(1103515245).wrapping_add(12345) >> 3) % 97).collect();
+    let keys: Vec<u32> = (0..n)
+        .map(|k| ((k as u32).wrapping_mul(1103515245).wrapping_add(12345) >> 3) % 97)
+        .collect();
     let values: Vec<u32> = (0..n as u32).collect();
 
     let (dk, dv) = run_radix_sort(&keys, &values);

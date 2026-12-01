@@ -4,7 +4,12 @@
 //! this file COMPILES: every variant must be constructible from ordinary host literals
 //! (`&[u32]` / `&[f64]` / `usize`) with no `cubecl` and no `cb-train` type in sight
 //! (T-10-04). The field round-trips below keep that from degrading into a no-op test.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use crate::runtime::{DeviceGrownTree, FamilyTreeArgs, Runtime};
 use cb_core::CbResult;
@@ -59,7 +64,11 @@ fn family_tree_args_variants_are_plain_host_types() {
             assert_eq!(approx_dim, 2);
             let n = a.len() / approx_dim;
             assert_eq!(n, 3);
-            assert_eq!(a[1 * n + 0], 10.0, "dim-major indexing is approx_k[d * n + i]");
+            assert_eq!(
+                a[1 * n + 0],
+                10.0,
+                "dim-major indexing is approx_k[d * n + i]"
+            );
         }
         other => panic!("expected MultiOutput, got {other:?}"),
     }
@@ -100,7 +109,10 @@ fn default_grow_tree_on_device_ignores_family_and_still_declines() {
         .grow_tree_on_device(&approx, &target, &[], Some(&family))
         .expect("default impl never errors");
 
-    assert!(without.is_none(), "the trait default declines to the CPU grow loop");
+    assert!(
+        without.is_none(),
+        "the trait default declines to the CPU grow loop"
+    );
     assert!(
         with.is_none(),
         "a family descriptor must not make an unimplementing backend fabricate a tree \

@@ -21,7 +21,12 @@
 //!
 //! One-hot training must store mixed float/one-hot levels through the SAME lift.
 //! Left unfixed, one-hot would inherit the identical transposition on day one.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_model::{predict_raw_cat, Model as CbModel};
 use cb_train::{CtrSplitSpec, LevelKind, Split};

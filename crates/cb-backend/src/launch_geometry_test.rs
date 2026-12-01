@@ -14,11 +14,11 @@
 //!    optimization; a test suite that only checked coverage would pass unchanged
 //!    against the hard-coded 32-wide geometry this replaced.
 
-use cubecl::Runtime;
 use cubecl::prelude::CubeCount;
+use cubecl::Runtime;
 
 use crate::launch_geometry::{
-    LaneCost, barrier_cube_dim, der_line_size, has_planes, launch_1d, SCALAR_LINE,
+    barrier_cube_dim, der_line_size, has_planes, launch_1d, LaneCost, SCALAR_LINE,
 };
 
 /// Total units the grid spans — the span `ABSOLUTE_POS` takes over the whole launch.
@@ -74,7 +74,10 @@ fn empty_input_still_yields_a_launchable_grid() {
     );
     match count {
         CubeCount::Static(x, y, z) => {
-            assert!(x >= 1 && y >= 1 && z >= 1, "n=0 produced a zero-extent cube count");
+            assert!(
+                x >= 1 && y >= 1 && z >= 1,
+                "n=0 produced a zero-extent cube count"
+            );
         }
         _ => panic!("expected a Static cube count"),
     }
@@ -116,7 +119,12 @@ fn cpu_small_launch_collapses_to_a_single_unit() {
 #[test]
 fn cpu_width_scales_with_work_and_stays_bounded() {
     let client = client();
-    let cores = client.properties().hardware.num_cpu_cores.unwrap_or(1).max(1);
+    let cores = client
+        .properties()
+        .hardware
+        .num_cpu_cores
+        .unwrap_or(1)
+        .max(1);
 
     // Well past the threshold: the width should have grown beyond a single unit
     // (otherwise the helper is just a constant-1 function and the scaling is dead).
@@ -175,7 +183,12 @@ fn cpu_width_responds_to_per_lane_work() {
 #[test]
 fn cpu_streaming_width_stops_at_memory_saturation() {
     let client = client();
-    let cores = client.properties().hardware.num_cpu_cores.unwrap_or(1).max(1) as usize;
+    let cores = client
+        .properties()
+        .hardware
+        .num_cpu_cores
+        .unwrap_or(1)
+        .max(1) as usize;
     // A host that reports fewer than two cores cannot distinguish the two ceilings —
     // `cores / 2` and `cores` coincide at 1 — so there is nothing to assert.
     if cores < 2 {
@@ -280,7 +293,11 @@ fn elementwise_output_is_bit_identical_across_geometries() {
         let a = client.create(cubecl::bytes::Bytes::from_elems(approx.clone()));
         let t = client.create(cubecl::bytes::Bytes::from_elems(target.clone()));
         let out = client.empty(n * std::mem::size_of::<f64>());
-        let dim = CubeDim { x: width, y: 1, z: 1 };
+        let dim = CubeDim {
+            x: width,
+            y: 1,
+            z: 1,
+        };
         let cubes = n.div_ceil(width as usize).max(1) as u32;
         crate::kernels::gradient_kernel::launch::<f64, crate::SelectedRuntime>(
             &client,
@@ -298,7 +315,11 @@ fn elementwise_output_is_bit_identical_across_geometries() {
     };
 
     let narrow = run(1);
-    assert_eq!(narrow.len(), n, "the 1-wide launch must still write all {n} elements");
+    assert_eq!(
+        narrow.len(),
+        n,
+        "the 1-wide launch must still write all {n} elements"
+    );
 
     for &width in &[32u32, 256] {
         let other = run(width);
@@ -360,7 +381,12 @@ fn per_vector_keeps_the_width_decision_of_the_scalar_launch() {
 #[test]
 fn per_vector_narrows_the_streaming_ceiling_and_leaves_compute_alone() {
     let client = client();
-    let cores = client.properties().hardware.num_cpu_cores.unwrap_or(1).max(1) as usize;
+    let cores = client
+        .properties()
+        .hardware
+        .num_cpu_cores
+        .unwrap_or(1)
+        .max(1) as usize;
     if cores < 2 {
         return;
     }
@@ -393,9 +419,15 @@ fn der_line_size_is_a_power_of_two_the_launcher_can_pad_to() {
     assert!(line >= SCALAR_LINE);
     assert!(line.is_power_of_two(), "line {line} is not a power of two");
     if has_planes(&client) {
-        assert_eq!(line, SCALAR_LINE, "device seams do not pad, so they must get width 1");
+        assert_eq!(
+            line, SCALAR_LINE,
+            "device seams do not pad, so they must get width 1"
+        );
     } else {
-        assert!(line > 1, "the CPU runtime advertises SIMD widths; got {line}");
+        assert!(
+            line > 1,
+            "the CPU runtime advertises SIMD widths; got {line}"
+        );
     }
     for n in [1usize, 7, 8, 9, 1001] {
         let n_pad = n.div_ceil(line) * line;
@@ -411,23 +443,41 @@ fn der_line_size_is_a_power_of_two_the_launcher_can_pad_to() {
 #[test]
 fn barrier_cube_dim_is_a_power_of_two_capped_by_request_and_cores() {
     let client = client();
-    let cores = client.properties().hardware.num_cpu_cores.unwrap_or(1).max(1) as usize;
+    let cores = client
+        .properties()
+        .hardware
+        .num_cpu_cores
+        .unwrap_or(1)
+        .max(1) as usize;
     for requested in [1usize, 2, 8, 32, 256] {
         let width = barrier_cube_dim(&client, requested);
         assert!(width >= 1);
-        assert!(width.is_power_of_two(), "requested={requested}: width {width}");
+        assert!(
+            width.is_power_of_two(),
+            "requested={requested}: width {width}"
+        );
         assert!(width <= requested, "requested={requested}: width {width}");
         if has_planes(&client) {
-            assert_eq!(width, requested, "a GPU launch keeps the width it asked for");
+            assert_eq!(
+                width, requested,
+                "a GPU launch keeps the width it asked for"
+            );
         } else {
-            assert!(width <= cores, "requested={requested}: {width} units on {cores} cores");
+            assert!(
+                width <= cores,
+                "requested={requested}: {width} units on {cores} cores"
+            );
             assert!(
                 width * 2 > requested.min(cores),
                 "requested={requested}: {width} is not the largest admissible power of two"
             );
         }
     }
-    assert_eq!(barrier_cube_dim(&client, 0), 1, "a zero request still launches one unit");
+    assert_eq!(
+        barrier_cube_dim(&client, 0),
+        1,
+        "a zero request still launches one unit"
+    );
 }
 
 /// The block-reduce family's memoized width is exactly `barrier_cube_dim` of its
@@ -441,8 +491,17 @@ fn gpu_runtime_cube_dims_follow_the_barrier_rule() {
     for items in [0usize, 1, 2, 5, 8, 9, 17, 32] {
         let single = crate::gpu_runtime::single_cube_dim(items);
         assert!(single.is_power_of_two());
-        assert!(single >= items, "items={items}: {single} units cannot give each its own");
-        assert!(single >= width, "items={items}: never narrower than the batch width");
-        assert!(single <= 32, "items={items}: never wider than the validated capacity");
+        assert!(
+            single >= items,
+            "items={items}: {single} units cannot give each its own"
+        );
+        assert!(
+            single >= width,
+            "items={items}: never narrower than the batch width"
+        );
+        assert!(
+            single <= 32,
+            "items={items}: never wider than the validated capacity"
+        );
     }
 }

@@ -21,7 +21,12 @@
 //! the two MinEntropy-penalty binarizers.
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -95,8 +100,10 @@ fn check_cell(
     let x = load_x(dataset);
     let expected_flat =
         load_f64_vec(&fixture(&format!("border_types/{stem}.borders.npy"))).unwrap();
-    let per_feature =
-        load_f64_vec(&fixture(&format!("border_types/{stem}.borders_per_feature.npy"))).unwrap();
+    let per_feature = load_f64_vec(&fixture(&format!(
+        "border_types/{stem}.borders_per_feature.npy"
+    )))
+    .unwrap();
 
     let n_features = x.ncols();
     assert_eq!(
@@ -235,8 +242,7 @@ fn greedy_log_sum_dispatch_is_byte_identical_to_the_dedicated_entry() {
                 EBorderSelectionType::GreedyLogSum,
                 nan_sentinel,
             );
-            let direct =
-                cb_data::select_borders_greedy_logsum(&column, border_count, nan_sentinel);
+            let direct = cb_data::select_borders_greedy_logsum(&column, border_count, nan_sentinel);
             assert_eq!(
                 via_dispatch, direct,
                 "{dataset} bc{border_count} feature {fi}: GreedyLogSum dispatch diverged \

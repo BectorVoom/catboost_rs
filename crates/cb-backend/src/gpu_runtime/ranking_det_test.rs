@@ -107,8 +107,14 @@ fn query_rmse_der_matches_cpu_within_epsilon() {
         device_backend_active()
     );
     if device_backend_active() {
-        assert!(d1 <= TOL, "device QueryRMSE der1 diverged from CPU: {d1:e} > {TOL:e}");
-        assert!(d2 <= TOL, "device QueryRMSE der2 diverged from CPU: {d2:e} > {TOL:e}");
+        assert!(
+            d1 <= TOL,
+            "device QueryRMSE der1 diverged from CPU: {d1:e} > {TOL:e}"
+        );
+        assert!(
+            d2 <= TOL,
+            "device QueryRMSE der2 diverged from CPU: {d2:e} > {TOL:e}"
+        );
     }
 }
 
@@ -149,8 +155,14 @@ fn query_softmax_der_matches_cpu_within_epsilon() {
         device_backend_active()
     );
     if device_backend_active() {
-        assert!(d1 <= TOL, "device QuerySoftMax der1 diverged from CPU: {d1:e} > {TOL:e}");
-        assert!(d2 <= TOL, "device QuerySoftMax der2 diverged from CPU: {d2:e} > {TOL:e}");
+        assert!(
+            d1 <= TOL,
+            "device QuerySoftMax der1 diverged from CPU: {d1:e} > {TOL:e}"
+        );
+        assert!(
+            d2 <= TOL,
+            "device QuerySoftMax der2 diverged from CPU: {d2:e} > {TOL:e}"
+        );
     }
 }
 
@@ -170,7 +182,10 @@ fn query_cross_entropy_gated_off_and_shift_search_self_consistent() {
         "QueryRMSE must stay covered even though QueryCrossEntropy is deferred"
     );
     assert!(
-        ranking_objective_covered(RankingObjective::QuerySoftMax { beta: 1.0, lambda: 0.01 }),
+        ranking_objective_covered(RankingObjective::QuerySoftMax {
+            beta: 1.0,
+            lambda: 0.01
+        }),
         "QuerySoftMax must stay covered even though QueryCrossEntropy is deferred"
     );
 
@@ -185,7 +200,10 @@ fn query_cross_entropy_gated_off_and_shift_search_self_consistent() {
     let shifts = query_cross_entropy_shifts_host(&approx, &target, &[], &q_offsets)
         .expect("QueryCrossEntropy shift search must succeed on the in-range fixture");
     assert_eq!(shifts.len(), q_offsets.len() - 1, "one shift per query");
-    assert!(shifts.iter().all(|s| s.is_finite()), "every per-query shift must be finite");
+    assert!(
+        shifts.iter().all(|s| s.is_finite()),
+        "every per-query shift must be finite"
+    );
 
     let mut worst = 0.0_f64;
     for (g, w) in q_offsets.windows(2).enumerate() {

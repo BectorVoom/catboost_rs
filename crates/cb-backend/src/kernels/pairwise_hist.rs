@@ -119,7 +119,13 @@ fn max_divergence(device: &[f64], baseline: &[f64]) -> (f64, f64) {
 /// Non-one-hot: `ge = (b1 >= b2)`, `gt = (b1 > b2)`. One-hot (Plan E only): the
 /// `Compare` predicate becomes `bin1 == bin2`, i.e. `eq = (b1 == b2)` drives both the
 /// "Leq" and "Ge" channel selection (upstream `split_properties_helpers.cuh:261`).
-fn add_pair_contrib<P: FnMut(usize, usize, f64)>(b1: usize, b2: usize, w: f64, one_hot: bool, mut push_cell: P) {
+fn add_pair_contrib<P: FnMut(usize, usize, f64)>(
+    b1: usize,
+    b2: usize,
+    w: f64,
+    one_hot: bool,
+    mut push_cell: P,
+) {
     // `pred_first`/`pred_second` are the `Compare`-predicate truth for the two warp
     // passes (flag-collapsed). Non-one-hot: Compare(x,y,flag) = (x >= y) == flag, which
     // over the flag=0/flag=1 collapse yields the (ge, gt) pair of writes per bin. One-hot
@@ -232,8 +238,16 @@ fn make_pair_fixture(
     let mut pair_j = vec![0u32; n_pairs];
     let mut pair_weight = vec![0.0_f64; n_pairs];
     for p in 0..n_pairs {
-        let oi = if n_objects == 0 { 0 } else { (p * 3 + 1) % n_objects };
-        let oj = if n_objects == 0 { 0 } else { (p * 7 + 2) % n_objects };
+        let oi = if n_objects == 0 {
+            0
+        } else {
+            (p * 3 + 1) % n_objects
+        };
+        let oj = if n_objects == 0 {
+            0
+        } else {
+            (p * 7 + 2) % n_objects
+        };
         pair_i[p] = oi as u32;
         pair_j[p] = oj as u32;
         // Non-trivial per-pair weights (never all-1) so each channel is a real sum.
@@ -243,7 +257,11 @@ fn make_pair_fixture(
     let mut cindex = vec![0u32; n_features * n_objects];
     for feature in 0..n_features {
         for obj in 0..n_objects {
-            let bin = if n_bins == 0 { 0 } else { ((obj * (feature + 1) + feature) % n_bins) as u32 };
+            let bin = if n_bins == 0 {
+                0
+            } else {
+                ((obj * (feature + 1) + feature) % n_bins) as u32
+            };
             cindex[feature * n_objects + obj] = bin;
         }
     }
@@ -261,10 +279,15 @@ fn read_pair_handle(h: cubecl::server::Handle) -> Vec<f64> {
     // `h` — the established read-back pattern shared by the reduce/scan/pointwise_hist
     // oracles.
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let bytes = client.read_one(h).expect("hand-off handle read-back failed");
+    let bytes = client
+        .read_one(h)
+        .expect("hand-off handle read-back failed");
     #[cfg(feature = "wgpu")]
     {
-        bytemuck::cast_slice::<u8, f32>(&bytes).iter().map(|&v| f64::from(v)).collect()
+        bytemuck::cast_slice::<u8, f32>(&bytes)
+            .iter()
+            .map(|&v| f64::from(v))
+            .collect()
     }
     #[cfg(not(feature = "wgpu"))]
     {
@@ -272,7 +295,10 @@ fn read_pair_handle(h: cubecl::server::Handle) -> Vec<f64> {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn nonbinary_bits() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -291,9 +317,10 @@ fn nonbinary_bits() {
         // Empty (n_pairs=0): NO launch, NO read-back (Pitfall 5).
         {
             let (pi, pj, pw, cindex) = make_pair_fixture(n_objects, n_features, n_bins, 0);
-            let device =
-                launch_pairwise_hist(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot)
-                    .unwrap();
+            let device = launch_pairwise_hist(
+                &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot,
+            )
+            .unwrap();
             assert!(
                 device.is_empty(),
                 "empty input must yield an empty pairwise histogram (no launch) at bits={bits}"
@@ -302,9 +329,10 @@ fn nonbinary_bits() {
 
         for &n_pairs in &[1usize, 37usize, 10_000usize] {
             let (pi, pj, pw, cindex) = make_pair_fixture(n_objects, n_features, n_bins, n_pairs);
-            let device =
-                launch_pairwise_hist(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot)
-                    .unwrap();
+            let device = launch_pairwise_hist(
+                &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot,
+            )
+            .unwrap();
             let baseline = host_reference_pairwise_hist(
                 &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot,
             );
@@ -326,7 +354,10 @@ fn nonbinary_bits() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn eightbit_atomics() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -352,9 +383,10 @@ fn eightbit_atomics() {
     // Empty (n_pairs=0): NO launch, NO read-back (Pitfall 5).
     {
         let (pi, pj, pw, cindex) = make_pair_fixture(n_objects, n_features, n_bins, 0);
-        let device =
-            launch_pairwise_hist_8bit(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot)
-                .unwrap();
+        let device = launch_pairwise_hist_8bit(
+            &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot,
+        )
+        .unwrap();
         assert!(
             device.is_empty(),
             "empty input must yield an empty 8-bit-atomics pairwise histogram (no launch)"
@@ -363,9 +395,10 @@ fn eightbit_atomics() {
 
     for &n_pairs in &[1usize, 37usize, 10_000usize] {
         let (pi, pj, pw, cindex) = make_pair_fixture(n_objects, n_features, n_bins, n_pairs);
-        let device =
-            launch_pairwise_hist_8bit(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot)
-                .unwrap();
+        let device = launch_pairwise_hist_8bit(
+            &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot,
+        )
+        .unwrap();
         let baseline = host_reference_pairwise_hist(
             &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot,
         );
@@ -414,7 +447,10 @@ fn eightbit_atomics() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn half_byte() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -433,8 +469,8 @@ fn half_byte() {
     let n_features = 2usize;
     let n_objects = 64usize; // > 16 so bins span the full 4-bit range
     let n_bins = 16usize; // HALF_BYTE_BINS — the distinct half-byte line size
-    // The half-byte family has no one-hot overlay; the host reference is the non-one-hot
-    // Compare path (the kernel hard-codes it).
+                          // The half-byte family has no one-hot overlay; the host reference is the non-one-hot
+                          // Compare path (the kernel hard-codes it).
     let one_hot = false;
 
     // Empty (n_pairs=0): NO launch, NO read-back (Pitfall 5).
@@ -502,7 +538,10 @@ fn half_byte() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn binary() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -522,8 +561,8 @@ fn binary() {
     let n_features = 2usize;
     let n_objects = 8usize; // bins are masked to {0,1}; n_objects only sizes the cindex stride
     let n_bins = 2usize; // the distinct binary line size (1 << 1)
-    // The binary family has no one-hot overlay; the host reference is the non-one-hot
-    // Compare path (the kernel hard-codes it).
+                         // The binary family has no one-hot overlay; the host reference is the non-one-hot
+                         // Compare path (the kernel hard-codes it).
     let one_hot = false;
 
     // Empty (n_pairs=0): NO launch, NO read-back (Pitfall 5).
@@ -591,7 +630,10 @@ fn binary() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn handoff() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -610,14 +652,16 @@ fn handoff() {
     let (pi, pj, pw, cindex) = make_pair_fixture(n_objects, n_features, n_bins, n_pairs);
 
     // Handle-out: NO read-back on the seam.
-    let handle =
-        launch_pairwise_hist_handle(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot)
-            .unwrap();
+    let handle = launch_pairwise_hist_handle(
+        &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot,
+    )
+    .unwrap();
 
     // Read the handle back ONCE (the test is the only place a read-back is allowed).
     let device = read_pair_handle(handle);
-    let baseline =
-        host_reference_pairwise_hist(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot);
+    let baseline = host_reference_pairwise_hist(
+        &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, one_hot,
+    );
 
     assert_eq!(
         device.len(),
@@ -625,7 +669,9 @@ fn handoff() {
         "binSums handle length must equal the host-reference 4-channel layout length"
     );
     let (abs, rel) = max_divergence(&device, &baseline);
-    println!("[pair_hist handoff n_pairs={n_pairs}] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
+    println!(
+        "[pair_hist handoff n_pairs={n_pairs}] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}"
+    );
     assert!(
         rel <= PAIR_HIST_BOUND || abs <= PAIR_HIST_BOUND,
         "device-resident binSums handle diverged from the host reference: abs={abs:.3e} rel={rel:.3e} (bound={PAIR_HIST_BOUND:.0e})"
@@ -635,13 +681,18 @@ fn handoff() {
     // NO read-back (Pitfall 5) — assert it CONSTRUCTS without reading the empty buffer.
     let (pi, pj, pw, cindex) = make_pair_fixture(n_objects, n_features, n_bins, 0);
     assert!(
-        launch_pairwise_hist_handle(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot)
-            .is_ok(),
+        launch_pairwise_hist_handle(
+            &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, one_hot
+        )
+        .is_ok(),
         "empty hand-off must construct a zero-length handle (no read-back of an empty buffer)"
     );
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn pairlogit_fixture() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -688,11 +739,26 @@ fn pairlogit_fixture() {
     }
 
     let device = launch_pairwise_hist(
-        &pair_i, &pair_j, &pair_weight, &cindex, n_objects, n_bins, n_features, bits, one_hot,
+        &pair_i,
+        &pair_j,
+        &pair_weight,
+        &cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        bits,
+        one_hot,
     )
     .unwrap();
     let baseline = host_reference_pairwise_hist(
-        &pair_i, &pair_j, &pair_weight, &cindex, n_objects, n_bins, n_features, one_hot,
+        &pair_i,
+        &pair_j,
+        &pair_weight,
+        &cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        one_hot,
     );
 
     assert_eq!(
@@ -711,7 +777,10 @@ fn pairlogit_fixture() {
     );
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn one_hot() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -907,7 +976,9 @@ fn length_mismatch_is_typed_error() {
 
     // pair_j one element short of pair_i.
     let short_pj = &pj[..n_pairs - 1];
-    let err = launch_pairwise_hist(&pi, short_pj, &pw, &cindex, n_objects, n_bins, n_features, bits, false);
+    let err = launch_pairwise_hist(
+        &pi, short_pj, &pw, &cindex, n_objects, n_bins, n_features, bits, false,
+    );
     assert!(
         matches!(err, Err(cb_core::CbError::LengthMismatch { .. })),
         "mismatched pair_j length must surface CbError::LengthMismatch, got {err:?}"
@@ -930,7 +1001,9 @@ fn out_of_range_value_is_typed_error() {
     {
         let (mut pi, pj, pw, cindex) = make_pair_fixture(n_objects, n_features, n_bins, n_pairs);
         pi[0] = n_objects as u32;
-        let err = launch_pairwise_hist(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, false);
+        let err = launch_pairwise_hist(
+            &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, false,
+        );
         assert!(
             matches!(err, Err(cb_core::CbError::OutOfRange(_))),
             "out-of-range pair_i object id must surface CbError::OutOfRange, got {err:?}"
@@ -941,7 +1014,9 @@ fn out_of_range_value_is_typed_error() {
     {
         let (pi, pj, pw, mut cindex) = make_pair_fixture(n_objects, n_features, n_bins, n_pairs);
         cindex[0] = n_bins as u32;
-        let err = launch_pairwise_hist(&pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, false);
+        let err = launch_pairwise_hist(
+            &pi, &pj, &pw, &cindex, n_objects, n_bins, n_features, bits, false,
+        );
         assert!(
             matches!(err, Err(cb_core::CbError::OutOfRange(_))),
             "out-of-range cindex bin must surface CbError::OutOfRange, got {err:?}"

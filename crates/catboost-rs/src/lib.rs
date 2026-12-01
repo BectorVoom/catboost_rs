@@ -1,4 +1,12 @@
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing
+    )
+)]
 //! `catboost-rs` — the published Builder-pattern facade (D-04 naming: the single
 //! published crate; the five internal `cb-` crates are wrapped here).
 //!
@@ -87,8 +95,8 @@ pub use cb_train::{
 // PARAM-03: the class-weight scheme selector `CatBoostBuilder::auto_class_weights`
 // takes. Re-exported for the same reason as the CTR enums: without it a caller
 // could name the setter but not its argument type.
-pub use cb_data::AutoClassWeights;
 pub use cb_data::ingest::{IngestSource, OwnedColumns};
+pub use cb_data::AutoClassWeights;
 pub use cb_data::Pool;
 /// The `feature_border_type` binarizer family and the `nan_mode` missing-value
 /// policy, re-exported so a caller configuring quantization through

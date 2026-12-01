@@ -2,7 +2,12 @@
 //! genuinely non-uniform in weight, and carry the FULL 15-border quantization set
 //! (`borders.npy` — model.json keeps only the pruned USED borders, which is too
 //! few for the device `n_bins` arithmetic).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -38,8 +43,16 @@ fn assert_scenario(scenario: &str) {
 
     let borders: Array2<f64> = read_npy(fixture(&format!("{scenario}/borders.npy")))
         .unwrap_or_else(|e| panic!("{scenario}/borders.npy must load as f64 [2,15]: {e:?}"));
-    assert_eq!(borders.nrows(), 2, "{scenario}: one border row per float column");
-    assert_eq!(borders.ncols(), 15, "{scenario}: the FULL 15-border set (16 bins)");
+    assert_eq!(
+        borders.nrows(),
+        2,
+        "{scenario}: one border row per float column"
+    );
+    assert_eq!(
+        borders.ncols(),
+        15,
+        "{scenario}: the FULL 15-border set (16 bins)"
+    );
     for row in borders.rows() {
         assert!(
             row.windows(2).into_iter().all(|w| w[0] < w[1]),
@@ -51,7 +64,10 @@ fn assert_scenario(scenario: &str) {
     assert_eq!(predictions.len(), 64);
     let mean = predictions.iter().sum::<f64>() / 64.0;
     let var = predictions.iter().map(|p| (p - mean).powi(2)).sum::<f64>() / 64.0;
-    assert!(var.sqrt() > 1e-6, "{scenario}: degenerate constant predictions");
+    assert!(
+        var.sqrt() > 1e-6,
+        "{scenario}: degenerate constant predictions"
+    );
 }
 
 #[test]

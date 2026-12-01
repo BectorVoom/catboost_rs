@@ -15,7 +15,12 @@
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the other cb-model oracle tests. Fixtures are
 //! generated OFFLINE by `cb-oracle/fixtures/advanced_fstr/gen_fixtures.py`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -123,7 +128,8 @@ fn shap_interaction_values_matches_upstream_within_tol() {
     let model = binclf_model();
     let cols = load_feature_columns("advanced_fstr/binclf_X.npy");
 
-    let inter = shap_interaction_values(&model, &cols, N_FEATURES).expect("the fixture model is float-only");
+    let inter = shap_interaction_values(&model, &cols, N_FEATURES)
+        .expect("the fixture model is float-only");
     let flat: Vec<f64> = inter.iter().flat_map(|m| m.iter().copied()).collect();
 
     let expected = load_f64_vec(&fixture("advanced_fstr/oblivious_shap_interaction.npy"))
@@ -137,7 +143,8 @@ fn shap_interaction_row_sum_equals_shap_values() {
     // the feature columns (excluding the bias slot) reproduces ϕ(i).
     let model = binclf_model();
     let cols = load_feature_columns("advanced_fstr/binclf_X.npy");
-    let inter = shap_interaction_values(&model, &cols, N_FEATURES).expect("the fixture model is float-only");
+    let inter = shap_interaction_values(&model, &cols, N_FEATURES)
+        .expect("the fixture model is float-only");
     let shap = shap_values(&model, &cols, N_FEATURES).expect("the fixture model is float-only");
     let dim = N_FEATURES + 1;
     for (obj, mat) in inter.iter().enumerate() {
@@ -162,7 +169,8 @@ fn prediction_diff_matches_upstream_within_tol() {
         .map(|c| c.iter().take(2).copied().collect())
         .collect();
 
-    let pdiff = prediction_diff(&model, &cols, N_FEATURES).expect("the fixture model is float-only");
+    let pdiff =
+        prediction_diff(&model, &cols, N_FEATURES).expect("the fixture model is float-only");
     let expected = load_f64_vec(&fixture("advanced_fstr/prediction_diff.npy"))
         .expect("prediction_diff.npy must load");
     assert_close("PredictionDiff", &pdiff, &expected);
@@ -229,11 +237,11 @@ fn non_symmetric_shap_interaction_matches_upstream_within_tol() {
     let model = non_symmetric_model();
     let cols = load_feature_columns("advanced_fstr/binclf_X.npy");
 
-    let inter = shap_interaction_values(&model, &cols, N_FEATURES).expect("the fixture model is float-only");
+    let inter = shap_interaction_values(&model, &cols, N_FEATURES)
+        .expect("the fixture model is float-only");
     let flat: Vec<f64> = inter.iter().flat_map(|m| m.iter().copied()).collect();
 
-    let expected =
-        load_f64_vec(&fixture("advanced_fstr/non_symmetric_shap_interaction.npy"))
-            .expect("non_symmetric_shap_interaction.npy must load");
+    let expected = load_f64_vec(&fixture("advanced_fstr/non_symmetric_shap_interaction.npy"))
+        .expect("non_symmetric_shap_interaction.npy must load");
     assert_close("non-symmetric ShapInteractionValues", &flat, &expected);
 }

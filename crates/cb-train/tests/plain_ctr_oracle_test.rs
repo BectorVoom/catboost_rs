@@ -139,12 +139,16 @@ fn plain_ctr_read_before_increment_no_leakage_ordering() {
     let bins = vec![0u32, 0, 0, 0]; // all share one bucket.
     let target_class = vec![1usize, 0, 1, 1];
 
-    let prefix = online_ctr_prefix_binclf(&permutation, &bins, &target_class, PRIOR)
-        .expect("prefix");
+    let prefix =
+        online_ctr_prefix_binclf(&permutation, &bins, &target_class, PRIOR).expect("prefix");
 
     // The document's own label is NEVER in its own prefix (no-leakage): doc 0
     // reads an EMPTY prefix (good=0,total=0) despite being class 1.
-    assert_eq!(prefix.good, vec![0, 1, 1, 2], "good = pos predecessors only");
+    assert_eq!(
+        prefix.good,
+        vec![0, 1, 1, 2],
+        "good = pos predecessors only"
+    );
     assert_eq!(prefix.total, vec![0, 1, 2, 3], "total = predecessor count");
     let expected = [0.5, 0.75, 0.5, 0.625];
     compare_stage(Stage::OnlineCtr, &expected, &prefix.value)

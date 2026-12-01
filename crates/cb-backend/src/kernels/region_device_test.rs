@@ -110,15 +110,35 @@ fn region_session_weighted_feeds_weighted_der() {
         .expect("session Region grow must succeed");
 
     // Reference: the SAME grower fed the weighted product directly.
-    let weighted: Vec<f64> = der1.iter().zip(weight.iter()).map(|(&d, &w)| d * w).collect();
+    let weighted: Vec<f64> = der1
+        .iter()
+        .zip(weight.iter())
+        .map(|(&d, &w)| d * w)
+        .collect();
     let expected = grow_region_tree(
-        &weighted, &weight, &weighted, &weight, &cindex, n, n_bins, n_features, max_depth,
-        min_data_in_leaf, scaled_l2, SCORE_FN_COSINE,
+        &weighted,
+        &weight,
+        &weighted,
+        &weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        min_data_in_leaf,
+        scaled_l2,
+        SCORE_FN_COSINE,
     )
     .expect("direct weighted Region grow must succeed");
 
-    assert_eq!(dev.region_path, expected.region_path, "session must grow the weighted path");
-    assert_eq!(dev.leaf_of, expected.leaf_of, "session must route by the weighted path");
+    assert_eq!(
+        dev.region_path, expected.region_path,
+        "session must grow the weighted path"
+    );
+    assert_eq!(
+        dev.leaf_of, expected.leaf_of,
+        "session must route by the weighted path"
+    );
     let (abs, _rel) = max_divergence(&dev.leaf_values, &expected.leaf_values);
     assert!(
         abs <= 1e-12,
@@ -128,8 +148,18 @@ fn region_session_weighted_feeds_weighted_der() {
     // Discriminator: the RAW-der grow (what a pre-fix session computed) must differ
     // in leaf values — otherwise this fixture cannot detect the regression.
     let raw = grow_region_tree(
-        &der1, &weight, &der1, &weight, &cindex, n, n_bins, n_features, max_depth,
-        min_data_in_leaf, scaled_l2, SCORE_FN_COSINE,
+        &der1,
+        &weight,
+        &der1,
+        &weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        min_data_in_leaf,
+        scaled_l2,
+        SCORE_FN_COSINE,
     )
     .expect("raw-der Region grow must succeed");
     let (raw_abs, _r) = max_divergence(&dev.leaf_values, &raw.leaf_values);
@@ -162,8 +192,18 @@ fn region_device_reproduces_frozen_cpu_region_path() {
     let scaled_l2 = 0.0_f64;
 
     let dev = grow_region_tree(
-        &der1, &weight, &der1, &weight, &cindex, n, n_bins, n_features, max_depth,
-        min_data_in_leaf, scaled_l2, SCORE_FN_COSINE,
+        &der1,
+        &weight,
+        &der1,
+        &weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        min_data_in_leaf,
+        scaled_l2,
+        SCORE_FN_COSINE,
     )
     .expect("device Region grow must succeed on the frozen Plan-02 fixture");
 
@@ -184,8 +224,14 @@ fn region_device_reproduces_frozen_cpu_region_path() {
     assert_eq!(dev.leaf_values.len(), 3);
 
     // Region is a PATH, NOT a node graph — the non-symmetric carrier must stay empty.
-    assert!(dev.step_nodes.is_empty(), "Region must not emit a node graph");
-    assert!(dev.node_id_to_leaf_id.is_empty(), "Region must not emit a node-graph leaf map");
+    assert!(
+        dev.step_nodes.is_empty(),
+        "Region must not emit a node graph"
+    );
+    assert!(
+        dev.node_id_to_leaf_id.is_empty(),
+        "Region must not emit a node-graph leaf map"
+    );
 
     // (B) PER-OBJECT TERMINAL BIN — EXACT vs the frozen `leaf_of = [1,1,2,2,0,0]`.
     assert_eq!(
@@ -263,35 +309,75 @@ fn region_device_matches_cpu_with_nontrivial_sample() {
         "the sample must have both dropped and up-weighted objects or this is vacuous"
     );
 
-    let score_der1: Vec<f64> = der1.iter().zip(sample.iter()).map(|(&d, &s)| d * s).collect();
-    let score_weight: Vec<f64> =
-        weight.iter().zip(sample.iter()).map(|(&w, &s)| w * s).collect();
+    let score_der1: Vec<f64> = der1
+        .iter()
+        .zip(sample.iter())
+        .map(|(&d, &s)| d * s)
+        .collect();
+    let score_weight: Vec<f64> = weight
+        .iter()
+        .zip(sample.iter())
+        .map(|(&w, &s)| w * s)
+        .collect();
 
     let sampled = grow_region_tree(
-        &der1, &weight, &score_der1, &score_weight, &cindex, n, n_bins, n_features, max_depth,
-        min_data_in_leaf, scaled_l2, SCORE_FN_COSINE,
+        &der1,
+        &weight,
+        &score_der1,
+        &score_weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        min_data_in_leaf,
+        scaled_l2,
+        SCORE_FN_COSINE,
     )
     .expect("sampled Region grow must succeed");
 
     // (A) The STRUCTURE must be the one a grower fed the SAMPLED channels for BOTH roles
     // would pick — i.e. the sample genuinely reached the scorer.
     let all_sampled = grow_region_tree(
-        &score_der1, &score_weight, &score_der1, &score_weight, &cindex, n, n_bins, n_features,
-        max_depth, min_data_in_leaf, scaled_l2, SCORE_FN_COSINE,
+        &score_der1,
+        &score_weight,
+        &score_der1,
+        &score_weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        min_data_in_leaf,
+        scaled_l2,
+        SCORE_FN_COSINE,
     )
     .expect("all-sampled Region grow must succeed");
     assert_eq!(
         sampled.region_path, all_sampled.region_path,
         "the split path must be decided by the SAMPLED score channels"
     );
-    assert_eq!(sampled.leaf_of, all_sampled.leaf_of, "routing follows the sampled path");
+    assert_eq!(
+        sampled.leaf_of, all_sampled.leaf_of,
+        "routing follows the sampled path"
+    );
 
     // …and (A) is only meaningful if the sampled path DIFFERS from the unsampled one.
     // Without this, a fixture where both paths coincide would pass (A) vacuously — the
     // sample could have been dropped on the floor.
     let unsampled = grow_region_tree(
-        &der1, &weight, &der1, &weight, &cindex, n, n_bins, n_features, max_depth,
-        min_data_in_leaf, scaled_l2, SCORE_FN_COSINE,
+        &der1,
+        &weight,
+        &der1,
+        &weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        min_data_in_leaf,
+        scaled_l2,
+        SCORE_FN_COSINE,
     )
     .expect("unsampled Region grow must succeed");
     assert_ne!(
@@ -343,7 +429,18 @@ fn region_device_empty_sample_is_byte_unchanged() {
     }
     let (der1, weight, cindex) = fixture();
     let dev = grow_region_tree(
-        &der1, &weight, &der1, &weight, &cindex, 6, 32, 2, 3, 1, 0.0, SCORE_FN_COSINE,
+        &der1,
+        &weight,
+        &der1,
+        &weight,
+        &cindex,
+        6,
+        32,
+        2,
+        3,
+        1,
+        0.0,
+        SCORE_FN_COSINE,
     )
     .expect("unsampled Region grow must succeed");
     assert_eq!(

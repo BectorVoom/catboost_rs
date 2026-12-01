@@ -51,7 +51,11 @@ fn segmented_sort_behaviour_example() {
     let (dk, dv) = segmented_radix_sort(&head, &keys, &values).unwrap();
     assert_eq!(dk, vec![3u32, 5, 9, 1, 2, 8], "per-segment sorted keys");
     // Segment 0: 3→idx1, 5→idx0, 9→idx2. Segment 1: 1→idx5, 2→idx3, 8→idx4.
-    assert_eq!(dv, vec![1u32, 0, 2, 5, 3, 4], "values track keys, no cross-segment mix");
+    assert_eq!(
+        dv,
+        vec![1u32, 0, 2, 5, 3, 4],
+        "values track keys, no cross-segment mix"
+    );
 }
 
 #[test]
@@ -63,7 +67,11 @@ fn segmented_sort_no_cross_segment_mixing() {
     let values = vec![0u32, 1, 2, 3];
     let (dk, dv) = segmented_radix_sort(&head, &keys, &values).unwrap();
     // Segment 0 sorts to [50,100] (the 100 stays in segment 0), segment 1 to [1,2].
-    assert_eq!(dk, vec![50u32, 100, 1, 2], "the large key stays in its own segment");
+    assert_eq!(
+        dk,
+        vec![50u32, 100, 1, 2],
+        "the large key stays in its own segment"
+    );
     assert_eq!(dv, vec![1u32, 0, 2, 3]);
 }
 
@@ -104,6 +112,12 @@ fn segmented_sort_matches_serial_many_varied_segments() {
 
     let (dk, dv) = segmented_radix_sort(&head, &keys, &values).unwrap();
     let (ek, ev) = cpu_segmented_stable_sort(&head, &keys, &values);
-    assert_eq!(dk, ek, "segmented sort keys mismatch (cross-segment mixing or wrong order)");
-    assert_eq!(dv, ev, "segmented sort not stable / mixed segments at n={n}");
+    assert_eq!(
+        dk, ek,
+        "segmented sort keys mismatch (cross-segment mixing or wrong order)"
+    );
+    assert_eq!(
+        dv, ev,
+        "segmented sort not stable / mixed segments at n={n}"
+    );
 }

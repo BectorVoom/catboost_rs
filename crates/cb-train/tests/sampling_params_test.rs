@@ -15,13 +15,18 @@
 //! frequencies are BIT-IDENTICAL and the value is accepted. That was measured against
 //! catboost 1.2.10, not assumed — `max |diff| = 0` at depths 1, 2 and 4 — and refusing
 //! an inert value would reject configurations this engine reproduces exactly.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_backend::CpuBackend;
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_core::CbError;
 use cb_train::{
-    train, BoostParams, EBootstrapType, EBoostingType, EGrowPolicy, EOverfittingDetectorType,
+    train, BoostParams, EBoostingType, EBootstrapType, EGrowPolicy, EOverfittingDetectorType,
     ESamplingFrequency, ESamplingUnit, ExtraBoostParams,
 };
 
@@ -63,7 +68,10 @@ fn params(bootstrap_type: EBootstrapType, extra: ExtraBoostParams) -> BoostParam
         boost_from_average: false,
         leaf_method: LeafMethod::Gradient,
         bootstrap_type,
-        subsample: if matches!(bootstrap_type, EBootstrapType::Bernoulli | EBootstrapType::Mvs) {
+        subsample: if matches!(
+            bootstrap_type,
+            EBootstrapType::Bernoulli | EBootstrapType::Mvs
+        ) {
             0.7
         } else {
             1.0
@@ -106,8 +114,8 @@ fn params(bootstrap_type: EBootstrapType, extra: ExtraBoostParams) -> BoostParam
 
 fn leaves(p: &BoostParams) -> Vec<f64> {
     let (cols, borders, target, weights) = corpus();
-    let model = train(&CpuBackend, &cols, &borders, &target, &weights, p, None)
-        .expect("fit must succeed");
+    let model =
+        train(&CpuBackend, &cols, &borders, &target, &weights, p, None).expect("fit must succeed");
     model
         .oblivious_trees
         .iter()
@@ -119,7 +127,10 @@ fn leaves(p: &BoostParams) -> Vec<f64> {
 /// inert-at-default discipline for every parameter this wave added.
 #[test]
 fn sampling_defaults_are_inert() {
-    let base = leaves(&params(EBootstrapType::Bernoulli, ExtraBoostParams::default()));
+    let base = leaves(&params(
+        EBootstrapType::Bernoulli,
+        ExtraBoostParams::default(),
+    ));
     let explicit = leaves(&params(
         EBootstrapType::Bernoulli,
         ExtraBoostParams {

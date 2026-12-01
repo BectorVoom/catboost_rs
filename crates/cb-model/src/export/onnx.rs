@@ -96,7 +96,9 @@ pub enum OnnxExportError {
     /// labels onto the same ONNX `classlabels_int64s` entry and silently
     /// mis-map predictions to the wrong class — so this is rejected rather
     /// than truncated.
-    #[error("model.class_to_label contains a non-integer value, which ONNX export does not support")]
+    #[error(
+        "model.class_to_label contains a non-integer value, which ONNX export does not support"
+    )]
     NonIntegerClassLabelsUnsupported,
 }
 
@@ -503,10 +505,12 @@ fn tensor_type(
     dims: Vec<onnx::tensor_shape_proto::Dimension>,
 ) -> onnx::TypeProto {
     onnx::TypeProto {
-        value: Some(onnx::type_proto::Value::TensorType(onnx::type_proto::Tensor {
-            elem_type: elem_type as i32,
-            shape: Some(onnx::TensorShapeProto { dim: dims }),
-        })),
+        value: Some(onnx::type_proto::Value::TensorType(
+            onnx::type_proto::Tensor {
+                elem_type: elem_type as i32,
+                shape: Some(onnx::TensorShapeProto { dim: dims }),
+            },
+        )),
         ..Default::default()
     }
 }
@@ -515,10 +519,12 @@ fn tensor_type(
 /// probabilities graph output for an int64-labeled classifier).
 fn sequence_of_int64_float_map_type() -> onnx::TypeProto {
     let value_type = onnx::TypeProto {
-        value: Some(onnx::type_proto::Value::TensorType(onnx::type_proto::Tensor {
-            elem_type: onnx::tensor_proto::DataType::Float as i32,
-            shape: None,
-        })),
+        value: Some(onnx::type_proto::Value::TensorType(
+            onnx::type_proto::Tensor {
+                elem_type: onnx::tensor_proto::DataType::Float as i32,
+                shape: None,
+            },
+        )),
         ..Default::default()
     };
     let map_type = onnx::TypeProto {
@@ -586,7 +592,10 @@ pub fn export_onnx(model: &Model, path: &Path, is_classifier: bool) -> Result<()
             name: "probability_tensor".to_owned(),
             r#type: Some(tensor_type(
                 onnx::tensor_proto::DataType::Float,
-                vec![dim_param(), dim_value(i64::try_from(second_dim).unwrap_or(i64::MAX))],
+                vec![
+                    dim_param(),
+                    dim_value(i64::try_from(second_dim).unwrap_or(i64::MAX)),
+                ],
             )),
             ..Default::default()
         };

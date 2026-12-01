@@ -13,7 +13,12 @@
 //!      `3 * n_objects`, dim-major (`out[d*n + i]`).
 //!   3. checked access: a leaf index out of range contributes 0.0 for every
 //!      dimension (no panic), matching the scalar `unwrap_or(0.0)`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_model::{predict_raw, predict_raw_multi, Model, ModelSplit, ObliviousTree, Split};
 
@@ -65,11 +70,7 @@ fn dim1_byte_identical_to_predict_raw() {
 fn dim1_byte_identical_empty_and_biasonly() {
     // Bias-only model (no trees) — every object predicts exactly `bias`, identical
     // on both paths.
-    let model = Model::new(
-        Vec::new(),
-        -0.75,
-        vec![vec![0.5]],
-    );
+    let model = Model::new(Vec::new(), -0.75, vec![vec![0.5]]);
     let columns = vec![vec![0.1_f32, 0.9, 0.3]];
     let scalar = predict_raw(&model, &columns);
     let multi = predict_raw_multi(&model, &columns);
@@ -84,7 +85,9 @@ fn multi_dim_accumulation_dim_major_output() {
     // approx_dimension=3, depth-1 tree (2 leaves). DIMENSION-MAJOR leaf_values:
     //   leaf_values[d * n_leaves + l], n_leaves=2, dim=3, length 6.
     //   d0: [10, 20]   d1: [30, 40]   d2: [50, 60]
-    let leaf_values = vec![10.0, 20.0, /*d0*/ 30.0, 40.0, /*d1*/ 50.0, 60.0 /*d2*/];
+    let leaf_values = vec![
+        10.0, 20.0, /*d0*/ 30.0, 40.0, /*d1*/ 50.0, 60.0, /*d2*/
+    ];
     let bias = 1.0;
     let model = Model::new(
         vec![one_split_tree(0, 0.5, leaf_values)],
@@ -98,7 +101,11 @@ fn multi_dim_accumulation_dim_major_output() {
 
     let n = 2usize;
     let dim = 3usize;
-    assert_eq!(out.len(), dim * n, "output length must be approx_dimension * n");
+    assert_eq!(
+        out.len(),
+        dim * n,
+        "output length must be approx_dimension * n"
+    );
 
     // n_leaves = 2. Expected: bias + leaf_values[d*2 + leaf].
     // obj0 -> leaf0: d0=10,d1=30,d2=50 ; obj1 -> leaf1: d0=20,d1=40,d2=60.
@@ -111,7 +118,10 @@ fn multi_dim_accumulation_dim_major_output() {
         bias + 50.0, // d2,obj0
         bias + 60.0, // d2,obj1
     ];
-    assert_eq!(out, expected, "dim-major out[d*n+i] = bias + leaf_values[d*n_leaves+leaf]");
+    assert_eq!(
+        out, expected,
+        "dim-major out[d*n+i] = bias + leaf_values[d*n_leaves+leaf]"
+    );
 }
 
 #[test]

@@ -34,7 +34,10 @@ fn s_equals_fisher_yates_same_algorithm_zero_pre_draws() {
     // Upstream CreateShuffledIndices == iota + shuffle.h Fisher-Yates over the seed-0 RNG with
     // zero pre-draws — identical to fisher_yates_permutation. Documents the resolved mechanism:
     // the prior `S != fisher_yates(30,0)` claim was a reconstruction artifact, not a real divergence.
-    assert_eq!(create_shuffled_indices(30, 0), fisher_yates_permutation(30, 0));
+    assert_eq!(
+        create_shuffled_indices(30, 0),
+        fisher_yates_permutation(30, 0)
+    );
 }
 
 #[test]

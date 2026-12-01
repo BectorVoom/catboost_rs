@@ -9,7 +9,12 @@
 //! precondition holds end-to-end (a prior MAJOR gap: grouped k-fold was in-scope
 //! but had zero end-to-end pipeline coverage). It is therefore unaffected by the
 //! separate training-parity blocker on `cv_oracle_test`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use catboost_rs::{cv, CatBoostBuilder, IngestSource, OwnedColumns, Pool};
 
@@ -18,8 +23,12 @@ use catboost_rs::{cv, CatBoostBuilder, IngestSource, OwnedColumns, Pool};
 fn grouped_pool() -> Pool {
     // 12 rows, 4 contiguous groups of 3.
     let group_id: Vec<u64> = vec![0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3];
-    let f0: Vec<f64> = vec![0.1, 0.9, 0.5, 0.2, 0.8, 0.4, 0.3, 0.7, 0.6, 0.15, 0.85, 0.45];
-    let f1: Vec<f64> = vec![0.8, 0.2, 0.5, 0.7, 0.3, 0.6, 0.9, 0.1, 0.4, 0.75, 0.25, 0.55];
+    let f0: Vec<f64> = vec![
+        0.1, 0.9, 0.5, 0.2, 0.8, 0.4, 0.3, 0.7, 0.6, 0.15, 0.85, 0.45,
+    ];
+    let f1: Vec<f64> = vec![
+        0.8, 0.2, 0.5, 0.7, 0.3, 0.6, 0.9, 0.1, 0.4, 0.75, 0.25, 0.55,
+    ];
     // Graded relevance within each group (0..2).
     let label: Vec<f64> = vec![0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 1.0, 2.0, 0.0, 0.0, 2.0, 1.0];
     OwnedColumns::new(vec![f0, f1], label)
@@ -63,7 +72,11 @@ fn cv_grouped_ranking_metric_no_contiguity_error() {
             .columns
             .get(column)
             .unwrap_or_else(|| panic!("missing column `{column}`"));
-        assert_eq!(col.len(), 4, "column `{column}` has one value per iteration");
+        assert_eq!(
+            col.len(),
+            4,
+            "column `{column}` has one value per iteration"
+        );
         assert!(
             col.iter().all(|v| v.is_finite()),
             "column `{column}` must be finite (no NaN from a contiguity failure)"

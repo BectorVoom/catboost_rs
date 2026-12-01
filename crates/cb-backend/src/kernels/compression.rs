@@ -42,7 +42,11 @@ fn run_pack_unpack(bins: &[u32], n_bins: u32) -> Vec<u32> {
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim { x: cube_dim() as u32, y: 1, z: 1 };
+    let dim32 = CubeDim {
+        x: cube_dim() as u32,
+        y: 1,
+        z: 1,
+    };
 
     let bins_h = client.create(cubecl::bytes::Bytes::from_elems(bins.to_vec()));
 
@@ -150,7 +154,10 @@ fn pack_unpack_round_trips_bit_exact_across_seeds_and_widths() {
             // Serial reference round-trip is bit-exact.
             let words = cpu_pack(&bins, &layout);
             let serial = cpu_unpack(&words, n, &layout);
-            assert_eq!(serial, bins, "serial pack∘unpack (n_bins={n_bins}, seed={seed})");
+            assert_eq!(
+                serial, bins,
+                "serial pack∘unpack (n_bins={n_bins}, seed={seed})"
+            );
 
             // Device round-trip is bit-exact and matches the serial reference.
             let got = run_pack_unpack(&bins, n_bins);
@@ -176,7 +183,10 @@ fn pack_unpack_large_n_full_byte_width() {
     assert_eq!(layout.num_words, n.div_ceil(4));
 
     let got = run_pack_unpack(&bins, n_bins);
-    assert_eq!(got, bins, "device pack∘unpack bit-exact at n={n}, full-byte width");
+    assert_eq!(
+        got, bins,
+        "device pack∘unpack bit-exact at n={n}, full-byte width"
+    );
 }
 
 #[test]
@@ -199,5 +209,8 @@ fn bit_pack_layout_geometry_and_overflow_guards() {
     // Overflow guard (T-10-12): n_bins == u32::MAX ⇒ n_bins+1 overflows u32 → OutOfRange
     // (the checked_add fires — no unguarded arithmetic reaches the device).
     let err = bit_pack_layout(u32::MAX, 10);
-    assert!(err.is_err(), "n_bins=u32::MAX must be rejected, got {err:?}");
+    assert!(
+        err.is_err(),
+        "n_bins=u32::MAX must be rejected, got {err:?}"
+    );
 }

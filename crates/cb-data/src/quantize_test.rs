@@ -34,7 +34,9 @@ fn max_nan_mode_gives_nan_its_own_top_bin() {
         border_count: 254,
         nan_mode: NanMode::Max,
     };
-    let qp = pool.quantize(&params).expect("Max-mode quantization succeeds");
+    let qp = pool
+        .quantize(&params)
+        .expect("Max-mode quantization succeeds");
 
     // The feature contains a NaN, so the resolved per-feature mode is Max.
     assert_eq!(qp.float_nan_mode(0), Some(NanMode::Max));
@@ -90,7 +92,11 @@ fn min_nan_mode_unchanged_after_max_wiring() {
 
     assert_eq!(qp.float_nan_mode(0), Some(NanMode::Min));
     let borders = qp.float_borders(0).expect("feature 0 borders present");
-    assert_eq!(borders.first().copied(), Some(f32::MIN), "Min sentinel at 0");
+    assert_eq!(
+        borders.first().copied(),
+        Some(f32::MIN),
+        "Min sentinel at 0"
+    );
     assert_ne!(
         borders.last().copied(),
         Some(f32::MAX),

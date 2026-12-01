@@ -127,7 +127,13 @@ pub fn apply_prediction_type(prediction_type: PredictionType, approx: &[f64]) ->
         // `approx > threshold` (default threshold 0, `eval_helpers.cpp:413-414`).
         PredictionType::Class => approx
             .iter()
-            .map(|&a| if a > BIN_CLASS_LOGIT_THRESHOLD { 1.0 } else { 0.0 })
+            .map(|&a| {
+                if a > BIN_CLASS_LOGIT_THRESHOLD {
+                    1.0
+                } else {
+                    0.0
+                }
+            })
             .collect(),
         // `exp(approx)` — upstream uses FastExp; `f64::exp` is within 1e-5 (A2,
         // `eval_helpers.cpp:420` -> `CalcExponent`, `eval_processing.h:30-33`).
@@ -208,7 +214,10 @@ pub fn apply_ve_prediction_type(
             for i in 0..n {
                 for e in 0..v {
                     for d in 0..dim {
-                        let idx = i.saturating_mul(block).saturating_add(e * dim).saturating_add(d);
+                        let idx = i
+                            .saturating_mul(block)
+                            .saturating_add(e * dim)
+                            .saturating_add(d);
                         let raw = ve.get(idx).copied().unwrap_or(0.0);
                         // dim 0 = mean (identity); dim 1 = log-scale -> exp(2*x).
                         if d % 2 == 1 {
@@ -235,7 +244,10 @@ pub fn apply_ve_prediction_type(
                     .collect();
                 let data_terms: Vec<f64> = (0..v)
                     .map(|e| {
-                        let idx = i.saturating_mul(block).saturating_add(e * dim).saturating_add(1);
+                        let idx = i
+                            .saturating_mul(block)
+                            .saturating_add(e * dim)
+                            .saturating_add(1);
                         let log_scale = ve.get(idx).copied().unwrap_or(0.0);
                         (2.0 * log_scale).exp()
                     })

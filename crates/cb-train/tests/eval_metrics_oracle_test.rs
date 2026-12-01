@@ -20,7 +20,12 @@
 //! overfit oracle documents only perturbs the longer ~32+-iteration curves).
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -45,7 +50,8 @@ fn fixture(rel: &str) -> PathBuf {
 
 /// Load a 2-D `.npy` matrix as per-feature `f32` SoA columns.
 fn load_columns(rel: &str) -> Vec<Vec<f32>> {
-    let x: Array2<f64> = read_npy(fixture(rel)).unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
+    let x: Array2<f64> =
+        read_npy(fixture(rel)).unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
     (0..x.ncols())
         .map(|fi| x.column(fi).iter().map(|&v| v as f32).collect())
         .collect()
@@ -63,12 +69,18 @@ fn train_eval_metrics(
     let x_eval0 = load_columns("inputs/eval_metrics/X_eval0.npy");
     let x_eval1 = load_columns("inputs/eval_metrics/X_eval1.npy");
     let suffix = name; // "rmse" / "logloss" — the per-loss target file suffix.
-    let y_train =
-        load_f64_vec(&fixture(&format!("inputs/eval_metrics/y_train_{suffix}.npy"))).unwrap();
-    let y_eval0 =
-        load_f64_vec(&fixture(&format!("inputs/eval_metrics/y_eval0_{suffix}.npy"))).unwrap();
-    let y_eval1 =
-        load_f64_vec(&fixture(&format!("inputs/eval_metrics/y_eval1_{suffix}.npy"))).unwrap();
+    let y_train = load_f64_vec(&fixture(&format!(
+        "inputs/eval_metrics/y_train_{suffix}.npy"
+    )))
+    .unwrap();
+    let y_eval0 = load_f64_vec(&fixture(&format!(
+        "inputs/eval_metrics/y_eval0_{suffix}.npy"
+    )))
+    .unwrap();
+    let y_eval1 = load_f64_vec(&fixture(&format!(
+        "inputs/eval_metrics/y_eval1_{suffix}.npy"
+    )))
+    .unwrap();
 
     // Borders from this scenario's model.json (the trained quantization).
     let model_json = load_model_json(&fixture(&format!("eval_metrics/{name}/model.json"))).unwrap();

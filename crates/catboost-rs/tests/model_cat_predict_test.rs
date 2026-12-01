@@ -175,9 +175,7 @@ fn predict_with_a_narrower_cat_width_is_a_typed_feature_mismatch() {
             );
         }
         Err(other) => panic!("expected FeatureMismatch, got {other:?}"),
-        Ok(_) => panic!(
-            "predict SILENTLY SCORED a 2-cat-column model against a 1-cat-column pool"
-        ),
+        Ok(_) => panic!("predict SILENTLY SCORED a 2-cat-column model against a 1-cat-column pool"),
     }
 }
 

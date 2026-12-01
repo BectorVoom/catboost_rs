@@ -32,10 +32,9 @@
 use cb_compute::{
     bin_of, build_bucket_histogram, calculate_pairwise_score,
     compute_der_sums as compute_pairwise_der_sums, compute_pair_weight_statistics,
-    cosine_split_score, l2_split_score, multi_dim_split_score,
-    reduce_leaf_stats, scale_l2_reg, scan_and_score_borders, scan_and_score_borders_into,
-    scan_and_score_one_hot_bins_into, scan_border_to_leaf_stats, BucketHistogram, EScoreFunction,
-    GroupSpan, LeafStats,
+    cosine_split_score, l2_split_score, multi_dim_split_score, reduce_leaf_stats, scale_l2_reg,
+    scan_and_score_borders, scan_and_score_borders_into, scan_and_score_one_hot_bins_into,
+    scan_border_to_leaf_stats, BucketHistogram, EScoreFunction, GroupSpan, LeafStats,
     ScanScoreScratch, MINIMAL_SCORE,
 };
 
@@ -403,9 +402,7 @@ impl LevelCandidate {
                 feature: c.feature,
                 border: c.border,
             }),
-            Self::OneHot { feature, value, .. } => {
-                AnySplit::OneHot(OneHotSplit { feature, value })
-            }
+            Self::OneHot { feature, value, .. } => AnySplit::OneHot(OneHotSplit { feature, value }),
         }
     }
 }
@@ -479,7 +476,11 @@ impl<'a> FeatureMatrix<'a> {
     /// path is byte-for-byte unchanged.
     #[must_use]
     fn passes_float(&self, feature: usize, obj: usize, border: f64) -> bool {
-        match self.feature_values.get(feature).and_then(|col| col.get(obj)) {
+        match self
+            .feature_values
+            .get(feature)
+            .and_then(|col| col.get(obj))
+        {
             Some(&v) if v.is_nan() => self.nan_is_above_all_borders(feature),
             Some(&v) => f64::from(v) > border,
             None => false,
@@ -561,7 +562,15 @@ fn score_candidate(
     splits.push(candidate);
     let n_leaves = 1usize << splits.len();
     let leaf_of = assign_leaves(matrix, &splits, n_objects);
-    multi_dim_candidate_score(&leaf_of, der1, weight, scaled_l2, n_objects, n_leaves, score_function)
+    multi_dim_candidate_score(
+        &leaf_of,
+        der1,
+        weight,
+        scaled_l2,
+        n_objects,
+        n_leaves,
+        score_function,
+    )
 }
 
 /// Score one candidate's leaf partition over the (possibly multi-dimensional)
@@ -639,7 +648,15 @@ pub fn greedy_tensor_search_oblivious(
     // the first-slice behaviour. Delegate to the perturbed search with `None`
     // perturbation and `None` penalties (the byte-identical pre-6.6 path).
     greedy_tensor_search_oblivious_perturbed(
-        matrix, der1, weight, scaled_l2, depth, n_objects, None, score_function, None,
+        matrix,
+        der1,
+        weight,
+        scaled_l2,
+        depth,
+        n_objects,
+        None,
+        score_function,
+        None,
     )
 }
 
@@ -764,8 +781,15 @@ pub fn greedy_tensor_search_oblivious_perturbed(
         // cheap leaf-only `advance_leaf_only` the plain path uses.
         let best = match perturb.as_mut() {
             None => {
-                let (split, hists, cat_hists) =
-                    select_level_plain(matrix, &scratch, der1, weight, scaled_l2, score_function, penalties)?;
+                let (split, hists, cat_hists) = select_level_plain(
+                    matrix,
+                    &scratch,
+                    der1,
+                    weight,
+                    scaled_l2,
+                    score_function,
+                    penalties,
+                )?;
                 scratch.feature_hists = hists;
                 scratch.cat_hists = cat_hists;
                 if level + 1 < depth {
@@ -776,7 +800,15 @@ pub fn greedy_tensor_search_oblivious_perturbed(
             Some(p) => {
                 let mask = selected.as_deref().unwrap_or(&[]);
                 let (split, hists, cat_hists) = select_level_perturbed(
-                    matrix, &scratch, der1, weight, scaled_l2, p, score_function, penalties, mask,
+                    matrix,
+                    &scratch,
+                    der1,
+                    weight,
+                    scaled_l2,
+                    p,
+                    score_function,
+                    penalties,
+                    mask,
                 )?;
                 scratch.feature_hists = hists;
                 scratch.cat_hists = cat_hists;
@@ -913,11 +945,7 @@ impl GrowScratch {
     /// pass ([`select_level_plain`] / [`select_level_perturbed`], D-01/D-02), so `new`
     /// no longer materializes the redundant up-front level-0 build — the exact serial
     /// O(n·nf) fraction this phase removes — and leaves `feature_hists` empty.
-    fn new(
-        matrix: &FeatureMatrix,
-        der1: &[f64],
-        n_objects: usize,
-    ) -> Self {
+    fn new(matrix: &FeatureMatrix, der1: &[f64], n_objects: usize) -> Self {
         let n_features = matrix.n_features();
         // Global bin width = max(n_borders)+1 over features; a feature with fewer
         // borders simply leaves the upper bins empty (the scan walks only its own
@@ -932,16 +960,18 @@ impl GrowScratch {
         // writes independent slices with no shared reduction — byte-identical to the
         // sequential loop regardless of thread scheduling (Pitfall 5).
         if n_objects > 0 {
-            bins.par_chunks_mut(n_objects).enumerate().for_each(|(f, chunk)| {
-                let borders = matrix.feature_borders.get(f).map_or(&[][..], Vec::as_slice);
-                let col = matrix.feature_values.get(f).map_or(&[][..], Vec::as_slice);
-                for obj in 0..n_objects {
-                    let v = col.get(obj).copied().unwrap_or(0.0);
-                    if let Some(slot) = chunk.get_mut(obj) {
-                        *slot = bin_of(borders, v) as u32;
+            bins.par_chunks_mut(n_objects)
+                .enumerate()
+                .for_each(|(f, chunk)| {
+                    let borders = matrix.feature_borders.get(f).map_or(&[][..], Vec::as_slice);
+                    let col = matrix.feature_values.get(f).map_or(&[][..], Vec::as_slice);
+                    for obj in 0..n_objects {
+                        let v = col.get(obj).copied().unwrap_or(0.0);
+                        if let Some(slot) = chunk.get_mut(obj) {
+                            *slot = bin_of(borders, v) as u32;
+                        }
                     }
-                }
-            });
+                });
         }
         let approx_dim = if n_objects == 0 {
             1
@@ -962,24 +992,26 @@ impl GrowScratch {
         let n_cat = matrix.n_cat_features();
         let cat_n_bins = (0..n_cat)
             .map(|c| {
-                matrix
-                    .cat_bins
-                    .get(c)
-                    .map_or(0, |col| col.iter().copied().max().map_or(0, |m| m as usize + 1))
+                matrix.cat_bins.get(c).map_or(0, |col| {
+                    col.iter().copied().max().map_or(0, |m| m as usize + 1)
+                })
             })
             .max()
             .unwrap_or(0)
             .max(1);
         let mut cat_bins = vec![0u32; n_cat.saturating_mul(n_objects)];
         if n_objects > 0 && n_cat > 0 {
-            cat_bins.par_chunks_mut(n_objects).enumerate().for_each(|(c, chunk)| {
-                let col = matrix.cat_bins.get(c).map_or(&[][..], Vec::as_slice);
-                for obj in 0..n_objects {
-                    if let Some(slot) = chunk.get_mut(obj) {
-                        *slot = col.get(obj).copied().unwrap_or(0);
+            cat_bins
+                .par_chunks_mut(n_objects)
+                .enumerate()
+                .for_each(|(c, chunk)| {
+                    let col = matrix.cat_bins.get(c).map_or(&[][..], Vec::as_slice);
+                    for obj in 0..n_objects {
+                        if let Some(slot) = chunk.get_mut(obj) {
+                            *slot = col.get(obj).copied().unwrap_or(0);
+                        }
                     }
-                }
-            });
+                });
         }
 
         Self {
@@ -1008,13 +1040,16 @@ impl GrowScratch {
         let next_leaf_of: Vec<usize> = (0..n_objects)
             .map(|o| {
                 let base = parent.get(o).copied().unwrap_or(0);
-                base + if matrix.passes_any(split, o) { n_parent } else { 0 }
+                base + if matrix.passes_any(split, o) {
+                    n_parent
+                } else {
+                    0
+                }
             })
             .collect();
         self.leaf_of = next_leaf_of;
         self.level += 1;
     }
-
 }
 
 /// This feature's contiguous, feature-major bin column
@@ -1191,7 +1226,10 @@ fn select_level_plain(
     let per_feature: Vec<(Vec<Candidate>, Option<BucketHistogram>)> = (0..matrix.n_features())
         .into_par_iter()
         .map_init(ScanScoreScratch::new, |scan, feature| {
-            let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+            let borders = matrix
+                .feature_borders
+                .get(feature)
+                .map_or(&[][..], Vec::as_slice);
             if borders.is_empty() {
                 // WR-04: a border-less feature is NEVER scored at any level (borders
                 // are a static per-feature property) — skip the O(n) build/derive
@@ -1465,7 +1503,10 @@ fn select_level_perturbed(
     let per_feature: Vec<(Vec<f64>, Option<BucketHistogram>)> = (0..matrix.n_features())
         .into_par_iter()
         .map_init(ScanScoreScratch::new, |scan, feature| {
-            let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+            let borders = matrix
+                .feature_borders
+                .get(feature)
+                .map_or(&[][..], Vec::as_slice);
             if borders.is_empty() {
                 // WR-04: a border-less feature is NEVER scored at any level (borders
                 // are a static per-feature property) — skip the O(n) build/derive
@@ -1529,7 +1570,10 @@ fn select_level_perturbed(
             feature_best.push(CandidateSlot::NotSelected);
             continue;
         }
-        let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+        let borders = matrix
+            .feature_borders
+            .get(feature)
+            .map_or(&[][..], Vec::as_slice);
         if borders.is_empty() {
             feature_best.push(CandidateSlot::BorderLess);
             continue;
@@ -1686,8 +1730,14 @@ fn unsplit_leaf_score(
     score_function: EScoreFunction,
 ) -> f64 {
     let leaf_of: Vec<usize> = vec![0; docs.len()];
-    let der1_sub: Vec<f64> = docs.iter().map(|&i| der1.get(i).copied().unwrap_or(0.0)).collect();
-    let weight_sub: Vec<f64> = docs.iter().map(|&i| weight.get(i).copied().unwrap_or(0.0)).collect();
+    let der1_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| der1.get(i).copied().unwrap_or(0.0))
+        .collect();
+    let weight_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| weight.get(i).copied().unwrap_or(0.0))
+        .collect();
     let stats = reduce_leaf_stats(&leaf_of, &der1_sub, &weight_sub, 1);
     split_score(score_function, &stats, scaled_l2)
 }
@@ -1741,9 +1791,14 @@ fn best_split_for_leaf(
 
     // Restricted der1 / weight for this leaf's docs (object order preserved so the
     // reduction order is deterministic).
-    let der1_sub: Vec<f64> = docs.iter().map(|&i| der1.get(i).copied().unwrap_or(0.0)).collect();
-    let weight_sub: Vec<f64> =
-        docs.iter().map(|&i| weight.get(i).copied().unwrap_or(0.0)).collect();
+    let der1_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| der1.get(i).copied().unwrap_or(0.0))
+        .collect();
+    let weight_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| weight.get(i).copied().unwrap_or(0.0))
+        .collect();
 
     // Feature-major quantized bins for the doc subset: `bins[feature*n_docs+local]`.
     // PERF-03: each feature owns a DISJOINT `n_docs`-wide chunk, so `par_chunks_mut`
@@ -1751,16 +1806,24 @@ fn best_split_for_leaf(
     // sequential loop regardless of scheduling (Pitfall 5).
     let mut bins = vec![0u32; n_features.saturating_mul(n_docs)];
     if n_docs > 0 {
-        bins.par_chunks_mut(n_docs).enumerate().for_each(|(feature, chunk)| {
-            let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
-            let col = matrix.feature_values.get(feature).map_or(&[][..], Vec::as_slice);
-            for (local, &obj) in docs.iter().enumerate() {
-                let v = col.get(obj).copied().unwrap_or(0.0);
-                if let Some(slot) = chunk.get_mut(local) {
-                    *slot = bin_of(borders, v) as u32;
+        bins.par_chunks_mut(n_docs)
+            .enumerate()
+            .for_each(|(feature, chunk)| {
+                let borders = matrix
+                    .feature_borders
+                    .get(feature)
+                    .map_or(&[][..], Vec::as_slice);
+                let col = matrix
+                    .feature_values
+                    .get(feature)
+                    .map_or(&[][..], Vec::as_slice);
+                for (local, &obj) in docs.iter().enumerate() {
+                    let v = col.get(obj).copied().unwrap_or(0.0);
+                    if let Some(slot) = chunk.get_mut(local) {
+                        *slot = bin_of(borders, v) as u32;
+                    }
                 }
-            }
-        });
+            });
     }
 
     // ONE object-order pass builds the parent leaf's histogram; every candidate's
@@ -1789,7 +1852,10 @@ fn best_split_for_leaf(
     // Candidate enumeration: float features ascending, borders ascending (the
     // upstream `AddFloatFeatures` order the oblivious `select_level_plain` uses).
     for feature in 0..n_features {
-        let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+        let borders = matrix
+            .feature_borders
+            .get(feature)
+            .map_or(&[][..], Vec::as_slice);
         if borders.is_empty() {
             continue;
         }
@@ -1802,15 +1868,25 @@ fn best_split_for_leaf(
         // D-04 anchor + Task 1's `fused_scan_score_bit_identical`), so routing dim=1
         // through the fused seam preserves the exact scores. No per-candidate `Vec`
         // (PERF-03).
-        let raw_scores =
-            scan_and_score_borders(&hist, feature, borders.len(), approx_dim, score_function, scaled_l2);
+        let raw_scores = scan_and_score_borders(
+            &hist,
+            feature,
+            borders.len(),
+            approx_dim,
+            score_function,
+            scaled_l2,
+        );
         for (bi, &border) in borders.iter().enumerate() {
             let score = raw_scores.get(bi).copied().unwrap_or(MINIMAL_SCORE);
             // STRICT `>` first-wins (Pitfall 1): the FIRST candidate reaching the
             // running max wins; later equal-gain candidates do NOT replace it.
             if score > best_score {
                 best_score = score;
-                best = Some(Candidate { feature, border, score });
+                best = Some(Candidate {
+                    feature,
+                    border,
+                    score,
+                });
             }
         }
     }
@@ -1833,7 +1909,10 @@ fn best_split_for_leaf(
         }
     }
     Some(LeafBestSplit {
-        split: Split { feature: cand.feature, border: cand.border },
+        split: Split {
+            feature: cand.feature,
+            border: cand.border,
+        },
         gain,
         left_docs,
         right_docs,
@@ -1843,7 +1922,11 @@ fn best_split_for_leaf(
 /// One internal or leaf node in the non-symmetric node graph under construction.
 enum BuiltNode {
     /// An interior node: its split and the node ids of its left / right children.
-    Interior { split: Split, left: usize, right: usize },
+    Interior {
+        split: Split,
+        left: usize,
+        right: usize,
+    },
     /// A terminal (leaf) node. The distinct-leaf id is assigned in node order at
     /// finalization (`node_to_leaf`), so the variant carries no payload.
     Leaf,
@@ -1934,12 +2017,12 @@ pub fn leaf_wise_grower(
     // Split node `id` (interior) given its best split, registering two children and
     // routing its docs. Returns (left_child_id, right_child_id).
     let do_split = |nodes: &mut Vec<BuiltNode>,
-                        node_split: &mut Vec<Option<Split>>,
-                        node_docs: &mut Vec<Vec<usize>>,
-                        node_depth: &mut Vec<usize>,
-                        leaf_owner: &mut [usize],
-                        id: usize,
-                        bs: &LeafBestSplit|
+                    node_split: &mut Vec<Option<Split>>,
+                    node_docs: &mut Vec<Vec<usize>>,
+                    node_depth: &mut Vec<usize>,
+                    leaf_owner: &mut [usize],
+                    id: usize,
+                    bs: &LeafBestSplit|
      -> (usize, usize) {
         let depth = node_depth.get(id).copied().unwrap_or(0) + 1;
         let left = new_node(
@@ -1959,7 +2042,11 @@ pub fn leaf_wise_grower(
             depth,
         );
         if let Some(slot) = nodes.get_mut(id) {
-            *slot = BuiltNode::Interior { split: bs.split, left, right };
+            *slot = BuiltNode::Interior {
+                split: bs.split,
+                left,
+                right,
+            };
         }
         if let Some(slot) = node_split.get_mut(id) {
             *slot = Some(bs.split);
@@ -2039,7 +2126,11 @@ pub fn leaf_wise_grower(
                 fn cmp(&self, other: &Self) -> Ordering {
                     // Higher gain first; on equal gain the EARLIER seq (enqueued
                     // first) wins — so reverse seq ordering (smaller seq = greater).
-                    match self.gain.partial_cmp(&other.gain).unwrap_or(Ordering::Equal) {
+                    match self
+                        .gain
+                        .partial_cmp(&other.gain)
+                        .unwrap_or(Ordering::Equal)
+                    {
                         Ordering::Equal => other.seq.cmp(&self.seq),
                         ord => ord,
                     }
@@ -2058,10 +2149,10 @@ pub fn leaf_wise_grower(
             // Enqueue the root's best split (if any). A leaf is only considered when
             // its depth < max_depth (the upstream `needSplit` gate).
             let enqueue = |heap: &mut BinaryHeap<QItem>,
-                               seq: &mut u64,
-                               node_docs: &[Vec<usize>],
-                               node_depth: &[usize],
-                               node: usize| {
+                           seq: &mut u64,
+                           node_docs: &[Vec<usize>],
+                           node_depth: &[usize],
+                           node: usize| {
                 if node_depth.get(node).copied().unwrap_or(0) >= max_depth {
                     return;
                 }
@@ -2077,7 +2168,12 @@ pub fn leaf_wise_grower(
                     min_data_in_leaf,
                     score_function,
                 ) {
-                    heap.push(QItem { gain: bs.gain, seq: *seq, node, best: bs });
+                    heap.push(QItem {
+                        gain: bs.gain,
+                        seq: *seq,
+                        node,
+                        best: bs,
+                    });
                     *seq += 1;
                 }
             };
@@ -2161,7 +2257,10 @@ pub fn leaf_wise_grower(
             BuiltNode::Leaf => {
                 // Placeholder split for a leaf node (never read — its step entry is
                 // (0,0)); reuse a zeroed Split so `splits` stays node-indexed.
-                splits.push(Split { feature: 0, border: 0.0 });
+                splits.push(Split {
+                    feature: 0,
+                    border: 0.0,
+                });
                 step_nodes.push((0, 0));
                 if let Some(slot) = node_to_leaf.get_mut(id) {
                     *slot = Some(next_leaf_id);
@@ -2580,7 +2679,10 @@ fn select_level_ordered(
 ) -> CbResult<Split> {
     let mut candidates: Vec<Candidate> = Vec::new();
     for feature in 0..matrix.n_features() {
-        let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+        let borders = matrix
+            .feature_borders
+            .get(feature)
+            .map_or(&[][..], Vec::as_slice);
         for &border in borders {
             let score = score_candidate_ordered(
                 matrix,
@@ -2845,7 +2947,9 @@ fn build_ctr_aware_histogram(
         }
     }
     for c in 0..n_ctr {
-        let ctr_bins = ctr_features.get(c).map_or(&[][..], |col| col.bins.as_slice());
+        let ctr_bins = ctr_features
+            .get(c)
+            .map_or(&[][..], |col| col.bins.as_slice());
         let f = n_float + c;
         for obj in 0..n_objects {
             let b = ctr_bins.get(obj).copied().unwrap_or(0);
@@ -3006,8 +3110,7 @@ impl FeaturePenalties<'_> {
             .unwrap_or(0.0);
         // first_use * coeff  +  per_object * coeff * unused_doc_count.
         let first_use_term = first_use * self.penalties_coefficient;
-        let per_object_term =
-            per_object * self.penalties_coefficient * self.doc_count as f64;
+        let per_object_term = per_object * self.penalties_coefficient * self.doc_count as f64;
         // Deterministic-order accumulation of the subtracted terms (D-08).
         let subtracted = cb_core::sum_f64(&[first_use_term, per_object_term]);
         weighted - subtracted
@@ -3043,8 +3146,7 @@ fn combination_ctr_eligible(
     let members = projection.cat_features();
     used_projections.iter().any(|q| {
         let q_members = q.cat_features();
-        q_members.len() + 1 == members.len()
-            && q_members.iter().all(|m| members.contains(m))
+        q_members.len() + 1 == members.len() && q_members.iter().all(|m| members.contains(m))
     })
 }
 
@@ -3218,12 +3320,14 @@ fn select_level_ctr_aware(
 
     // FLOAT candidates first (AddFloatFeatures), feature asc / border asc.
     for feature in 0..n_float {
-        let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+        let borders = matrix
+            .feature_borders
+            .get(feature)
+            .map_or(&[][..], Vec::as_slice);
         for (border_index, &border) in borders.iter().enumerate() {
             let split = CtrAwareSplit::Float(Split { feature, border });
-            let score = score_candidate_ctr_aware(
-                &hist, feature, border_index, scaled_l2, score_function,
-            );
+            let score =
+                score_candidate_ctr_aware(&hist, feature, border_index, scaled_l2, score_function);
             scored.push((split, score));
         }
     }
@@ -3235,9 +3339,7 @@ fn select_level_ctr_aware(
     let used_projections: Vec<&crate::TProjection> = chosen
         .iter()
         .filter_map(|s| match s {
-            CtrAwareSplit::Ctr { col, .. } => {
-                ctr_features.get(*col).map(|c| &c.projection)
-            }
+            CtrAwareSplit::Ctr { col, .. } => ctr_features.get(*col).map(|c| &c.projection),
             CtrAwareSplit::Float(_) => None,
         })
         .collect();
@@ -3313,11 +3415,9 @@ fn select_level_ctr_aware(
                     .iter()
                     .any(|(t, p)| *t == column.ctr_type && *p == column.projection);
                 let used_in_tree = chosen.iter().any(|s| match s {
-                    CtrAwareSplit::Ctr { col: c, .. } => ctr_features
-                        .get(*c)
-                        .is_some_and(|cc| {
-                            cc.ctr_type == column.ctr_type && cc.projection == column.projection
-                        }),
+                    CtrAwareSplit::Ctr { col: c, .. } => ctr_features.get(*c).is_some_and(|cc| {
+                        cc.ctr_type == column.ctr_type && cc.projection == column.projection
+                    }),
                     CtrAwareSplit::Float(_) => false,
                 });
                 if used_in_model || used_in_tree {
@@ -3336,7 +3436,11 @@ fn select_level_ctr_aware(
             let split = CtrAwareSplit::Ctr { col, border };
             let score = cat_weight
                 * score_candidate_ctr_aware(
-                    &hist, hist_feature, border_idx, scaled_l2, score_function,
+                    &hist,
+                    hist_feature,
+                    border_idx,
+                    scaled_l2,
+                    score_function,
                 );
             scored.push((split, score));
         }
@@ -3656,11 +3760,21 @@ fn select_level_one_hot(
 
     // FLOAT candidates first (AddFloatFeatures), feature asc / border asc.
     for feature in 0..matrix.n_features() {
-        let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+        let borders = matrix
+            .feature_borders
+            .get(feature)
+            .map_or(&[][..], Vec::as_slice);
         for &border in borders {
             let split = AnySplit::Float(Split { feature, border });
             let score = score_candidate_any(
-                matrix, chosen, split, der1, weight, scaled_l2, n_objects, score_function,
+                matrix,
+                chosen,
+                split,
+                der1,
+                weight,
+                scaled_l2,
+                n_objects,
+                score_function,
             );
             scored.push((split, score));
         }
@@ -3675,7 +3789,14 @@ fn select_level_one_hot(
         for value in distinct_bins_ascending(bins) {
             let split = AnySplit::OneHot(OneHotSplit { feature, value });
             let score = score_candidate_any(
-                matrix, chosen, split, der1, weight, scaled_l2, n_objects, score_function,
+                matrix,
+                chosen,
+                split,
+                der1,
+                weight,
+                scaled_l2,
+                n_objects,
+                score_function,
             );
             scored.push((split, score));
         }
@@ -3720,7 +3841,13 @@ pub fn grow_one_hot_tree(
     let mut chosen: Vec<AnySplit> = Vec::with_capacity(depth);
     for _level in 0..depth {
         let best = select_level_one_hot(
-            matrix, &chosen, der1, weight, scaled_l2, n_objects, score_function,
+            matrix,
+            &chosen,
+            der1,
+            weight,
+            scaled_l2,
+            n_objects,
+            score_function,
         )?;
         chosen.push(best);
     }
@@ -3822,9 +3949,15 @@ fn score_pairwise_feature(
     pairwise_bucket_weight_prior_reg: f64,
     n_objects: usize,
 ) -> CbResult<Vec<f64>> {
-    let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+    let borders = matrix
+        .feature_borders
+        .get(feature)
+        .map_or(&[][..], Vec::as_slice);
     let bucket_count = borders.len() + 1;
-    let values = matrix.feature_values.get(feature).map_or(&[][..], Vec::as_slice);
+    let values = matrix
+        .feature_values
+        .get(feature)
+        .map_or(&[][..], Vec::as_slice);
 
     let bucket_of: Vec<usize> = (0..n_objects)
         .map(|obj| {
@@ -3833,8 +3966,7 @@ fn score_pairwise_feature(
         })
         .collect();
 
-    let der_sums =
-        compute_pairwise_der_sums(der1, leaf_count, bucket_count, leaf_of, &bucket_of)?;
+    let der_sums = compute_pairwise_der_sums(der1, leaf_count, bucket_count, leaf_of, &bucket_of)?;
     let pair_weight_statistics = compute_pair_weight_statistics(
         global_pairs,
         leaf_count,
@@ -3871,7 +4003,10 @@ fn select_level_pairwise(
     let leaf_count = 1usize << chosen.len();
     let mut candidates: Vec<Candidate> = Vec::new();
     for feature in 0..matrix.n_features() {
-        let borders = matrix.feature_borders.get(feature).map_or(&[][..], Vec::as_slice);
+        let borders = matrix
+            .feature_borders
+            .get(feature)
+            .map_or(&[][..], Vec::as_slice);
         if borders.is_empty() {
             continue;
         }

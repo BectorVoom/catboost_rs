@@ -30,7 +30,9 @@ fn cube_dim() -> usize {
 /// device result is bit-exact with the serial f64 reference for f64 inputs.
 const ABS_TOL: f64 = 1e-12;
 
-fn client_dim(n: usize) -> (
+fn client_dim(
+    n: usize,
+) -> (
     cubecl::client::ComputeClient<crate::SelectedRuntime>,
     CubeCount,
     CubeDim,
@@ -41,7 +43,11 @@ fn client_dim(n: usize) -> (
     (
         client,
         CubeCount::Static(n_cubes as u32, 1, 1),
-        CubeDim { x: cube_dim() as u32, y: 1, z: 1 },
+        CubeDim {
+            x: cube_dim() as u32,
+            y: 1,
+            z: 1,
+        },
     )
 }
 
@@ -100,18 +106,18 @@ fn run_vector(a: &[f64], b: &[f64], op: VecOp) -> Vec<f64> {
     let b_arg = unsafe { ArrayArg::from_raw_parts(b_h, n) };
     let out_arg = unsafe { ArrayArg::from_raw_parts(out_h.clone(), n) };
     match op {
-        VecOp::Add => {
-            vector_add_kernel::launch::<f64, crate::SelectedRuntime>(&client, count, dim, a_arg, b_arg, out_arg)
-        }
-        VecOp::Sub => {
-            vector_sub_kernel::launch::<f64, crate::SelectedRuntime>(&client, count, dim, a_arg, b_arg, out_arg)
-        }
-        VecOp::Mul => {
-            vector_mul_kernel::launch::<f64, crate::SelectedRuntime>(&client, count, dim, a_arg, b_arg, out_arg)
-        }
-        VecOp::Div => {
-            vector_div_kernel::launch::<f64, crate::SelectedRuntime>(&client, count, dim, a_arg, b_arg, out_arg)
-        }
+        VecOp::Add => vector_add_kernel::launch::<f64, crate::SelectedRuntime>(
+            &client, count, dim, a_arg, b_arg, out_arg,
+        ),
+        VecOp::Sub => vector_sub_kernel::launch::<f64, crate::SelectedRuntime>(
+            &client, count, dim, a_arg, b_arg, out_arg,
+        ),
+        VecOp::Mul => vector_mul_kernel::launch::<f64, crate::SelectedRuntime>(
+            &client, count, dim, a_arg, b_arg, out_arg,
+        ),
+        VecOp::Div => vector_div_kernel::launch::<f64, crate::SelectedRuntime>(
+            &client, count, dim, a_arg, b_arg, out_arg,
+        ),
     }
     let bytes = client.read_one(out_h).unwrap();
     bytemuck::cast_slice::<u8, f64>(&bytes).to_vec()
@@ -120,7 +126,10 @@ fn run_vector(a: &[f64], b: &[f64], op: VecOp) -> Vec<f64> {
 fn assert_close(device: &[f64], expected: &[f64], what: &str) {
     assert_eq!(device.len(), expected.len(), "{what}: length mismatch");
     for (i, (&d, &e)) in device.iter().zip(expected).enumerate() {
-        assert!((d - e).abs() <= ABS_TOL, "{what}: elem {i} device={d} expected={e}");
+        assert!(
+            (d - e).abs() <= ABS_TOL,
+            "{what}: elem {i} device={d} expected={e}"
+        );
     }
 }
 
@@ -141,7 +150,11 @@ fn gather_matches_indexed_read() {
     let idx = vec![4u32, 0, 2, 2, 1];
     let device = run_gather(&src, &idx);
     let expected: Vec<f64> = idx.iter().map(|&j| src[j as usize]).collect();
-    assert_eq!(device, vec![50.0_f64, 10.0, 30.0, 30.0, 20.0], "gather behaviour example");
+    assert_eq!(
+        device,
+        vec![50.0_f64, 10.0, 30.0, 30.0, 20.0],
+        "gather behaviour example"
+    );
     assert_close(&device, &expected, "gather");
 
     // n >> CUBE_DIM: reversed-index gather.

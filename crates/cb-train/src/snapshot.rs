@@ -94,7 +94,10 @@ mod f64_bits_vec {
     }
 
     pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<f64>, D::Error> {
-        Ok(Vec::<u64>::deserialize(d)?.into_iter().map(f64::from_bits).collect())
+        Ok(Vec::<u64>::deserialize(d)?
+            .into_iter()
+            .map(f64::from_bits)
+            .collect())
     }
 }
 
@@ -206,7 +209,8 @@ pub fn decode(bytes: &[u8]) -> CbResult<TrainSnapshot> {
 
 /// Every `f64` the snapshot carries must be finite — see [`encode`].
 fn check_finite(snapshot: &TrainSnapshot) -> CbResult<()> {
-    let non_finite = |what: &str| CbError::Snapshot(format!("snapshot carries a non-finite {what}"));
+    let non_finite =
+        |what: &str| CbError::Snapshot(format!("snapshot carries a non-finite {what}"));
 
     if !snapshot.bias.is_finite() {
         return Err(non_finite("bias"));
@@ -262,7 +266,10 @@ pub fn dto_from_tree(tree: &ObliviousTree) -> CbResult<ObliviousTreeDto> {
         splits: tree
             .splits
             .iter()
-            .map(|s| SplitDto { feature: s.feature, border: s.border })
+            .map(|s| SplitDto {
+                feature: s.feature,
+                border: s.border,
+            })
             .collect(),
         leaf_values: tree.leaf_values.clone(),
         leaf_weights: tree.leaf_weights.clone(),
@@ -278,7 +285,10 @@ pub fn tree_from_dto(dto: &ObliviousTreeDto) -> ObliviousTree {
         splits: dto
             .splits
             .iter()
-            .map(|s| Split { feature: s.feature, border: s.border })
+            .map(|s| Split {
+                feature: s.feature,
+                border: s.border,
+            })
             .collect(),
         ctr_splits: Vec::new(),
         one_hot_splits: Vec::new(),
@@ -393,24 +403,40 @@ fn feed_loss(h: &mut u64, loss: &cb_compute::Loss) {
         }
         L::PairLogit => tag(22),
         L::PairLogitPairwise => tag(23),
-        L::LambdaMart { metric, sigma, top, norm } => {
+        L::LambdaMart {
+            metric,
+            sigma,
+            top,
+            norm,
+        } => {
             tag(24);
             feed(h, &format!("{metric:?}").into_bytes());
             feed(h, &sigma.to_bits().to_le_bytes());
             feed(h, &top.to_le_bytes());
             feed(h, &[u8::from(*norm)]);
         }
-        L::YetiRank { permutations, decay } => {
+        L::YetiRank {
+            permutations,
+            decay,
+        } => {
             tag(25);
             feed(h, &permutations.to_le_bytes());
             feed(h, &decay.to_bits().to_le_bytes());
         }
-        L::YetiRankPairwise { permutations, decay } => {
+        L::YetiRankPairwise {
+            permutations,
+            decay,
+        } => {
             tag(26);
             feed(h, &permutations.to_le_bytes());
             feed(h, &decay.to_bits().to_le_bytes());
         }
-        L::StochasticRank { metric, sigma, mu, num_estimations } => {
+        L::StochasticRank {
+            metric,
+            sigma,
+            mu,
+            num_estimations,
+        } => {
             tag(27);
             feed(h, &format!("{metric:?}").into_bytes());
             feed(h, &sigma.to_bits().to_le_bytes());
@@ -486,7 +512,10 @@ pub fn fingerprint(
     feed(&mut h, &[score_function_tag(params.score_function)]);
     // 10..13
     feed(&mut h, &(params.min_data_in_leaf as u64).to_le_bytes());
-    feed(&mut h, &(params.monotone_constraints.len() as u64).to_le_bytes());
+    feed(
+        &mut h,
+        &(params.monotone_constraints.len() as u64).to_le_bytes(),
+    );
     for &c in &params.monotone_constraints {
         feed(&mut h, &c.to_le_bytes());
     }
@@ -586,16 +615,25 @@ pub fn write_atomic(path: &std::path::Path, snapshot: &TrainSnapshot) -> CbResul
     let bytes = encode(snapshot)?;
 
     let parent = path.parent().ok_or_else(|| {
-        CbError::Snapshot(format!("snapshot path {} has no parent directory", path.display()))
+        CbError::Snapshot(format!(
+            "snapshot path {} has no parent directory",
+            path.display()
+        ))
     })?;
     // A fixed `.tmp` sibling: one writer per snapshot path is the training-loop
     // contract, and a stable name leaves no debris behind on a crash.
-    let mut tmp_name = path.file_name().unwrap_or(std::ffi::OsStr::new("snapshot")).to_os_string();
+    let mut tmp_name = path
+        .file_name()
+        .unwrap_or(std::ffi::OsStr::new("snapshot"))
+        .to_os_string();
     tmp_name.push(".tmp");
     let tmp = parent.join(tmp_name);
 
     std::fs::write(&tmp, &bytes).map_err(|e| {
-        CbError::Snapshot(format!("failed to write snapshot to {}: {e}", tmp.display()))
+        CbError::Snapshot(format!(
+            "failed to write snapshot to {}: {e}",
+            tmp.display()
+        ))
     })?;
     std::fs::rename(&tmp, path).map_err(|e| {
         CbError::Snapshot(format!(
@@ -633,7 +671,10 @@ pub fn capture(
     trees: &[ObliviousTree],
     rng: &cb_core::TFastRng64,
 ) -> CbResult<TrainSnapshot> {
-    let dtos = trees.iter().map(dto_from_tree).collect::<CbResult<Vec<_>>>()?;
+    let dtos = trees
+        .iter()
+        .map(dto_from_tree)
+        .collect::<CbResult<Vec<_>>>()?;
     Ok(TrainSnapshot {
         format_version: SNAPSHOT_FORMAT_VERSION,
         fingerprint,

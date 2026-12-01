@@ -179,8 +179,11 @@ fn the_partition_projection_absorbs_a_complemented_level_but_not_a_regrouping() 
     // `leaf_assignment` recovers the leaf from a contribution perturbed by exactly the kind of
     // last-bit noise `staged[t] − staged[t−1]` introduces, and composes with `canonical_labels`
     // to reproduce the invariance end to end.
-    let noisy: Vec<f64> =
-        leaf_of.iter().enumerate().map(|(i, &l)| values[l] + (i as f64) * 1e-16).collect();
+    let noisy: Vec<f64> = leaf_of
+        .iter()
+        .enumerate()
+        .map(|(i, &l)| values[l] + (i as f64) * 1e-16)
+        .collect();
     assert_eq!(
         leaf_assignment(&noisy, &values, 1e-9).expect("every contribution matches a leaf"),
         leaf_of.to_vec()
@@ -263,8 +266,8 @@ fn buckets_params(prior: f64, iterations: usize, depth: usize) -> BoostParams {
 mod device {
     // Atomics, not `Cell`: `cb_train::train` requires `R: Runtime + Sync` so the
     // fit can run inside a `thread_count`-sized rayon pool.
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::{buckets_params, canonical_labels, leaf_assignment};
     use cb_backend::GpuBackend;
@@ -315,8 +318,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -327,7 +341,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -397,8 +413,19 @@ mod device {
         ) -> CbResult<bool> {
             self.begins.fetch_add(1, Ordering::Relaxed);
             let accepted = self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )?;
             if accepted {
                 self.accepted_begins.fetch_add(1, Ordering::Relaxed);
@@ -413,7 +440,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -489,10 +518,15 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let cat: Array2<i32> = read_npy(fixture("X_cat.npy")).expect("X_cat.npy is [N,2]");
-        assert_eq!(cat.ncols(), 2, "the combo fixture must ship two cat columns");
+        assert_eq!(
+            cat.ncols(),
+            2,
+            "the combo fixture must ship two cat columns"
+        );
         let cat_columns: Vec<Vec<String>> = (0..cat.ncols())
             .map(|c| {
                 cat.column(c)
@@ -519,7 +553,10 @@ mod device {
         );
 
         // ---- arm 1: the DEVICE grower ----
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         let mut dev_staged: Vec<f64> = Vec::new();
         let (dev, _dev_baked) = train_cat(
             &gpu,
@@ -535,7 +572,9 @@ mod device {
 
         // ---- arm 2: the CPU grower, same inputs, same gradients ----
         let cpu = CountingCpu {
-            inner: CpuRefRuntime { inner: GpuBackend::default() },
+            inner: CpuRefRuntime {
+                inner: GpuBackend::default(),
+            },
             grown: AtomicUsize::new(0),
             begins: AtomicUsize::new(0),
             accepted_begins: AtomicUsize::new(0),
@@ -611,7 +650,10 @@ mod device {
         );
         // Every ≥2-member projection must really carry the Buckets type — the descriptor
         // COUNT does not discriminate the CTR type (COORDINATOR-FINDINGS T07).
-        for (arm, trees) in [("device", &dev.oblivious_trees), ("cpu", &host.oblivious_trees)] {
+        for (arm, trees) in [
+            ("device", &dev.oblivious_trees),
+            ("cpu", &host.oblivious_trees),
+        ] {
             for (ti, tree) in trees.iter().enumerate() {
                 for sig in ctr_sigs(tree) {
                     let expect = if sig.projection.len() >= 2 {
@@ -620,7 +662,8 @@ mod device {
                         cb_train::ECtrType::Borders.as_i8()
                     };
                     assert_eq!(
-                        sig.ctr_type, expect,
+                        sig.ctr_type,
+                        expect,
                         "[{arm}] tree {ti}: a {}-member projection carried ctr_type {}, \
                          expected {expect} ({sig:?})",
                         sig.projection.len(),

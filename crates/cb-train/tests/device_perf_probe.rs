@@ -12,7 +12,13 @@
 //! launch), then the timed fit. `#[ignore]` keeps it out of every normal suite
 //! run (it is a REPORTING probe, not a correctness gate — the correctness bars
 //! live in the device oracle tests).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -98,10 +104,16 @@ mod device {
                     Ok(Derivatives { der1, der2 })
                 }
                 _ => {
-                    let der1: Vec<f64> =
-                        approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-                    let der2: Vec<f64> =
-                        approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+                    let der1: Vec<f64> = approx
+                        .iter()
+                        .zip(target)
+                        .map(|(&a, &t)| rmse_der1(a, t))
+                        .collect();
+                    let der2: Vec<f64> = approx
+                        .iter()
+                        .zip(target)
+                        .map(|(&a, &t)| rmse_der2(a, t))
+                        .collect();
                     Ok(Derivatives { der1, der2 })
                 }
             }
@@ -110,7 +122,9 @@ mod device {
 
     /// Deterministic pseudo-random f32 in [0, 1) (no external RNG dep).
     fn lcg_stream(n: usize, seed: u64) -> Vec<f32> {
-        let mut state = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        let mut state = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (0..n)
             .map(|_| {
                 state = state
@@ -125,8 +139,9 @@ mod device {
         // ── (1) weighted-der overhead on a large oblivious fit ────────────────
         let n = 200_000usize;
         let n_features = 10usize;
-        let columns: Vec<Vec<f32>> =
-            (0..n_features).map(|f| lcg_stream(n, 0x9e37 + f as u64)).collect();
+        let columns: Vec<Vec<f32>> = (0..n_features)
+            .map(|f| lcg_stream(n, 0x9e37 + f as u64))
+            .collect();
         let borders: Vec<Vec<f64>> = (0..n_features)
             .map(|_| (1..32).map(|k| k as f64 / 32.0).collect())
             .collect();
@@ -139,12 +154,32 @@ mod device {
         let params = probe_params(Loss::Rmse, 6, 40);
 
         let timed = |w: &[f64]| -> f64 {
-            let _ = train(&GpuBackend::default(), &columns, &borders, &target, w, &params, None)
-                .expect("warm fit");
+            let _ = train(
+                &GpuBackend::default(),
+                &columns,
+                &borders,
+                &target,
+                w,
+                &params,
+                None,
+            )
+            .expect("warm fit");
             let t0 = Instant::now();
-            let m = train(&GpuBackend::default(), &columns, &borders, &target, w, &params, None)
-                .expect("timed fit");
-            assert_eq!(m.oblivious_trees.len(), params.iterations, "device arm fired");
+            let m = train(
+                &GpuBackend::default(),
+                &columns,
+                &borders,
+                &target,
+                w,
+                &params,
+                None,
+            )
+            .expect("timed fit");
+            assert_eq!(
+                m.oblivious_trees.len(),
+                params.iterations,
+                "device arm fired"
+            );
             t0.elapsed().as_secs_f64()
         };
         let uniform_s = timed(&[]);
@@ -158,8 +193,9 @@ mod device {
         // ── (2) CTR device fit vs the CPU reference ───────────────────────────
         let n = 50_000usize;
         let columns: Vec<Vec<f32>> = (0..2).map(|f| lcg_stream(n, 0xc0ffee + f as u64)).collect();
-        let borders: Vec<Vec<f64>> =
-            (0..2).map(|_| (1..16).map(|k| k as f64 / 16.0).collect()).collect();
+        let borders: Vec<Vec<f64>> = (0..2)
+            .map(|_| (1..16).map(|k| k as f64 / 16.0).collect())
+            .collect();
         let cat_raw = lcg_stream(n, 0xfeed);
         let cat_columns: Vec<Vec<String>> = vec![cat_raw
             .iter()
@@ -177,14 +213,26 @@ mod device {
                 let started = t0.unwrap_or_else(Instant::now);
                 if dev {
                     let (m, _) = train_cat(
-                        &GpuBackend::default(), &columns, &borders, &cat_columns, &target, &[],
-                        &params, None,
+                        &GpuBackend::default(),
+                        &columns,
+                        &borders,
+                        &cat_columns,
+                        &target,
+                        &[],
+                        &params,
+                        None,
                     )
                     .expect("ctr fit");
                     assert_eq!(m.oblivious_trees.len(), params.iterations);
                 } else {
                     let (m, _) = train_cat(
-                        &CpuRefRuntime, &columns, &borders, &cat_columns, &target, &[], &params,
+                        &CpuRefRuntime,
+                        &columns,
+                        &borders,
+                        &cat_columns,
+                        &target,
+                        &[],
+                        &params,
                         None,
                     )
                     .expect("ctr fit");

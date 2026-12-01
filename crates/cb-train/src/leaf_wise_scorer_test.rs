@@ -142,7 +142,15 @@ fn best_split_for_leaf_degenerate_leaf_is_none_like_rescan() {
     let weight = vec![1.0_f64; 4];
     let matrix = FeatureMatrix::new(&fv, &fb);
     let docs = [0usize, 1, 2, 3];
-    let got = best_split_for_leaf(&matrix, &docs, &der1, &weight, 0.0, 1, EScoreFunction::Cosine);
+    let got = best_split_for_leaf(
+        &matrix,
+        &docs,
+        &der1,
+        &weight,
+        0.0,
+        1,
+        EScoreFunction::Cosine,
+    );
     let want = reference_best_split(
         &matrix,
         &docs,
@@ -153,5 +161,8 @@ fn best_split_for_leaf_degenerate_leaf_is_none_like_rescan() {
         EScoreFunction::Cosine,
     );
     assert!(got.is_none(), "degenerate leaf must not split");
-    assert!(want.is_none(), "reference agrees the degenerate leaf must not split");
+    assert!(
+        want.is_none(),
+        "reference agrees the degenerate leaf must not split"
+    );
 }

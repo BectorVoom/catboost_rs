@@ -108,7 +108,10 @@ fn engine_does_not_mutate_columns() {
 
     let _ = pdp_curve_single(&model, &columns, feature, &grid);
 
-    assert_eq!(columns, before, "engine must not mutate the caller's columns");
+    assert_eq!(
+        columns, before,
+        "engine must not mutate the caller's columns"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -143,10 +146,16 @@ fn grid_for_feature_is_per_bin_representatives() {
     let grid = grid_for_feature(&model, 0);
     assert_eq!(grid, vec![0.0, 2.0, 5.0, 8.0]);
     assert_eq!(grid.len(), 3 + 1);
-    assert!(grid.windows(2).all(|w| w[0] < w[1]), "grid must be ascending");
+    assert!(
+        grid.windows(2).all(|w| w[0] < w[1]),
+        "grid must be ascending"
+    );
 
     // 1 border -> 2 bins: [4-1, 4+1] = [3, 5].
-    assert_eq!(grid_for_feature(&borders_model(vec![4.0]), 0), vec![3.0, 5.0]);
+    assert_eq!(
+        grid_for_feature(&borders_model(vec![4.0]), 0),
+        vec![3.0, 5.0]
+    );
 
     // 0 borders (never split) -> benign single-point grid [0.0] (upstream would
     // reject; we do not error).
@@ -283,7 +292,6 @@ fn rejects_duplicate_feature_pair() {
     }
 }
 
-
 // ── SPEC-OH-19 — partial dependence rejects one-hot models ──────────────────
 
 #[test]
@@ -294,7 +302,10 @@ fn partial_dependence_rejects_one_hot_models() {
     let mut model = validation_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 0.1 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 0.1,
+            }),
             ModelSplit::OneHot(crate::OneHotModelSplit {
                 cat_feature: 0,
                 value_hash: 1_296_865_003,

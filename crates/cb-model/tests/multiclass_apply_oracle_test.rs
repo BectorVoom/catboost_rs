@@ -19,7 +19,12 @@
 //! `predictions.npy` is OBJECT-MAJOR `(n_rows, dim)` row-major flat f64, which is
 //! exactly `apply_multiclass_prediction`'s output layout. NO `#[ignore]`, NO
 //! weakened tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -65,16 +70,15 @@ fn check_public_oracle(scenario: &str, prediction_type: PredictionType, kind: Mu
     // Public N-dim apply -> dim-major raw approx (length dim * n).
     let raw = predict_raw_multi(&model, &columns);
     let dim = model.approx_dimension;
-    assert_eq!(raw.len() % dim, 0, "{scenario}: raw approx length must be a multiple of dim");
+    assert_eq!(
+        raw.len() % dim,
+        0,
+        "{scenario}: raw approx length must be a multiple of dim"
+    );
 
     // Multiclass transform -> object-major (n, dim) row-major, matching predictions.npy.
-    let predictions = apply_multiclass_prediction(
-        prediction_type,
-        kind,
-        &raw,
-        dim,
-        &model.class_to_label,
-    );
+    let predictions =
+        apply_multiclass_prediction(prediction_type, kind, &raw, dim, &model.class_to_label);
 
     let expected = load_f64_vec(&fixture(&format!("{scenario}/predictions.npy")))
         .unwrap_or_else(|e| panic!("{scenario}/predictions.npy must load: {e:?}"));

@@ -49,7 +49,10 @@ fn query_seed_derivation_draws_in_group_order_from_one_block_rng() {
     let expected: Vec<u64> = (0..3).map(|_| block_rng.gen_rand()).collect();
 
     let seeds = derive_query_seeds(random_seed, 3);
-    assert_eq!(seeds, expected, "3 query seeds drawn in order from one block rng");
+    assert_eq!(
+        seeds, expected,
+        "3 query seeds drawn in order from one block rng"
+    );
 }
 
 /// For permutations=1 on a 2-doc group, AddNoise draws EXACTLY `query_size`
@@ -86,7 +89,11 @@ fn permutations_one_two_doc_group_draws_two_gumbel_uniforms() {
     // Sort descending: the higher bootstrapped approx is the first sorted position.
     // Classic weight (f32): 0.15 · decay^0 · |relev[first] - relev[second]|, routed
     // to the higher-relevance doc as winner.
-    let (first, second) = if boot0 >= boot1 { (0_usize, 1_usize) } else { (1_usize, 0_usize) };
+    let (first, second) = if boot0 >= boot1 {
+        (0_usize, 1_usize)
+    } else {
+        (1_usize, 0_usize)
+    };
     #[allow(clippy::cast_possible_truncation)]
     let rdiff = (relevs[first] as f32 - relevs[second] as f32).abs();
     #[allow(clippy::cast_possible_truncation)]
@@ -104,7 +111,14 @@ fn permutations_one_two_doc_group_draws_two_gumbel_uniforms() {
     let expected_w01 = f64::from(qw * expected[0][1] / permutations as f32);
     let expected_w10 = f64::from(qw * expected[1][0] / permutations as f32);
 
-    let competitors = sample_pairs(&raw_approx, &relevs, query_weight, permutations, decay, query_seed);
+    let competitors = sample_pairs(
+        &raw_approx,
+        &relevs,
+        query_weight,
+        permutations,
+        decay,
+        query_seed,
+    );
     assert_eq!(competitors.len(), 2, "two docs => two competitor rows");
 
     // Reconstruct the sampled weight matrix from the returned adjacency.
@@ -126,7 +140,10 @@ fn permutations_one_two_doc_group_draws_two_gumbel_uniforms() {
     );
     // Sanity: with doc0 strictly more relevant, only the 0->1 edge is nonzero.
     assert!(got[0][1] > 0.0, "the more-relevant doc0 must win over doc1");
-    assert_eq!(got[1][0], 0.0, "doc1 never wins over the more-relevant doc0");
+    assert_eq!(
+        got[1][0], 0.0,
+        "doc1 never wins over the more-relevant doc0"
+    );
 }
 
 /// The sampler is DETERMINISTIC in the seed (same seed => same pairs) — a
@@ -139,7 +156,11 @@ fn sampler_is_deterministic_in_seed() {
     let b = sample_pairs(&raw_approx, &relevs, 1.0, 10, 0.85, 777);
     assert_eq!(a.len(), b.len());
     for (ra, rb) in a.iter().zip(&b) {
-        assert_eq!(ra.len(), rb.len(), "same seed => identical competitor counts");
+        assert_eq!(
+            ra.len(),
+            rb.len(),
+            "same seed => identical competitor counts"
+        );
         for (ca, cb) in ra.iter().zip(rb) {
             assert_eq!(ca.id, cb.id);
             assert!((ca.weight - cb.weight).abs() < 1e-15);

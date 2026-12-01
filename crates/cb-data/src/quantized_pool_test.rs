@@ -116,7 +116,9 @@ fn quantize_small_pool_produces_strict_gt_bins() {
 #[test]
 fn quantize_nan_column_min_places_nan_in_bin_zero() {
     let f0 = vec![1.0_f64, f64::NAN, 2.0, 3.0, f64::NAN, 4.0];
-    let pool = OwnedColumns::new(vec![f0], vec![0.0; 6]).into_pool().unwrap();
+    let pool = OwnedColumns::new(vec![f0], vec![0.0; 6])
+        .into_pool()
+        .unwrap();
     let qp = pool.quantize(&QuantizeParams::default()).unwrap();
 
     assert_eq!(qp.float_nan_mode(0), Some(NanMode::Min));

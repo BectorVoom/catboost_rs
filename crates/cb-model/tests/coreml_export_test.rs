@@ -13,7 +13,12 @@
 //!
 //! Fixtures are FROZEN (`gen_fixtures.py` is a provenance record only; CatBoost
 //! quantization is run-to-run nondeterministic). Never regenerated at test time.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;

@@ -88,9 +88,8 @@ fn capture_float_only_device_artifacts() {
     let (bins, n_buckets, n) = pinned_float_only_bins();
     let packed = pack_cindex(&bins, &n_buckets, &vec![false; n_buckets.len()], n)
         .expect("pack_cindex must succeed");
-    let (offsets, shifts, masks, _one_hot_flags) = packed
-        .device_arrays()
-        .expect("device_arrays must succeed");
+    let (offsets, shifts, masks, _one_hot_flags) =
+        packed.device_arrays().expect("device_arrays must succeed");
 
     std::fs::write(
         dir.join("packed_cindex.json"),
@@ -292,8 +291,9 @@ fn float_only_scorer_winner_is_numerically_identical_per_level() {
                 let w = 1.0 + ((part * 5 + f * 3 + b) % 7) as f64;
                 let d = ((part * 11 + f * 13 + b * 3) % 9) as f64 - 4.0;
                 let base = part * (n_features * n_bins * 2) + (f * n_bins + b) * 2;
-                let enc = |v: f64| ((v * crate::kernels::REDUCE_FIXEDPOINT_SCALE_F64).round()
-                    as i64) as u64;
+                let enc = |v: f64| {
+                    ((v * crate::kernels::REDUCE_FIXEDPOINT_SCALE_F64).round() as i64) as u64
+                };
                 if let Some(slot) = bin_sums.get_mut(base) {
                     *slot = enc(w);
                 }

@@ -47,7 +47,11 @@ fn negative_zero_border_normalizes_to_positive_zero() {
     let column = [-1.0_f64, 1.0];
     let borders = select_borders_greedy_logsum(&column, 254, false);
 
-    assert_eq!(borders.len(), 1, "two distinct values yield exactly one border");
+    assert_eq!(
+        borders.len(),
+        1,
+        "two distinct values yield exactly one border"
+    );
     let border = borders[0];
     assert_eq!(border, 0.0_f64);
     // The single border is the f32 midpoint 0.5*(-1) + 0.5*1 = 0.0; ensure it is
@@ -70,7 +74,12 @@ fn two_distinct_values_yield_single_midpoint_border() {
     assert_eq!(borders.len(), 1);
     // f32 midpoint, matching LeftBorder's 0.5f * a + 0.5f * b.
     let expected = f64::from(0.5_f32 * (a as f32) + 0.5_f32 * (b as f32));
-    assert!((borders[0] - expected).abs() <= 1e-6, "border {} != {}", borders[0], expected);
+    assert!(
+        (borders[0] - expected).abs() <= 1e-6,
+        "border {} != {}",
+        borders[0],
+        expected
+    );
 }
 
 /// WR-01: a tie-prone column (many equal gaps -> equal split scores) under a
@@ -95,8 +104,14 @@ fn tie_prone_column_is_deterministic_under_permutation() {
         let a = select_borders_greedy_logsum(&ascending, max_borders, false);
         let b = select_borders_greedy_logsum(&shuffled, max_borders, false);
         let c = select_borders_greedy_logsum(&interleaved, max_borders, false);
-        assert_eq!(a, b, "max_borders={max_borders}: reversed input changed borders");
-        assert_eq!(a, c, "max_borders={max_borders}: interleaved input changed borders");
+        assert_eq!(
+            a, b,
+            "max_borders={max_borders}: reversed input changed borders"
+        );
+        assert_eq!(
+            a, c,
+            "max_borders={max_borders}: interleaved input changed borders"
+        );
     }
 }
 
@@ -163,9 +178,7 @@ fn output_is_always_ascending_sorted() {
 #[test]
 fn f32_entry_matches_f64_entry_below_subsample_threshold() {
     use crate::borders::select_borders_greedy_logsum_f32;
-    let column: Vec<f64> = (0..1000)
-        .map(|i| f64::from(i % 97) * 1.37 - 42.0)
-        .collect();
+    let column: Vec<f64> = (0..1000).map(|i| f64::from(i % 97) * 1.37 - 42.0).collect();
     let narrowed: Vec<f32> = column.iter().map(|&v| v as f32).collect();
     for max_borders in [1usize, 8, 32, 254] {
         for nan_sentinel in [false, true] {
@@ -192,15 +205,24 @@ fn oversized_column_borders_are_subsampled_and_deterministic() {
     // borders must approximate the full-column quantile grid closely.
     let column: Vec<f32> = (0..n)
         .map(|i| {
-            let h = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(31);
+            let h = (i as u64)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                .rotate_left(31);
             (h >> 40) as f32 / (1u64 << 24) as f32
         })
         .collect();
     let a = select_borders_greedy_logsum_f32(&column, 31, false);
     let b = select_borders_greedy_logsum_f32(&column, 31, false);
     assert_eq!(a, b, "subsampled border build must be deterministic");
-    assert_eq!(a.len(), 31, "a smooth 600k-value column must fill the budget");
-    assert!(a.windows(2).all(|w| w[0] < w[1]), "borders must ascend: {a:?}");
+    assert_eq!(
+        a.len(),
+        31,
+        "a smooth 600k-value column must fill the budget"
+    );
+    assert!(
+        a.windows(2).all(|w| w[0] < w[1]),
+        "borders must ascend: {a:?}"
+    );
     assert!(
         a.iter().all(|&v| (0.0..1.0).contains(&v)),
         "borders must lie inside the value range: {a:?}"
@@ -245,7 +267,9 @@ fn border_build_matches_comparator_sort_on_adversarial_values() {
     let mut s: u64 = 0x0123_4567_89AB_CDEF;
     let column: Vec<f32> = (0..8192)
         .map(|i| {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             if i % 3 == 0 {
                 specials[(s >> 33) as usize % specials.len()]
             } else {
@@ -265,7 +289,11 @@ fn border_build_matches_comparator_sort_on_adversarial_values() {
         reference_borders.len(),
         "border count diverged"
     );
-    for (i, (a, b)) in radix_borders.iter().zip(reference_borders.iter()).enumerate() {
+    for (i, (a, b)) in radix_borders
+        .iter()
+        .zip(reference_borders.iter())
+        .enumerate()
+    {
         assert!(
             a.to_bits() == b.to_bits(),
             "border {i} diverged: radix {a:?} vs comparator {b:?}"
@@ -294,7 +322,9 @@ fn presampled_borders_match_draw_order_reference() {
     // Deterministic value mix with ~1% NaNs and duplicated plateaus.
     let column: Vec<f32> = (0..n)
         .map(|i| {
-            let h = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(31);
+            let h = (i as u64)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                .rotate_left(31);
             if h % 100 == 0 {
                 f32::NAN
             } else if h % 7 == 0 {
@@ -365,8 +395,14 @@ fn border_sample_indices_are_sorted_unique_and_deterministic() {
     let b = sample_indices_for_build_borders(n, k);
     assert_eq!(a, b, "fixed-seed draw must be deterministic");
     assert_eq!(a.len(), k);
-    assert!(a.windows(2).all(|w| w[0] < w[1]), "must be sorted and unique");
-    assert!(a.iter().all(|&i| (i as usize) < n), "indices must be in range");
+    assert!(
+        a.windows(2).all(|w| w[0] < w[1]),
+        "must be sorted and unique"
+    );
+    assert!(
+        a.iter().all(|&i| (i as usize) < n),
+        "indices must be in range"
+    );
 
     let small = sample_indices_for_build_borders(10, 200);
     assert_eq!(small, (0..10).collect::<Vec<u32>>());

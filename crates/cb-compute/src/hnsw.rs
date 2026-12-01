@@ -249,7 +249,6 @@ impl Heap {
             self.sift_up(new_len);
         }
     }
-
 }
 
 // ===========================================================================
@@ -338,7 +337,10 @@ impl DynamicDenseGraph {
     fn neighbor_distances(&self, index: usize) -> Vec<f32> {
         let start = index.saturating_mul(self.max_neighbor_count);
         let end = start + self.neighbor_count;
-        self.distances.get(start..end).map(<[f32]>::to_vec).unwrap_or_default()
+        self.distances
+            .get(start..end)
+            .map(<[f32]>::to_vec)
+            .unwrap_or_default()
     }
 
     /// Append a new vertex with `neighbors` edges, padding to `max_neighbor_count`
@@ -453,7 +455,11 @@ impl OnlineHnswIndex {
     /// # Errors
     /// [`CbError::OutOfRange`] if the options are invalid (`1 <= max_neighbors <=
     /// search_neighborhood_size`).
-    pub fn new(dimension: usize, close_num: usize, search_neighborhood_size: usize) -> CbResult<Self> {
+    pub fn new(
+        dimension: usize,
+        close_num: usize,
+        search_neighborhood_size: usize,
+    ) -> CbResult<Self> {
         let mut opts = BuildOptions {
             max_neighbors: close_num,
             search_neighborhood_size,
@@ -719,7 +725,10 @@ impl OnlineHnswIndex {
                 .level_sizes
                 .get(ls_len2.wrapping_sub(1).wrapping_sub(self.levels.len()))
                 .unwrap_or(&0);
-            let cap = self.opts.max_neighbors.min(new_level_size.saturating_sub(1));
+            let cap = self
+                .opts
+                .max_neighbors
+                .min(new_level_size.saturating_sub(1));
             let new_level = self
                 .levels
                 .front()
@@ -811,7 +820,10 @@ impl OnlineHnswIndex {
             .diverse_neighbors_nums
             .get(destination_id)
             .unwrap_or(&0);
-        let neighbor_count = self.levels.front().map_or(0, DynamicDenseGraph::get_neighbor_count);
+        let neighbor_count = self
+            .levels
+            .front()
+            .map_or(0, DynamicDenseGraph::get_neighbor_count);
         let new_num_neighbors = (neighbor_count + 1).min(self.opts.max_neighbors);
 
         let ids = self
@@ -833,8 +845,7 @@ impl OnlineHnswIndex {
                 break;
             }
             let diverse_neighbor_id = *ids.get(neighbor_pos).unwrap_or(&0);
-            let dist_to_diverse =
-                l2_sqr_f32(self.item(diverse_neighbor_id), self.item(source_id));
+            let dist_to_diverse = l2_sqr_f32(self.item(diverse_neighbor_id), self.item(source_id));
             if dist_to_diverse < new_distance {
                 is_diverse = false;
                 break;
@@ -927,7 +938,10 @@ impl OnlineHnswIndex {
             .diverse_neighbors_nums
             .get(destination_id)
             .unwrap_or(&0);
-        let neighbor_count = self.levels.front().map_or(0, DynamicDenseGraph::get_neighbor_count);
+        let neighbor_count = self
+            .levels
+            .front()
+            .map_or(0, DynamicDenseGraph::get_neighbor_count);
 
         let ids = self
             .levels

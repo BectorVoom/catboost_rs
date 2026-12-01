@@ -31,30 +31,30 @@
 // `text::text` is the `TText` data-type module, deliberately named to mirror
 // upstream `data_types/text.h`; the inner-same-name is intentional (the plan's
 // `files_modified` pins `text/text.rs`).
+#[path = "bigram_dictionary.rs"]
+pub mod bigram_dictionary;
+#[path = "dictionary.rs"]
+pub mod dictionary;
+#[path = "digitizer.rs"]
+pub mod digitizer;
 #[allow(clippy::module_inception)]
 #[path = "text.rs"]
 pub mod text;
 #[path = "tokenizer.rs"]
 pub mod tokenizer;
-#[path = "dictionary.rs"]
-pub mod dictionary;
-#[path = "bigram_dictionary.rs"]
-pub mod bigram_dictionary;
-#[path = "digitizer.rs"]
-pub mod digitizer;
 
-#[cfg(test)]
-#[path = "text_test.rs"]
-mod text_test;
 #[cfg(test)]
 #[path = "bigram_dictionary_test.rs"]
 mod bigram_dictionary_test;
-#[cfg(test)]
-#[path = "tokenizer_test.rs"]
-mod tokenizer_test;
 #[cfg(test)]
 #[path = "dictionary_test.rs"]
 mod dictionary_test;
 #[cfg(test)]
 #[path = "digitizer_test.rs"]
 mod digitizer_test;
+#[cfg(test)]
+#[path = "text_test.rs"]
+mod text_test;
+#[cfg(test)]
+#[path = "tokenizer_test.rs"]
+mod tokenizer_test;

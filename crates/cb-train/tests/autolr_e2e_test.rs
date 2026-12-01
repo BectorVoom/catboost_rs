@@ -16,7 +16,12 @@
 //! point is the auto-LR-driven train->predict path is wired and functional.
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -198,8 +203,14 @@ fn run_autolr_e2e(
         // map to Unknown to keep the match exhaustive.
         | Loss::Custom(_) => TargetType::Unknown,
     };
-    let guessed = autolr_guess(target_type, false, boost_from_average, target.len(), iterations)
-        .expect("auto-LR guess");
+    let guessed = autolr_guess(
+        target_type,
+        false,
+        boost_from_average,
+        target.len(),
+        iterations,
+    )
+    .expect("auto-LR guess");
     let expected = fixture_selected_lr(name);
     assert!(
         (guessed - expected).abs() <= 1e-5,
@@ -233,7 +244,10 @@ fn autolr_logloss_train_predict_cycle_runs() {
     } else {
         sorted[n / 2]
     };
-    let target: Vec<f64> = y.iter().map(|&v| if v > median { 1.0 } else { 0.0 }).collect();
+    let target: Vec<f64> = y
+        .iter()
+        .map(|&v| if v > median { 1.0 } else { 0.0 })
+        .collect();
     run_autolr_e2e(
         "logloss",
         Loss::Logloss,

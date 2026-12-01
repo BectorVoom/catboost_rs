@@ -10,7 +10,12 @@
 //!
 //! Integration test (under `tests/`) so the `#[cfg(test)]` source/test
 //! separation rule (CLAUDE.md) is honored — no inline `mod tests`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::sync::Arc;
 
@@ -43,7 +48,11 @@ impl CustomObjective for LoglossCustom {
                 "LoglossCustom: weights length mismatch".to_owned(),
             ));
         }
-        for (i, ((&a, &t), d)) in approxes.iter().zip(targets.iter()).zip(ders.iter_mut()).enumerate()
+        for (i, ((&a, &t), d)) in approxes
+            .iter()
+            .zip(targets.iter())
+            .zip(ders.iter_mut())
+            .enumerate()
         {
             let p = sigmoid(a);
             let der1 = t - p;
@@ -159,8 +168,14 @@ fn rmse_custom_matches_builtin_ders() {
     for (i, &(d1, d2)) in ders.iter().enumerate() {
         let want1 = rmse_der1(approxes[i], targets[i]);
         let want2 = rmse_der2(approxes[i], targets[i]);
-        assert!((d1 - want1).abs() <= TOL, "object {i}: der1 {d1} vs {want1}");
-        assert!((d2 - want2).abs() <= TOL, "object {i}: der2 {d2} vs {want2}");
+        assert!(
+            (d1 - want1).abs() <= TOL,
+            "object {i}: der1 {d1} vs {want1}"
+        );
+        assert!(
+            (d2 - want2).abs() <= TOL,
+            "object {i}: der2 {d2} vs {want2}"
+        );
     }
 }
 
@@ -182,8 +197,14 @@ fn logloss_custom_metric_matches_formula() {
         num += -(y * p.ln() + (1.0 - y) * (1.0 - p).ln());
     }
     let want = num / (approxes.len() as f64);
-    assert!((got - want).abs() <= TOL, "custom metric {got} vs formula {want}");
-    assert!(!LoglossMetric.is_max_optimal(), "Logloss: smaller is better");
+    assert!(
+        (got - want).abs() <= TOL,
+        "custom metric {got} vs formula {want}"
+    );
+    assert!(
+        !LoglossMetric.is_max_optimal(),
+        "Logloss: smaller is better"
+    );
 }
 
 /// The `Arc<dyn>` handle is `Clone` (cheap refcount bump sharing the SAME

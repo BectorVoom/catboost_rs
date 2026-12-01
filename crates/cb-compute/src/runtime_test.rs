@@ -56,7 +56,11 @@ fn device_grown_tree_block_reinterpretation() {
         node_id_to_leaf_id: Vec::new(),
         region_path: Vec::new(),
     };
-    assert_eq!(tree.leaf_values.len(), leaf_count * k, "block length == leaf_count × K");
+    assert_eq!(
+        tree.leaf_values.len(),
+        leaf_count * k,
+        "block length == leaf_count × K"
+    );
     assert_eq!(tree.leaf_values[0 * k + 0], 0.1);
     assert_eq!(tree.leaf_values[0 * k + 2], 0.3);
     assert_eq!(tree.leaf_values[1 * k + 0], 0.4);

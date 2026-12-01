@@ -96,9 +96,8 @@ mod device {
     use super::{one_hot_params, EPS};
     use cb_backend::GpuBackend;
     use cb_compute::{
-        FamilyTreeArgs,
         rmse_der1, rmse_der2, Derivatives, DeviceGrownTree, DeviceTrainConfig, EScoreFunction,
-        Loss, Runtime,
+        FamilyTreeArgs, Loss, Runtime,
     };
     use cb_core::CbResult;
     use cb_model::{predict_raw_cat, Model as CbModel, ModelSplit};
@@ -122,8 +121,16 @@ mod device {
             _approx_dimension: usize,
         ) -> CbResult<Derivatives> {
             Ok(Derivatives {
-                der1: approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect(),
-                der2: approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect(),
+                der1: approx
+                    .iter()
+                    .zip(target)
+                    .map(|(&a, &t)| rmse_der1(a, t))
+                    .collect(),
+                der2: approx
+                    .iter()
+                    .zip(target)
+                    .map(|(&a, &t)| rmse_der2(a, t))
+                    .collect(),
             })
         }
     }
@@ -153,7 +160,8 @@ mod device {
             target: &[f64],
             approx_dimension: usize,
         ) -> CbResult<Derivatives> {
-            self.inner.compute_gradients(loss, approx, target, approx_dimension)
+            self.inner
+                .compute_gradients(loss, approx, target, approx_dimension)
         }
 
         #[allow(clippy::too_many_arguments)]
@@ -199,9 +207,11 @@ mod device {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -222,14 +232,22 @@ mod device {
         let mut columns = Vec::with_capacity(n_float);
         let mut borders = Vec::with_capacity(n_float);
         for f in 0..n_float {
-            columns.push((0..n).map(|i| ((i * 7 + f * 13) % 32) as f32).collect::<Vec<f32>>());
+            columns.push(
+                (0..n)
+                    .map(|i| ((i * 7 + f * 13) % 32) as f32)
+                    .collect::<Vec<f32>>(),
+            );
             borders.push((0..31).map(|k| k as f64 + 0.5).collect::<Vec<f64>>());
         }
         // A target that genuinely depends on BOTH the float ramp and the cat columns, so a
         // correct one-hot split is worth choosing.
         let target: Vec<f64> = (0..n)
             .map(|i| {
-                let a = if n_float > 0 { f64::from(columns[0][i]) } else { 0.0 };
+                let a = if n_float > 0 {
+                    f64::from(columns[0][i])
+                } else {
+                    0.0
+                };
                 let c: f64 = cats
                     .iter()
                     .map(|col| if col[i] == "a" { 3.0 } else { -2.0 })
@@ -252,11 +270,20 @@ mod device {
         let (columns, borders, cats, target) = pool(n, n_float, cats);
 
         let gpu = CountingGpu::new();
-        let (dev_trained, _) = train_cat(&gpu, &columns, &borders, &cats, &target, &[], params, None)
-            .unwrap_or_else(|e| panic!("[{label}] device train_cat failed: {e:?}"));
-        let (cpu_trained, _) =
-            train_cat(&CpuRefRuntime, &columns, &borders, &cats, &target, &[], params, None)
-                .unwrap_or_else(|e| panic!("[{label}] cpu train_cat failed: {e:?}"));
+        let (dev_trained, _) =
+            train_cat(&gpu, &columns, &borders, &cats, &target, &[], params, None)
+                .unwrap_or_else(|e| panic!("[{label}] device train_cat failed: {e:?}"));
+        let (cpu_trained, _) = train_cat(
+            &CpuRefRuntime,
+            &columns,
+            &borders,
+            &cats,
+            &target,
+            &[],
+            params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] cpu train_cat failed: {e:?}"));
 
         // ── Guard 1: the device really grew every tree. ──
         assert_eq!(
@@ -295,7 +322,10 @@ mod device {
     }
 
     fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
-        a.iter().zip(b).map(|(&x, &y)| (x - y).abs()).fold(0.0, f64::max)
+        a.iter()
+            .zip(b)
+            .map(|(&x, &y)| (x - y).abs())
+            .fold(0.0, f64::max)
     }
 
     fn binary_cat(n: usize, period: usize) -> Vec<String> {
@@ -313,7 +343,10 @@ mod device {
         let (dev, cpu) = both("headline", &params, n, 1, cats);
         let diff = max_abs_diff(&dev, &cpu);
         println!("[T28 headline] max|device - cpu| = {diff:.3e} (bar {EPS:.0e})");
-        assert!(diff <= EPS, "device/CPU one-hot parity {diff:.3e} exceeds {EPS:.0e}");
+        assert!(
+            diff <= EPS,
+            "device/CPU one-hot parity {diff:.3e} exceeds {EPS:.0e}"
+        );
     }
 
     /// The ONLY assertion in the plan that can catch a wrong `real_folds` DATA SOURCE.
@@ -356,12 +389,14 @@ mod device {
         // `PerfectHash` cardinality is 3 while only 2 distinct bins actually occur in a
         // contiguous block, so a wrong bound diverges here in a second, independent way.
         let gap: Vec<String> = (0..n)
-            .map(|i| match i % 6 {
-                0 | 1 => "x",
-                2 | 3 => "y",
-                _ => "z",
-            }
-            .to_owned())
+            .map(|i| {
+                match i % 6 {
+                    0 | 1 => "x",
+                    2 | 3 => "y",
+                    _ => "z",
+                }
+                .to_owned()
+            })
             .collect();
         let cats = vec![gap, binary_cat(n, 9)];
         let (dev, cpu) = both("gap", &params, n, 1, cats);
@@ -380,6 +415,9 @@ mod device {
         let (dev, cpu) = both("depth3-mixed", &params, n, 3, cats);
         let diff = max_abs_diff(&dev, &cpu);
         println!("[T28 depth3-mixed] max|device - cpu| = {diff:.3e}");
-        assert!(diff <= EPS, "depth-3 mixed parity {diff:.3e} exceeds {EPS:.0e}");
+        assert!(
+            diff <= EPS,
+            "depth-3 mixed parity {diff:.3e} exceeds {EPS:.0e}"
+        );
     }
 }

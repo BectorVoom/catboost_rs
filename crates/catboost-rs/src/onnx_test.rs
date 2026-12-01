@@ -23,7 +23,10 @@ fn ctr_model() -> cb_model::Model {
     let ctr_split = cb_model::CtrSplit {
         projection: cb_train::TProjection::single(0),
         ctr_type: cb_model::ECtrType::Borders,
-        prior: cb_model::Prior { num: 0.0, denom: 1.0 },
+        prior: cb_model::Prior {
+            num: 0.0,
+            denom: 1.0,
+        },
         target_border_idx: 0,
         border: 0.0,
         shift: 0.0,
@@ -31,10 +34,10 @@ fn ctr_model() -> cb_model::Model {
     };
     cb_model::Model::new(
         vec![cb_model::ObliviousTree {
-                splits: vec![cb_model::ModelSplit::Ctr(ctr_split)],
-                leaf_values: vec![0.1, 0.2],
-                leaf_weights: vec![1.0, 1.0],
-            }],
+            splits: vec![cb_model::ModelSplit::Ctr(ctr_split)],
+            leaf_values: vec![0.1, 0.2],
+            leaf_weights: vec![1.0, 1.0],
+        }],
         0.0,
         Vec::new(),
     )

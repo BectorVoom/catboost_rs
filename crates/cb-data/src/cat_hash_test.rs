@@ -64,7 +64,10 @@ fn city_hash_64_matches_upstream_ui64_vectors() {
 fn calc_cat_feature_hash_matches_upstream_ui32_vectors() {
     for &(input, expected_ui64, expected_ui32) in VECTORS {
         let h32 = calc_cat_feature_hash(input);
-        assert_eq!(h32, expected_ui32, "calc_cat_feature_hash({input:?}) mismatch");
+        assert_eq!(
+            h32, expected_ui32,
+            "calc_cat_feature_hash({input:?}) mismatch"
+        );
         assert_eq!(
             h32 as u64,
             expected_ui64 & 0xffff_ffff,

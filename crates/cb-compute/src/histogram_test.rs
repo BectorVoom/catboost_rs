@@ -112,7 +112,7 @@ fn bin_of_matches_strict_greater_split() {
     assert_eq!(bin_of(&borders, 4.0), 2);
     assert_eq!(bin_of(&borders, 5.0), 2); // equal -> lower
     assert_eq!(bin_of(&borders, 6.0), 3); // above max
-    // Consistency with passes_float's strict `>`: object passes border k iff k < bin.
+                                          // Consistency with passes_float's strict `>`: object passes border k iff k < bin.
     for &v in &[0.5_f32, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0] {
         let bin = bin_of(&borders, v);
         for (k, &brd) in borders.iter().enumerate() {
@@ -383,8 +383,12 @@ fn running_prefix_scan_matches_per_border_reference() {
     for (b, _brd) in borders1.iter().enumerate() {
         let per_dim = &scans[b];
         for parent in 0..n_parent {
-            let bin_w: Vec<f64> = (0..n_bins).map(|bin| hist.channel(parent, 1, bin, 1)).collect();
-            let bin_d: Vec<f64> = (0..n_bins).map(|bin| hist.channel(parent, 1, bin, 0)).collect();
+            let bin_w: Vec<f64> = (0..n_bins)
+                .map(|bin| hist.channel(parent, 1, bin, 1))
+                .collect();
+            let bin_d: Vec<f64> = (0..n_bins)
+                .map(|bin| hist.channel(parent, 1, bin, 0))
+                .collect();
             let w_false_ref = sum_ref_local(&bin_w[0..=b]);
             let d_false_ref = sum_ref_local(&bin_d[0..=b]);
             let total_w = sum_ref_local(&bin_w);
@@ -393,13 +397,20 @@ fn running_prefix_scan_matches_per_border_reference() {
             let false_stats = per_dim[0][parent];
             let true_stats = per_dim[0][parent + n_parent];
             // FALSE side: bit-identical to the old ascending prefix.
-            assert_eq!(false_stats.sum_weight, w_false_ref, "FALSE weight b{b} p{parent}");
+            assert_eq!(
+                false_stats.sum_weight, w_false_ref,
+                "FALSE weight b{b} p{parent}"
+            );
             assert_eq!(
                 false_stats.sum_weighted_delta, d_false_ref,
                 "FALSE delta b{b} p{parent}"
             );
             // TRUE side: exactly total − false (the documented complement).
-            assert_eq!(true_stats.sum_weight, total_w - w_false_ref, "TRUE weight b{b} p{parent}");
+            assert_eq!(
+                true_stats.sum_weight,
+                total_w - w_false_ref,
+                "TRUE weight b{b} p{parent}"
+            );
             assert_eq!(
                 true_stats.sum_weighted_delta,
                 total_d - d_false_ref,

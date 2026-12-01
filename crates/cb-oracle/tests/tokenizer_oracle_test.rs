@@ -22,7 +22,12 @@
 //!
 //! Escalate-don't-weaken (D-07): NO `#[ignore]`, NO weakened tolerance — these
 //! are exact integer comparisons.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -179,7 +184,10 @@ fn dictionary_token_ids_bit_exact_vs_instrumented_dump() {
 
     // OLB resolved from the actual learn-pool size (A4) — not hard-coded.
     let olb = resolve_occurrence_lower_bound(raw.len());
-    assert_eq!(olb, 1, "16-row corpus < 1000 -> OLB = 1 (options_helper.cpp)");
+    assert_eq!(
+        olb, 1,
+        "16-row corpus < 1000 -> OLB = 1 (options_helper.cpp)"
+    );
     let opts = DictionaryOptions {
         occurrence_lower_bound: olb,
         ..DictionaryOptions::default()

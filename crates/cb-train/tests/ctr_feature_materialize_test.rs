@@ -21,10 +21,15 @@
 //! 4. PRIOR PAIR — the column carries `prior_num`/`prior_denom` as a PAIR; for the
 //!    fixture prior `0.5/1` the scalar fed to the online prefix equals
 //!    `prior_num / prior_denom == 0.5` exactly.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_data::{calc_cat_feature_hash, stringify_int_category};
-use cb_train::{materialize_ctr_feature, ctr_border_count_default, TProjection};
+use cb_train::{ctr_border_count_default, materialize_ctr_feature, TProjection};
 
 const PRIOR_NUM: f64 = 0.5;
 const PRIOR_DENOM: f64 = 1.0;
@@ -35,8 +40,14 @@ fn small_dataset() -> (Vec<Vec<String>>, Vec<usize>) {
     let cat0_codes: [i64; 8] = [0, 1, 0, 1, 0, 1, 0, 1];
     let cat1_codes: [i64; 8] = [0, 0, 1, 1, 0, 0, 1, 1];
     let target_class: Vec<usize> = vec![1, 0, 1, 0, 1, 1, 0, 0];
-    let cat0: Vec<String> = cat0_codes.iter().map(|&c| stringify_int_category(c)).collect();
-    let cat1: Vec<String> = cat1_codes.iter().map(|&c| stringify_int_category(c)).collect();
+    let cat0: Vec<String> = cat0_codes
+        .iter()
+        .map(|&c| stringify_int_category(c))
+        .collect();
+    let cat1: Vec<String> = cat1_codes
+        .iter()
+        .map(|&c| stringify_int_category(c))
+        .collect();
     (vec![cat0, cat1], target_class)
 }
 
@@ -190,7 +201,10 @@ fn materialize_quantization_range_and_prior_pair() {
     let proj = TProjection::from_features(&[0, 1]);
     let identity: Vec<i32> = (0..n as i32).collect();
     let border_count = ctr_border_count_default();
-    assert_eq!(border_count, 15, "Borders CTR border count is the upstream default 15");
+    assert_eq!(
+        border_count, 15,
+        "Borders CTR border count is the upstream default 15"
+    );
 
     let column = materialize_ctr_feature(
         &cat_columns,
@@ -208,8 +222,14 @@ fn materialize_quantization_range_and_prior_pair() {
 
     // Prior PAIR carried verbatim; the scalar fed to the online prefix is
     // prior_num / prior_denom == 0.5 exactly (denom == 1 ⇒ scalar == num).
-    assert_eq!(column.prior_num, PRIOR_NUM, "prior numerator carried as a pair");
-    assert_eq!(column.prior_denom, PRIOR_DENOM, "prior denominator carried as a pair");
+    assert_eq!(
+        column.prior_num, PRIOR_NUM,
+        "prior numerator carried as a pair"
+    );
+    assert_eq!(
+        column.prior_denom, PRIOR_DENOM,
+        "prior denominator carried as a pair"
+    );
     assert!(
         (column.prior_num / column.prior_denom - 0.5).abs() <= f64::EPSILON,
         "scalar prior = prior_num / prior_denom == 0.5 exactly for the 0.5/1 fixture"
@@ -223,12 +243,22 @@ fn materialize_quantization_range_and_prior_pair() {
             (bin as usize) <= border_count,
             "doc {i}: CTR bin {bin} must be in [0, {border_count}]"
         );
-        assert!(column.ctr_value[i].is_finite(), "doc {i}: online value finite");
-        assert!(column.ctr_value[i] >= 0.0, "doc {i}: online value non-negative");
+        assert!(
+            column.ctr_value[i].is_finite(),
+            "doc {i}: online value finite"
+        );
+        assert!(
+            column.ctr_value[i] >= 0.0,
+            "doc {i}: online value non-negative"
+        );
     }
     // Monotone-consistency: sort by online value, bins must be non-decreasing.
     let mut idx: Vec<usize> = (0..n).collect();
-    idx.sort_by(|&a, &b| column.ctr_value[a].partial_cmp(&column.ctr_value[b]).unwrap());
+    idx.sort_by(|&a, &b| {
+        column.ctr_value[a]
+            .partial_cmp(&column.ctr_value[b])
+            .unwrap()
+    });
     for w in idx.windows(2) {
         let (a, b) = (w[0], w[1]);
         assert!(
@@ -268,8 +298,8 @@ fn materialize_emits_the_requested_ctr_type_and_border_idx() {
             15,
             ctr_type,
             b,
-        &[],
-    )
+            &[],
+        )
         .expect("materialize must succeed for a CPU-legal type")
     };
 
@@ -366,9 +396,17 @@ fn materialize_rejects_cpu_illegal_ctr_types() {
     // caller must not get a silently-wrong column either.
     for ty in [ECtrType::FloatTargetMeanValue, ECtrType::FeatureFreq] {
         let err = materialize_ctr_feature(
-            &cats, &proj, &perm, &tc, PRIOR_NUM, PRIOR_DENOM, 15, ty, 0,
-        &[],
-    )
+            &cats,
+            &proj,
+            &perm,
+            &tc,
+            PRIOR_NUM,
+            PRIOR_DENOM,
+            15,
+            ty,
+            0,
+            &[],
+        )
         .expect_err("a CPU-illegal CTR type must be rejected");
         match err {
             cb_core::CbError::Unsupported(msg) => {
@@ -438,5 +476,9 @@ fn an_eval_only_unseen_category_widens_both_the_bucket_count_and_the_denominator
         "the OUTPUT column stays indexed by the LEARN slice — eval documents \
          contribute to the tally and the bucket space, never to output rows"
     );
-    assert_eq!(column_full.ctr_value.len(), 3, "same for the raw online values");
+    assert_eq!(
+        column_full.ctr_value.len(),
+        3,
+        "same for the raw online values"
+    );
 }

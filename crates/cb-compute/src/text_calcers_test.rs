@@ -273,8 +273,18 @@ fn bm25_score_hand_derived() {
     let expected1 = inv * score(3.0, class_len[1]);
 
     let out = bm25_compute(&state, &ttext_from_pairs(&[(2, 1)])).expect("bm25 compute");
-    assert!((out[0] - expected0).abs() < 1e-9, "bm25[0] {} != {}", out[0], expected0);
-    assert!((out[1] - expected1).abs() < 1e-9, "bm25[1] {} != {}", out[1], expected1);
+    assert!(
+        (out[0] - expected0).abs() < 1e-9,
+        "bm25[0] {} != {}",
+        out[0],
+        expected0
+    );
+    assert!(
+        (out[1] - expected1).abs() < 1e-9,
+        "bm25[1] {} != {}",
+        out[1],
+        expected1
+    );
 }
 
 /// `total_tokens` seeds at 1 (`bm25.cpp:58`), so the empty-prefix

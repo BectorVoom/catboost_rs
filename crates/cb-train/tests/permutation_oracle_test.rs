@@ -84,9 +84,8 @@ fn ordered_boost_permutation_fold0_integer_exact() {
         .iter()
         .map(|&x| i64::from(x))
         .collect();
-    compare_permutation(&expected, &actual).unwrap_or_else(|e| {
-        panic!("ordered_boost permutation diverged from upstream (D-03): {e}")
-    });
+    compare_permutation(&expected, &actual)
+        .unwrap_or_else(|e| panic!("ordered_boost permutation diverged from upstream (D-03): {e}"));
 }
 
 /// Falsifiability guard: the integer-exact comparator MUST reject a single

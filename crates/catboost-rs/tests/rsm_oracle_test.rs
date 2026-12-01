@@ -19,13 +19,16 @@
 //! Fixtures: `crates/cb-oracle/fixtures/rsm/`, written by
 //! `crates/cb-oracle/generator/gen_rsm_fixtures.py` (which refuses to emit a
 //! vacuous cell).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
-use catboost_rs::{
-    CatBoostBuilder, EBootstrapType, EGrowPolicy, IngestSource, OwnedColumns, Pool,
-};
+use catboost_rs::{CatBoostBuilder, EBootstrapType, EGrowPolicy, IngestSource, OwnedColumns, Pool};
 use cb_compute::Loss;
 use ndarray::{Array1, Array2};
 use ndarray_npy::read_npy;
@@ -52,7 +55,9 @@ fn load_y(name: &str) -> Vec<f64> {
 }
 
 fn pool_of(cols: Vec<Vec<f64>>, target: Vec<f64>) -> Pool {
-    OwnedColumns::new(cols, target).into_pool().expect("pool must build")
+    OwnedColumns::new(cols, target)
+        .into_pool()
+        .expect("pool must build")
 }
 
 fn learn_pool() -> Pool {
@@ -120,9 +125,16 @@ fn rsm_one_is_bit_identical_to_the_default() {
 /// being consumed — the case where a spurious extra draw would actually show up.
 #[test]
 fn rsm_one_is_inert_under_a_drawing_bootstrap() {
-    let unset = preds_with(builder().bootstrap_type(EBootstrapType::Bernoulli).subsample(0.7));
+    let unset = preds_with(
+        builder()
+            .bootstrap_type(EBootstrapType::Bernoulli)
+            .subsample(0.7),
+    );
     let one = preds_with(
-        builder().bootstrap_type(EBootstrapType::Bernoulli).subsample(0.7).rsm(1.0),
+        builder()
+            .bootstrap_type(EBootstrapType::Bernoulli)
+            .subsample(0.7)
+            .rsm(1.0),
     );
     assert_eq!(
         unset, one,
@@ -136,17 +148,29 @@ fn rsm_one_is_inert_under_a_drawing_bootstrap() {
 
 #[test]
 fn rsm_0p75_matches_catboost() {
-    assert_matches(&preds_with(builder().rsm(0.75)), "preds_rsm_0p75.npy", "rsm=0.75");
+    assert_matches(
+        &preds_with(builder().rsm(0.75)),
+        "preds_rsm_0p75.npy",
+        "rsm=0.75",
+    );
 }
 
 #[test]
 fn rsm_0p5_matches_catboost() {
-    assert_matches(&preds_with(builder().rsm(0.5)), "preds_rsm_0p5.npy", "rsm=0.5");
+    assert_matches(
+        &preds_with(builder().rsm(0.5)),
+        "preds_rsm_0p5.npy",
+        "rsm=0.5",
+    );
 }
 
 #[test]
 fn rsm_0p25_matches_catboost() {
-    assert_matches(&preds_with(builder().rsm(0.25)), "preds_rsm_0p25.npy", "rsm=0.25");
+    assert_matches(
+        &preds_with(builder().rsm(0.25)),
+        "preds_rsm_0p25.npy",
+        "rsm=0.25",
+    );
 }
 
 /// Each fraction must give a DIFFERENT model. Without this the parity tests
@@ -171,7 +195,10 @@ fn distinct_rsm_values_give_distinct_models() {
 /// features happened to survive.
 #[test]
 fn a_level_with_no_selected_feature_ends_the_tree() {
-    let model = builder().rsm(0.1).fit(&learn_pool()).expect("fit must succeed");
+    let model = builder()
+        .rsm(0.1)
+        .fit(&learn_pool())
+        .expect("fit must succeed");
     let actual: Vec<usize> = model
         .as_canonical()
         .oblivious_trees
@@ -202,9 +229,16 @@ fn early_stopping_fit_matches_catboost() {
 /// makes the assertion above a real detector rather than a coincidence.
 #[test]
 fn rsm_one_grows_every_tree_to_full_depth() {
-    let model = builder().rsm(1.0).fit(&learn_pool()).expect("fit must succeed");
+    let model = builder()
+        .rsm(1.0)
+        .fit(&learn_pool())
+        .expect("fit must succeed");
     for (i, tree) in model.as_canonical().oblivious_trees.iter().enumerate() {
-        assert_eq!(tree.splits.len(), 3, "tree {i} must reach the requested depth");
+        assert_eq!(
+            tree.splits.len(),
+            3,
+            "tree {i} must reach the requested depth"
+        );
     }
 }
 
@@ -216,7 +250,10 @@ fn rsm_one_grows_every_tree_to_full_depth() {
 fn rsm_composes_with_bernoulli_bootstrap() {
     assert_matches(
         &preds_with(
-            builder().bootstrap_type(EBootstrapType::Bernoulli).subsample(0.7).rsm(0.5),
+            builder()
+                .bootstrap_type(EBootstrapType::Bernoulli)
+                .subsample(0.7)
+                .rsm(0.5),
         ),
         "preds_rsm_0p5_bernoulli.npy",
         "rsm=0.5 + Bernoulli",
@@ -269,7 +306,11 @@ fn out_of_range_rsm_is_refused() {
 /// `rsm` there is REFUSED, never silently ignored.
 #[test]
 fn rsm_below_one_is_refused_for_non_symmetric_grow_policies() {
-    for policy in [EGrowPolicy::Depthwise, EGrowPolicy::Lossguide, EGrowPolicy::Region] {
+    for policy in [
+        EGrowPolicy::Depthwise,
+        EGrowPolicy::Lossguide,
+        EGrowPolicy::Region,
+    ] {
         let err = builder()
             .grow_policy(policy)
             .rsm(0.5)
@@ -287,7 +328,11 @@ fn rsm_below_one_is_refused_for_non_symmetric_grow_policies() {
 /// refusal above must not have made `rsm` a de-facto SymmetricTree-only gate.
 #[test]
 fn default_rsm_still_trains_under_every_grow_policy() {
-    for policy in [EGrowPolicy::Depthwise, EGrowPolicy::Lossguide, EGrowPolicy::Region] {
+    for policy in [
+        EGrowPolicy::Depthwise,
+        EGrowPolicy::Lossguide,
+        EGrowPolicy::Region,
+    ] {
         builder()
             .grow_policy(policy)
             .rsm(1.0)

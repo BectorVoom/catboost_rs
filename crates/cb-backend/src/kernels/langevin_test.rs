@@ -103,13 +103,19 @@ fn langevin_noised_der_matches_frozen_cpu_sequence_within_epsilon() {
         eprintln!("[langevin] skipped — device Langevin needs rocm/cuda (u64/f64 serial)");
         return;
     }
-    for (rand_seed, coefficient, n) in
-        [(17u64, 0.05_f64, 48usize), (42, 0.20, 64), (2024, 0.011, 200)]
-    {
+    for (rand_seed, coefficient, n) in [
+        (17u64, 0.05_f64, 48usize),
+        (42, 0.20, 64),
+        (2024, 0.011, 200),
+    ] {
         let der = make_derivatives(n);
         let expected = cpu_langevin_noise(&der, rand_seed, coefficient);
         let device = draw_langevin_host(&der, rand_seed, coefficient, n).unwrap();
-        assert_eq!(device.len(), expected.len(), "length mismatch (seed {rand_seed})");
+        assert_eq!(
+            device.len(),
+            expected.len(),
+            "length mismatch (seed {rand_seed})"
+        );
 
         let max_div = max_divergence(&device, &expected);
         println!("[langevin seed={rand_seed} coef={coefficient} n={n}] max_div={max_div:.3e}");
@@ -120,7 +126,10 @@ fn langevin_noised_der_matches_frozen_cpu_sequence_within_epsilon() {
         );
         // Every element must be finite (the noise is added to a finite der).
         for &v in &device {
-            assert!(v.is_finite(), "device Langevin produced a non-finite noised der (seed {rand_seed})");
+            assert!(
+                v.is_finite(),
+                "device Langevin produced a non-finite noised der (seed {rand_seed})"
+            );
         }
     }
 }
@@ -142,8 +151,14 @@ fn langevin_per_element_draw_count_is_wellformed_and_reproduced() {
     let mut total_pairs = 0usize;
     for i in 0..n {
         let pairs = cpu_langevin_draw_count(rand_seed, i);
-        assert!(pairs >= 1, "element {i} consumed no Marsaglia-polar pair (draw-order model broken)");
-        assert!(pairs <= 1000, "element {i} draw count {pairs} implausibly large (RNG model broken)");
+        assert!(
+            pairs >= 1,
+            "element {i} consumed no Marsaglia-polar pair (draw-order model broken)"
+        );
+        assert!(
+            pairs <= 1000,
+            "element {i} draw count {pairs} implausibly large (RNG model broken)"
+        );
         total_pairs += pairs;
     }
     let mean_pairs = total_pairs as f64 / n as f64;
@@ -175,12 +190,24 @@ fn langevin_per_element_draw_count_is_wellformed_and_reproduced() {
 fn langevin_empty_noop_and_pairwise_declines() {
     // Empty-n: the host wrapper short-circuits to an empty Vec with NO device launch / read_one.
     let out = draw_langevin_host(&[], 7, 0.1, 0).unwrap();
-    assert!(out.is_empty(), "empty-n Langevin must return an empty noised der (no 0-len read_one)");
+    assert!(
+        out.is_empty(),
+        "empty-n Langevin must return an empty noised der (no 0-len read_one)"
+    );
 
     // Covered pointwise der family → Langevin covered.
-    assert!(langevin_covered_loss(&Loss::Rmse), "RMSE must be Langevin-covered");
-    assert!(langevin_covered_loss(&Loss::Logloss), "Logloss must be Langevin-covered");
-    assert!(langevin_covered_loss(&Loss::CrossEntropy), "CrossEntropy must be Langevin-covered");
+    assert!(
+        langevin_covered_loss(&Loss::Rmse),
+        "RMSE must be Langevin-covered"
+    );
+    assert!(
+        langevin_covered_loss(&Loss::Logloss),
+        "Logloss must be Langevin-covered"
+    );
+    assert!(
+        langevin_covered_loss(&Loss::CrossEntropy),
+        "CrossEntropy must be Langevin-covered"
+    );
 
     // Pairwise oracle → Langevin NOT supported (A4 upstream CB_ENSURE): PairLogit+Langevin → CPU.
     assert!(
@@ -188,12 +215,18 @@ fn langevin_empty_noop_and_pairwise_declines() {
         "PairLogitPairwise+Langevin must decline (Langevin unsupported on the pairwise oracle, A4)"
     );
     assert!(
-        !langevin_covered_loss(&Loss::YetiRankPairwise { permutations: 1, decay: 0.99 }),
+        !langevin_covered_loss(&Loss::YetiRankPairwise {
+            permutations: 1,
+            decay: 0.99
+        }),
         "YetiRankPairwise+Langevin must decline (pairwise oracle, A4)"
     );
     // A non-covered pointwise loss (Quantile) is also not Langevin-covered (covered-family gate).
     assert!(
-        !langevin_covered_loss(&Loss::Quantile { alpha: 0.5, delta: 1e-6 }),
+        !langevin_covered_loss(&Loss::Quantile {
+            alpha: 0.5,
+            delta: 1e-6
+        }),
         "Quantile is outside the covered Langevin der family"
     );
 }

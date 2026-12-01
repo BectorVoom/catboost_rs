@@ -7,7 +7,12 @@
 //!
 //! Upstream stores CTR split borders as `(bin + 1) - 2^-20`, in VALUE space.
 //! The borders here are read from the COMMITTED fixtures, never regenerated.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -15,9 +20,7 @@ use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss};
 use cb_data::stringify_int_category;
 use cb_oracle::{load_f64_vec, load_model_json};
-use cb_train::{
-    train_cat, BoostParams, EBootstrapType, EOverfittingDetectorType,
-};
+use cb_train::{train_cat, BoostParams, EBootstrapType, EOverfittingDetectorType};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 

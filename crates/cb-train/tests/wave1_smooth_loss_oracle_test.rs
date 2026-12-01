@@ -23,7 +23,12 @@
 //! `Loss::{LogCosh,Lq,Huber,Expectile}` variants do not exist yet, so this file
 //! will not even compile against the current `cb_compute::Loss`. That RED state is
 //! the Task-1 acceptance signal.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -123,10 +128,18 @@ fn check_scenario(loss: Loss, leaf_method: LeafMethod, scenario: &str) {
     let (model, staged) = train_scenario(loss, leaf_method, scenario);
     let model_json = load_model_json(&fixture(&format!("{scenario}/model.json"))).unwrap();
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)
@@ -154,5 +167,9 @@ fn wave1_oracle_huber() {
 #[test]
 fn wave1_oracle_expectile() {
     // Expectile{alpha=0.3}: leaf method Newton, leaf_estimation_iterations:1 pinned.
-    check_scenario(Loss::Expectile { alpha: 0.3 }, LeafMethod::Newton, "expectile");
+    check_scenario(
+        Loss::Expectile { alpha: 0.3 },
+        LeafMethod::Newton,
+        "expectile",
+    );
 }

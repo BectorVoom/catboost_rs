@@ -1,4 +1,20 @@
-#![allow(clippy::collapsible_if, clippy::manual_slice_size_calculation, clippy::unnecessary_cast, clippy::manual_div_ceil, clippy::assign_op_pattern, clippy::manual_rotate, clippy::too_many_arguments, clippy::manual_is_multiple_of, clippy::indexing_slicing, clippy::approx_constant, clippy::excessive_precision, clippy::manual_range_contains, clippy::type_complexity, clippy::needless_range_loop, clippy::neg_multiply)]
+#![allow(
+    clippy::collapsible_if,
+    clippy::manual_slice_size_calculation,
+    clippy::unnecessary_cast,
+    clippy::manual_div_ceil,
+    clippy::assign_op_pattern,
+    clippy::manual_rotate,
+    clippy::too_many_arguments,
+    clippy::manual_is_multiple_of,
+    clippy::indexing_slicing,
+    clippy::approx_constant,
+    clippy::excessive_precision,
+    clippy::manual_range_contains,
+    clippy::type_complexity,
+    clippy::needless_range_loop,
+    clippy::neg_multiply
+)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 //! `cb-backend` — the sole feature-gated runtime-alias owner (D-02). As of
 //! Phase 3 (D-01) the `cpu` arm stands up the real CubeCL `CpuRuntime` and owns
@@ -68,10 +84,7 @@ mod gpu_backend;
 #[cfg(any(feature = "wgpu", feature = "cuda", feature = "rocm"))]
 pub use gpu_backend::GpuBackend;
 
-#[cfg(all(
-    test,
-    any(feature = "wgpu", feature = "cuda", feature = "rocm")
-))]
+#[cfg(all(test, any(feature = "wgpu", feature = "cuda", feature = "rocm")))]
 mod gpu_backend_test;
 
 /// Compile-time-selected runtime alias. One `cfg` arm per backend feature. Under
@@ -104,5 +117,10 @@ pub type SelectedRuntime = cubecl::cuda::CudaRuntime;
 /// facade names the AMD/ROCm runtime `hip`). The in-env gfx1100 (wave32) oracle
 /// path. The mutual-exclusion `not(...)` chain is preserved verbatim — only the
 /// RHS changed from `()`.
-#[cfg(all(feature = "rocm", not(feature = "cpu"), not(feature = "wgpu"), not(feature = "cuda")))]
+#[cfg(all(
+    feature = "rocm",
+    not(feature = "cpu"),
+    not(feature = "wgpu"),
+    not(feature = "cuda")
+))]
 pub type SelectedRuntime = cubecl::hip::HipRuntime;

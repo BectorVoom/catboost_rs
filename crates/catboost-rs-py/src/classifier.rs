@@ -220,7 +220,8 @@ impl CatBoostClassifier {
         // The classifier defaults to a CLASSIFICATION loss (D-05). Only override
         // when the user supplied neither the canonical name nor its alias, so an
         // explicit `loss_function="CrossEntropy"` (etc.) is honored.
-        if !slf.base.params.contains_key("loss_function") && !slf.base.params.contains_key("objective")
+        if !slf.base.params.contains_key("loss_function")
+            && !slf.base.params.contains_key("objective")
         {
             builder = builder.loss(Loss::Logloss);
         }
@@ -240,11 +241,7 @@ impl CatBoostClassifier {
     /// # Errors
     /// `NotFittedError` if unfitted; `CatBoostValueError` on a dtype / layout /
     /// feature mismatch; the typed taxonomy on a prediction failure.
-    fn predict<'py>(
-        &self,
-        py: Python<'py>,
-        x: &Bound<'py, PyAny>,
-    ) -> PyResult<Bound<'py, PyAny>> {
+    fn predict<'py>(&self, py: Python<'py>, x: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
         let model = self.base.model.as_ref().ok_or_else(|| {
             not_fitted_err(
                 py,
@@ -377,11 +374,7 @@ impl CatBoostClassifier {
     /// # Errors
     /// Propagates any failure building the params dict.
     #[pyo3(signature = (deep = None))]
-    fn get_params<'py>(
-        &self,
-        py: Python<'py>,
-        deep: Option<bool>,
-    ) -> PyResult<Bound<'py, PyDict>> {
+    fn get_params<'py>(&self, py: Python<'py>, deep: Option<bool>) -> PyResult<Bound<'py, PyDict>> {
         self.base.get_params(py, deep)
     }
 

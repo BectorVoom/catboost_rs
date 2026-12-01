@@ -28,8 +28,8 @@
 //! `(string -> ui32)` / `(string -> ui64)` vectors extracted from upstream
 //! catboost 1.2.10 (`cb-oracle/fixtures/cat_hash/config.json`; see `cat_hash_test.rs`).
 
-use cb_core::CbResult;
 use cb_core::CbError;
+use cb_core::CbResult;
 use std::collections::HashMap;
 
 // Some primes between 2^63 and 2^64 for various uses (`city.cpp:50-54`).
@@ -120,16 +120,16 @@ fn hash_len0to16(s: &[u8], len: usize) -> u64 {
         // uint64 b = UNALIGNED_LOAD64(s + len - 8);
         let b = load64(s, len - 8);
         // return HashLen16(a, RotateByAtLeast1(b + len, len)) ^ b;
-        return hash_len16(a, rotate_by_at_least1(b.wrapping_add(len as u64), len as u32)) ^ b;
+        return hash_len16(
+            a,
+            rotate_by_at_least1(b.wrapping_add(len as u64), len as u32),
+        ) ^ b;
     }
     if len >= 4 {
         // uint64 a = UNALIGNED_LOAD32(s);
         let a = load32(s, 0) as u64;
         // return HashLen16(len + (a << 3), UNALIGNED_LOAD32(s + len - 4));
-        return hash_len16(
-            (len as u64).wrapping_add(a << 3),
-            load32(s, len - 4) as u64,
-        );
+        return hash_len16((len as u64).wrapping_add(a << 3), load32(s, len - 4) as u64);
     }
     if len > 0 {
         // uint8 a = s[0]; uint8 b = s[len >> 1]; uint8 c = s[len - 1];

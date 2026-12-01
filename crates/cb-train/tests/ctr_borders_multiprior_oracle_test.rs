@@ -23,7 +23,12 @@
 //! fixture corpus, which is exactly the corpus proven (by E14's generator guard)
 //! to put splits on projection {0} at three distinct priors. No private item is
 //! touched, so the child-module placement buys nothing.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

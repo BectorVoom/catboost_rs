@@ -408,8 +408,14 @@ fn pvc_accumulate_non_symmetric(
 
     // LIFO pop = bottom-up (children were pushed after their parent).
     while let Some((parent, left, right, target_slots)) = triangles.pop() {
-        let left_info = node_info.remove(&left).unwrap_or(NodeInfo { value: 0.0, count: 0.0 });
-        let right_info = node_info.remove(&right).unwrap_or(NodeInfo { value: 0.0, count: 0.0 });
+        let left_info = node_info.remove(&left).unwrap_or(NodeInfo {
+            value: 0.0,
+            count: 0.0,
+        });
+        let right_info = node_info.remove(&right).unwrap_or(NodeInfo {
+            value: 0.0,
+            count: 0.0,
+        });
 
         let count1 = left_info.count;
         let count2 = right_info.count;
@@ -428,7 +434,13 @@ fn pvc_accumulate_non_symmetric(
                 *slot += add_effect;
             }
         }
-        node_info.insert(parent, NodeInfo { value: avrg, count: sum_count });
+        node_info.insert(
+            parent,
+            NodeInfo {
+                value: avrg,
+                count: sum_count,
+            },
+        );
     }
 }
 
@@ -489,8 +501,14 @@ fn same_internal_feature(a: &crate::ModelSplit, b: &crate::ModelSplit) -> bool {
 /// mirroring upstream `GetFeatureToIdxMap`'s insertion-order indexing) and
 /// return its index. Linear scan — internal feature counts are tiny (bounded
 /// by distinct split features, not trees × splits).
-fn intern_internal_feature(internal: &mut Vec<crate::ModelSplit>, split: &crate::ModelSplit) -> usize {
-    if let Some(pos) = internal.iter().position(|s| same_internal_feature(s, split)) {
+fn intern_internal_feature(
+    internal: &mut Vec<crate::ModelSplit>,
+    split: &crate::ModelSplit,
+) -> usize {
+    if let Some(pos) = internal
+        .iter()
+        .position(|s| same_internal_feature(s, split))
+    {
         pos
     } else {
         internal.push(split.clone());
@@ -503,7 +521,13 @@ fn intern_internal_feature(internal: &mut Vec<crate::ModelSplit>, split: &crate:
 /// the iteration order is deterministic; the final score sort is by value).
 /// Used both for INTERNAL-feature pairs (the `sumInteractions` stage) and for
 /// the expanded combined-flat pairs (the `CalcFeatureInteraction` stage).
-fn interaction_add(pairs: &mut Vec<(usize, usize)>, sums: &mut Vec<f64>, a: usize, b: usize, contribution: f64) {
+fn interaction_add(
+    pairs: &mut Vec<(usize, usize)>,
+    sums: &mut Vec<f64>,
+    a: usize,
+    b: usize,
+    contribution: f64,
+) {
     if let Some(pos) = pairs.iter().position(|&p| p == (a, b)) {
         if let Some(slot) = sums.get_mut(pos) {
             *slot += contribution;
@@ -576,7 +600,11 @@ pub fn interaction(model: &Model) -> Vec<(usize, usize, f64)> {
                     .collect();
                 let delta = sum_f64(&signed);
 
-                let (a, b) = if src1 < src2 { (src1, src2) } else { (src2, src1) };
+                let (a, b) = if src1 < src2 {
+                    (src1, src2)
+                } else {
+                    (src2, src1)
+                };
                 interaction_add(&mut int_pairs, &mut int_sums, a, b, delta.abs());
             }
         }
@@ -672,7 +700,15 @@ fn interaction_accumulate_non_symmetric(
     let mut tree_sums: Vec<f64> = Vec::new();
     let mut path: Vec<(usize, i32)> = Vec::new();
 
-    interaction_dfs(tree, 0, node_count, internal, &mut path, &mut tree_pairs, &mut tree_sums);
+    interaction_dfs(
+        tree,
+        0,
+        node_count,
+        internal,
+        &mut path,
+        &mut tree_pairs,
+        &mut tree_sums,
+    );
 
     // sumInteractions[pair] += |treeSum[pair]|. This is the SOLE place
     // magnitude is taken for this arm (FIC-02) — the terminal accumulation
@@ -735,7 +771,11 @@ fn interaction_dfs(
                     continue;
                 }
                 let sign = f64::from(sign1 * sign2);
-                let (a, b) = if src1 < src2 { (src1, src2) } else { (src2, src1) };
+                let (a, b) = if src1 < src2 {
+                    (src1, src2)
+                } else {
+                    (src2, src1)
+                };
                 interaction_add(tree_pairs, tree_sums, a, b, sign * delta);
             }
         }

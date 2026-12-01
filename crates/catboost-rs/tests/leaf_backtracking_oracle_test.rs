@@ -24,7 +24,12 @@
 //!
 //! `Armijo` is GPU-ONLY upstream (`catboost_options.cpp:664`) and its rejection
 //! IS observable behaviour, so it is gated here.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

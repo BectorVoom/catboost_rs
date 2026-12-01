@@ -4,13 +4,12 @@
 
 use crate::loss::{
     calc_softmax, cross_entropy_der1, cross_entropy_der2, expectile_der1, expectile_der2,
-    focal_der1, focal_der2, huber_der1, huber_der2, logcosh_der1, logcosh_der2, logloss_der1,
-    logloss_der2, lq_der1, lq_der2, mae_der1, mae_der2, mape_der1, mape_der2,
-    lambdamart_pair_grad, multi_crossentropy_ders, multiclass_onevsall_ders, pairlogit_pair_prob,
-    poisson_der1, poisson_der2, quantile_der1,
-    quantile_der2, queryrmse_der, querysoftmax_der, rmse_der1, rmse_der2,
-    rmse_with_uncertainty_ders, sigmoid, softmax_ders,
-    tweedie_der1, tweedie_der2, QUANTILE_ALPHA, QUANTILE_DELTA,
+    focal_der1, focal_der2, huber_der1, huber_der2, lambdamart_pair_grad, logcosh_der1,
+    logcosh_der2, logloss_der1, logloss_der2, lq_der1, lq_der2, mae_der1, mae_der2, mape_der1,
+    mape_der2, multi_crossentropy_ders, multiclass_onevsall_ders, pairlogit_pair_prob,
+    poisson_der1, poisson_der2, quantile_der1, quantile_der2, queryrmse_der, querysoftmax_der,
+    rmse_der1, rmse_der2, rmse_with_uncertainty_ders, sigmoid, softmax_ders, tweedie_der1,
+    tweedie_der2, QUANTILE_ALPHA, QUANTILE_DELTA,
 };
 
 #[test]
@@ -96,8 +95,14 @@ fn focal_clamps_saturated_logit_no_nan() {
     // keeps ln(pt)/powf finite (T-04-02-02 — no NaN).
     let g1 = focal_der1(40.0, 0.0, 0.25, 2.0);
     let g2 = focal_der2(40.0, 0.0, 0.25, 2.0);
-    assert!(g1.is_finite(), "focal der1 must stay finite under saturation");
-    assert!(g2.is_finite(), "focal der2 must stay finite under saturation");
+    assert!(
+        g1.is_finite(),
+        "focal der1 must stay finite under saturation"
+    );
+    assert!(
+        g2.is_finite(),
+        "focal der2 must stay finite under saturation"
+    );
 }
 
 #[test]
@@ -140,7 +145,13 @@ fn quantile_der1_at_alpha05_equals_mae() {
     // The MAE-equivalence guarantee: quantile_der1(a, t, 0.5, 1e-6) == mae_der1(a,
     // t) at sample points (above, below, deadzone). MAE byte-stability hinges on
     // this — re-expressing MAE through Quantile must not move the math.
-    for &(a, t) in &[(0.0, 2.0), (2.0, 0.0), (1.0, 1.0), (3.0, -4.5), (-1.0, -1.0)] {
+    for &(a, t) in &[
+        (0.0, 2.0),
+        (2.0, 0.0),
+        (1.0, 1.0),
+        (3.0, -4.5),
+        (-1.0, -1.0),
+    ] {
         assert_eq!(
             quantile_der1(a, t, QUANTILE_ALPHA, QUANTILE_DELTA),
             mae_der1(a, t),
@@ -226,7 +237,7 @@ fn huber_der2_minus_one_in_band_zero_outside() {
     let delta = 1.0;
     assert!((huber_der2(0.0, 0.5, delta) - (-1.0)).abs() < 1e-12); // in band
     assert_eq!(huber_der2(0.0, 3.0, delta), 0.0); // outside band
-    // Boundary |diff| == delta is outside (strict <) -> 0.
+                                                  // Boundary |diff| == delta is outside (strict <) -> 0.
     assert_eq!(huber_der2(0.0, 1.0, delta), 0.0);
 }
 
@@ -254,7 +265,7 @@ fn expectile_der2_piecewise_constant() {
     let alpha = 0.3;
     assert!((expectile_der2(0.0, 2.0, alpha) - (-0.6)).abs() < 1e-12); // e>0 -> -2*0.3
     assert!((expectile_der2(2.0, 0.0, alpha) - (-1.4)).abs() < 1e-12); // e<0 -> -2*0.7
-    // e == 0 -> below-branch -2*(1-a).
+                                                                       // e == 0 -> below-branch -2*(1-a).
     assert!((expectile_der2(1.0, 1.0, alpha) - (-1.4)).abs() < 1e-12);
 }
 
@@ -427,7 +438,10 @@ fn multi_crossentropy_der1_matches_target_minus_sigmoid_over_range() {
         for &t in &[0.0_f64, 0.25, 1.0] {
             let (der1, der2) = multi_crossentropy_ders(a, t);
             let p = sigmoid(a);
-            assert!((der1 - (t - p)).abs() < 1e-12, "der1 mismatch at a={a} t={t}");
+            assert!(
+                (der1 - (t - p)).abs() < 1e-12,
+                "der1 mismatch at a={a} t={t}"
+            );
             assert!((der2 - (-p * (1.0 - p))).abs() < 1e-12, "der2 mismatch");
         }
     }
@@ -440,7 +454,10 @@ fn multi_crossentropy_der2_equals_onevsall_diagonal() {
     for &a in &[-1.0_f64, 0.0, 0.8, 2.2] {
         let (_, ce_d2) = multi_crossentropy_ders(a, 1.0);
         let (_, ova_d2) = multiclass_onevsall_ders(a, true);
-        assert!((ce_d2 - ova_d2).abs() < 1e-12, "diagonal der2 must match OneVsAll at a={a}");
+        assert!(
+            (ce_d2 - ova_d2).abs() < 1e-12,
+            "diagonal der2 must match OneVsAll at a={a}"
+        );
     }
 }
 
@@ -450,7 +467,9 @@ fn multi_crossentropy_der2_equals_onevsall_diagonal() {
 fn queryrmse_der_matches_hand_formula_unweighted() {
     // der1 = (target - approx - queryAvrg)·w, der2 = -1·w (error_functions.h:901-907).
     // Unweighted (w=1): der1 = target - approx - queryAvrg.
-    let (d1, d2) = queryrmse_der(/*approx*/ 0.5, /*target*/ 2.0, /*weight*/ 1.0, /*avrg*/ 0.3);
+    let (d1, d2) = queryrmse_der(
+        /*approx*/ 0.5, /*target*/ 2.0, /*weight*/ 1.0, /*avrg*/ 0.3,
+    );
     assert!((d1 - (2.0 - 0.5 - 0.3)).abs() < 1e-12);
     assert!((d2 - (-1.0)).abs() < 1e-12);
 }
@@ -519,8 +538,14 @@ fn lambdamart_pair_grad_matches_hand_formula() {
     let want_anti = -sigma * delta * sig;
     let want_hess = sigma * sigma * delta * sig * (1.0 - sig);
     let (anti, hess) = lambdamart_pair_grad(approx_diff, delta, sigma);
-    assert!((anti - want_anti).abs() < 1e-12, "anti={anti} want={want_anti}");
-    assert!((hess - want_hess).abs() < 1e-12, "hess={hess} want={want_hess}");
+    assert!(
+        (anti - want_anti).abs() < 1e-12,
+        "anti={anti} want={want_anti}"
+    );
+    assert!(
+        (hess - want_hess).abs() < 1e-12,
+        "hess={hess} want={want_hess}"
+    );
 }
 
 #[test]

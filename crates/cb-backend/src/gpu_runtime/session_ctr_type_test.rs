@@ -25,9 +25,7 @@
 
 #![cfg(not(feature = "wgpu"))]
 
-use cb_compute::{
-    DeviceCtrAveraging, DeviceCtrColumn, DeviceCtrConfig, DeviceTrainConfig,
-};
+use cb_compute::{DeviceCtrAveraging, DeviceCtrColumn, DeviceCtrConfig, DeviceTrainConfig};
 
 use super::ctr_covered;
 
@@ -255,7 +253,11 @@ fn buckets_keeps_the_borders_shape_checks() {
     // The `target_border_idx = 1` Buckets column — the second of the two columns per
     // `(projection, prior)` — is admitted on shape exactly like its `b = 0` sibling.
     assert!(
-        ctr_covered(&config_with(column(BUCKETS, 1), column(BUCKETS, 1)), N, N_BINS),
+        ctr_covered(
+            &config_with(column(BUCKETS, 1), column(BUCKETS, 1)),
+            N,
+            N_BINS
+        ),
         "the Buckets b=1 numerator column must be admitted; it shares every shape invariant \
          with its b=0 sibling"
     );

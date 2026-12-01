@@ -28,7 +28,12 @@
 //! threading wiring — the `Loss::Quantile` variant does not exist yet, so this
 //! file will not compile against the current `cb_compute::Loss`. That RED state is
 //! the Task-1 acceptance signal.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -135,10 +140,18 @@ fn check_train_stages(loss: Loss, scenario: &str) -> (Model, Vec<f64>) {
     let (model, staged) = train_scenario(loss, scenario);
     let model_json = load_model_json(&fixture(&format!("{scenario}/model.json"))).unwrap();
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)
@@ -177,8 +190,12 @@ fn wave3_oracle_quantile_alpha05_equals_mae() {
     // approx). This is the byte-stability guarantee — re-expressing MAE through
     // Quantile must not move the existing MAE Exact oracle.
     let mae_model = load_model_json(&fixture("leaf_methods/exact/model.json")).unwrap();
-    compare_stage(Stage::LeafValues, &mae_model.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("Quantile{{0.5}} leaf values must equal MAE: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &mae_model.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("Quantile{{0.5}} leaf values must equal MAE: {e:?}"));
 
     let mae_staged = load_f64_vec(&fixture("leaf_methods/exact/staged.npy")).unwrap();
     compare_stage(Stage::StagedApprox, &mae_staged, &staged)

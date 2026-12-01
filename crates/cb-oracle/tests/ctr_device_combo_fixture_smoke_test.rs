@@ -3,7 +3,12 @@
 //! members. That assertion is the discriminating one: a fixture where upstream happened
 //! to pick only simple (1-member) projections cannot exercise the device combination-CTR
 //! column builder (FPP-09) and must be re-seeded, not accepted.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -35,12 +40,20 @@ fn ctr_device_combo_fixture_has_a_multi_member_projection() {
     let x: Array2<f32> = read_npy(fixture(&format!("{SCENARIO}/X.npy")))
         .unwrap_or_else(|e| panic!("{SCENARIO}/X.npy must load as f32 [N,F]: {e:?}"));
     assert_eq!(x.nrows(), 64, "{SCENARIO}: 64 rows");
-    assert_eq!(x.ncols(), 2, "{SCENARIO}: 2 float columns — device_n_float must be > 0");
+    assert_eq!(
+        x.ncols(),
+        2,
+        "{SCENARIO}: 2 float columns — device_n_float must be > 0"
+    );
 
     let cat: Array2<i32> = read_npy(fixture(&format!("{SCENARIO}/X_cat.npy")))
         .unwrap_or_else(|e| panic!("{SCENARIO}/X_cat.npy must load as i32 [N,2]: {e:?}"));
     assert_eq!(cat.nrows(), 64);
-    assert_eq!(cat.ncols(), 2, "{SCENARIO}: 2 cat columns are required for a 2-member combination");
+    assert_eq!(
+        cat.ncols(),
+        2,
+        "{SCENARIO}: 2 cat columns are required for a 2-member combination"
+    );
 
     let y = load_f64_vec(&fixture(&format!("{SCENARIO}/y.npy"))).unwrap();
     assert_eq!(y.len(), 64);
@@ -58,9 +71,10 @@ fn ctr_device_combo_fixture_has_a_multi_member_projection() {
         .unwrap_or_else(|e| panic!("{SCENARIO}/predictions.npy must load: {e:?}"));
     assert_eq!(predictions.len(), 64);
 
-    let model_json: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(fixture(&format!("{SCENARIO}/model.json"))).unwrap())
-            .unwrap();
+    let model_json: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture(&format!("{SCENARIO}/model.json"))).unwrap(),
+    )
+    .unwrap();
     let ctrs = model_json["features_info"]["ctrs"]
         .as_array()
         .expect("model.json must carry a ctrs array");
@@ -74,9 +88,10 @@ fn ctr_device_combo_fixture_has_a_multi_member_projection() {
          re-seed the generator, do not accept this fixture"
     );
 
-    let config: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(fixture(&format!("{SCENARIO}/config.json"))).unwrap())
-            .unwrap();
+    let config: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture(&format!("{SCENARIO}/config.json"))).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
         config["params"]["max_ctr_complexity"],
         serde_json::json!(2),

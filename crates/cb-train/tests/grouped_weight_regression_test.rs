@@ -34,7 +34,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-compute`'s public der
 //! seam. Dedicated test file (source/test separation — CLAUDE.md).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::{
     calc_ders_for_queries, group_reduce_weighted, queryrmse_der, querysoftmax_der, GroupSpan, Loss,
@@ -117,8 +122,12 @@ fn queryrmse_reference(c: &Corpus) -> Vec<f64> {
             0.0
         };
         for i in 0..approx_slice.len() {
-            let (d1, _d2) =
-                queryrmse_der(approx_slice[i], target_slice[i], weight_slice[i], query_avrg);
+            let (d1, _d2) = queryrmse_der(
+                approx_slice[i],
+                target_slice[i],
+                weight_slice[i],
+                query_avrg,
+            );
             der1.push(d1);
         }
     }
@@ -259,9 +268,8 @@ fn querysoftmax_grouped_der_is_single_weighted_not_squared() {
     let lambda = QUERYSOFTMAX_LAMBDA_DEFAULT;
 
     let loss = Loss::QuerySoftMax { lambda, beta };
-    let per_group =
-        calc_ders_for_queries(&loss, &c.approx, &c.target, &c.weights, &c.groups, 0)
-            .expect("QuerySoftMax grouped der must compute");
+    let per_group = calc_ders_for_queries(&loss, &c.approx, &c.target, &c.weights, &c.groups, 0)
+        .expect("QuerySoftMax grouped der must compute");
     let produced = flatten_der1(&per_group);
     let reference = querysoftmax_reference(&c, beta, lambda);
 

@@ -6,7 +6,12 @@
 //! property is that the block size is a compile-time constant rather than the
 //! thread count. That is what makes upstream's `thread_count` numerically inert,
 //! and it is invisible in any single fit.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_core::{std_normal, TFastRng64};
 
@@ -33,7 +38,10 @@ fn noise_rate_falls_as_temperature_rises() {
     assert!(langevin_noise_rate(100.0, lr) > langevin_noise_rate(10_000.0, lr));
     // ∝ 1/sqrt(dt): a 100x temperature is a 10x smaller coefficient.
     let ratio = langevin_noise_rate(1.0, lr) / langevin_noise_rate(100.0, lr);
-    assert!((ratio - 10.0).abs() < 1e-9, "expected a 10x ratio, got {ratio}");
+    assert!(
+        (ratio - 10.0).abs() < 1e-9,
+        "expected a 10x ratio, got {ratio}"
+    );
 }
 
 /// A zero temperature is a no-op — no noise AND no RNG consumed.
@@ -182,5 +190,8 @@ fn newton_leaf_noise_scales_on_der2_but_skips_on_weight() {
         expected[leaf] = coef * (der2[leaf].abs() + l2).sqrt() * std_normal(&mut rng);
     }
     assert_eq!(sums, expected);
-    assert_eq!(sums[1], 0.0, "leaf 1 is skipped on WEIGHT despite a large |der2|");
+    assert_eq!(
+        sums[1], 0.0,
+        "leaf 1 is skipped on WEIGHT despite a large |der2|"
+    );
 }

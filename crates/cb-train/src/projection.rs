@@ -216,7 +216,10 @@ impl TProjection {
 /// are emitted in increasing length then lexicographic feature order (a stable,
 /// deterministic order for the candidate list).
 #[must_use]
-pub fn enumerate_projections(cat_feature_count: usize, max_ctr_complexity: usize) -> Vec<TProjection> {
+pub fn enumerate_projections(
+    cat_feature_count: usize,
+    max_ctr_complexity: usize,
+) -> Vec<TProjection> {
     let mut out: Vec<TProjection> = Vec::new();
     if max_ctr_complexity == 0 || cat_feature_count == 0 {
         return out;

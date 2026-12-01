@@ -130,7 +130,10 @@ fn assert_block_matches(label: &str, device: &[f64], reference: &[f64]) {
         "[{label}] device/reference block length mismatch"
     );
     for &v in device {
-        assert!(v.is_finite(), "[{label}] device block value must be finite, got {v}");
+        assert!(
+            v.is_finite(),
+            "[{label}] device block value must be finite, got {v}"
+        );
     }
     let divergence = max_abs_divergence(device, reference);
     println!(
@@ -169,11 +172,18 @@ fn coupled_softmax_k3_matches_cpu_multi_output() {
     let scaled_l2 = 3.0_f64;
 
     let objective = MulticlassObjective::Softmax;
-    let device = grow_multiclass_block(objective, &leaf_of, &approx, &target, &weight, k, n_leaves, scaled_l2)
-        .expect("device coupled softmax block must not error");
-    let reference =
-        cpu_reference_block(objective, &approx, &target, &weight, &leaf_of, k, n_leaves, scaled_l2);
-    assert_eq!(reference.len(), n_leaves * k, "reference block is leaf_count × K");
+    let device = grow_multiclass_block(
+        objective, &leaf_of, &approx, &target, &weight, k, n_leaves, scaled_l2,
+    )
+    .expect("device coupled softmax block must not error");
+    let reference = cpu_reference_block(
+        objective, &approx, &target, &weight, &leaf_of, k, n_leaves, scaled_l2,
+    );
+    assert_eq!(
+        reference.len(),
+        n_leaves * k,
+        "reference block is leaf_count × K"
+    );
     assert_block_matches("coupled_softmax_k3", &device, &reference);
 }
 
@@ -198,11 +208,18 @@ fn diagonal_rmse_uncertainty_k2_matches_cpu_multi_output() {
     let scaled_l2 = 2.0_f64;
 
     let objective = MulticlassObjective::RmseWithUncertainty;
-    let device = grow_multiclass_block(objective, &leaf_of, &approx, &target, &weight, k, n_leaves, scaled_l2)
-        .expect("device diagonal RMSEWithUncertainty block must not error");
-    let reference =
-        cpu_reference_block(objective, &approx, &target, &weight, &leaf_of, k, n_leaves, scaled_l2);
-    assert_eq!(reference.len(), n_leaves * k, "reference block is leaf_count × K");
+    let device = grow_multiclass_block(
+        objective, &leaf_of, &approx, &target, &weight, k, n_leaves, scaled_l2,
+    )
+    .expect("device diagonal RMSEWithUncertainty block must not error");
+    let reference = cpu_reference_block(
+        objective, &approx, &target, &weight, &leaf_of, k, n_leaves, scaled_l2,
+    );
+    assert_eq!(
+        reference.len(),
+        n_leaves * k,
+        "reference block is leaf_count × K"
+    );
     assert_block_matches("diagonal_rmse_uncertainty_k2", &device, &reference);
 }
 
@@ -225,11 +242,18 @@ fn diagonal_onevsall_k3_matches_cpu_multi_output() {
     let scaled_l2 = 1.5_f64;
 
     let objective = MulticlassObjective::OneVsAll;
-    let device = grow_multiclass_block(objective, &leaf_of, &approx, &target, &weight, k, n_leaves, scaled_l2)
-        .expect("device diagonal OneVsAll block must not error");
-    let reference =
-        cpu_reference_block(objective, &approx, &target, &weight, &leaf_of, k, n_leaves, scaled_l2);
-    assert_eq!(reference.len(), n_leaves * k, "reference block is leaf_count × K");
+    let device = grow_multiclass_block(
+        objective, &leaf_of, &approx, &target, &weight, k, n_leaves, scaled_l2,
+    )
+    .expect("device diagonal OneVsAll block must not error");
+    let reference = cpu_reference_block(
+        objective, &approx, &target, &weight, &leaf_of, k, n_leaves, scaled_l2,
+    );
+    assert_eq!(
+        reference.len(),
+        n_leaves * k,
+        "reference block is leaf_count × K"
+    );
     assert_block_matches("diagonal_onevsall_k3", &device, &reference);
 }
 
@@ -237,7 +261,10 @@ fn diagonal_onevsall_k3_matches_cpu_multi_output() {
 /// (coupled ONLY for MultiClass softmax), and every scalar / non-covered loss declines.
 #[test]
 fn objective_classification_and_coupled_dispatch() {
-    assert_eq!(map_multiclass_objective(&Loss::MultiClass), Some(MulticlassObjective::Softmax));
+    assert_eq!(
+        map_multiclass_objective(&Loss::MultiClass),
+        Some(MulticlassObjective::Softmax)
+    );
     assert_eq!(
         map_multiclass_objective(&Loss::MultiClassOneVsAll),
         Some(MulticlassObjective::OneVsAll)

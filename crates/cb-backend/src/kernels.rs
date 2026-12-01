@@ -579,8 +579,11 @@ pub fn expectile_hessian_kernel<F: Float, N: Size>(
         let two = Vector::<F, N>::new(F::new(2.0_f32));
         let a = Vector::<F, N>::new(alpha[0]);
         let e = target[ABSOLUTE_POS] - approx[ABSOLUTE_POS];
-        der2[ABSOLUTE_POS] =
-            select_many(e.greater_than(zero), (zero - two) * a, (zero - two) * (one - a));
+        der2[ABSOLUTE_POS] = select_many(
+            e.greater_than(zero),
+            (zero - two) * a,
+            (zero - two) * (one - a),
+        );
     }
 }
 
@@ -957,7 +960,13 @@ pub fn pointwise_hist2_nonbinary_kernel<F: Float>(
             // no high bits — the former RAW non-binary read (masking was a no-op there,
             // WR-01) is preserved bit-for-bit; the host range guard in
             // `launch_pointwise_hist2_into` (CR-01) still rejects any bin >= n_bins.
-            let bin = read_bin(cindex, offsets[feature], obj_u, shifts[feature], masks[feature]) as usize;
+            let bin = read_bin(
+                cindex,
+                offsets[feature],
+                obj_u,
+                shifts[feature],
+                masks[feature],
+            ) as usize;
             let cell = (feature * n_bins + bin) * 2usize;
             // channel 0 = Σ der1, channel 1 = Σ weight (in-kernel atomic, D-03).
             bin_sums[cell].fetch_add(d);
@@ -1081,7 +1090,13 @@ pub fn pointwise_hist2_half_byte_kernel<F: Float>(
             // over the bit-packed cindex (T-10-15). `masks[feature]` is the feature's
             // 4-bit field mask (== the former `& 15` nibble select), so the extracted
             // value is identical to the old `(cindex[feature*n+obj] & 15)` load.
-            let bin = read_bin(cindex, offsets[feature], obj_u, shifts[feature], masks[feature]) as usize;
+            let bin = read_bin(
+                cindex,
+                offsets[feature],
+                obj_u,
+                shifts[feature],
+                masks[feature],
+            ) as usize;
             let cell = (feature * n_bins + bin) * 2usize;
             // channel 0 = Σ der1, channel 1 = Σ weight (in-kernel atomic merge, D-03)
             // into the FROZEN binSums layout (byte-identical to the non-binary seam).
@@ -1208,7 +1223,13 @@ pub fn pointwise_hist2_binary_kernel<F: Float>(
             // the bit-packed cindex (T-10-15). `masks[feature]` is the feature's 1-bit
             // field mask (== the former `& 1` split-bit select), so the extracted value
             // is identical to the old `(cindex[feature*n+obj] & 1)` load.
-            let bin = read_bin(cindex, offsets[feature], obj_u, shifts[feature], masks[feature]) as usize;
+            let bin = read_bin(
+                cindex,
+                offsets[feature],
+                obj_u,
+                shifts[feature],
+                masks[feature],
+            ) as usize;
             let cell = (feature * n_bins + bin) * 2usize;
             // channel 0 = Σ der1, channel 1 = Σ weight (in-kernel atomic merge, D-03)
             // into the FROZEN binSums layout (byte-identical to the non-binary/half-byte
@@ -2902,11 +2923,17 @@ pub(crate) struct BitPackLayout {
 pub(crate) fn bit_pack_layout(n_bins: u32, n: usize) -> CbResult<BitPackLayout> {
     // Distinct values to represent = n_bins + 1 (bins 0..=n_bins).
     let distinct = n_bins.checked_add(1).ok_or_else(|| {
-        CbError::OutOfRange(format!("bit_pack_layout: n_bins {n_bins} + 1 overflows u32"))
+        CbError::OutOfRange(format!(
+            "bit_pack_layout: n_bins {n_bins} + 1 overflows u32"
+        ))
     })?;
     // bits_per_key = ceil(log2(distinct)), at least 1 (a single-value column still needs
     // one bit so keys_per_word is well-defined).
-    let bits_per_key = if distinct <= 1 { 1u32 } else { (distinct - 1).ilog2() + 1 };
+    let bits_per_key = if distinct <= 1 {
+        1u32
+    } else {
+        (distinct - 1).ilog2() + 1
+    };
     if bits_per_key == 0 || bits_per_key > 32 {
         return Err(CbError::OutOfRange(format!(
             "bit_pack_layout: bits_per_key {bits_per_key} out of 1..=32 for n_bins {n_bins}"
@@ -2923,21 +2950,23 @@ pub(crate) fn bit_pack_layout(n_bins: u32, n: usize) -> CbResult<BitPackLayout> 
     let mask = if bits_per_key == 32 {
         u32::MAX
     } else {
-        1u32.checked_shl(bits_per_key)
-            .ok_or_else(|| {
-                CbError::OutOfRange(format!("bit_pack_layout: 1 << {bits_per_key} overflows u32"))
-            })?
-            - 1
+        1u32.checked_shl(bits_per_key).ok_or_else(|| {
+            CbError::OutOfRange(format!(
+                "bit_pack_layout: 1 << {bits_per_key} overflows u32"
+            ))
+        })? - 1
     };
     let num_words = n.div_ceil(keys_per_word as usize);
     // Guard the word-count × keys_per_word reconstruction the kernels index with
     // (`word_idx * keys_per_word + slot`); a silent usize overflow here would corrupt
     // the pack address (T-10-12).
-    num_words.checked_mul(keys_per_word as usize).ok_or_else(|| {
-        CbError::OutOfRange(format!(
+    num_words
+        .checked_mul(keys_per_word as usize)
+        .ok_or_else(|| {
+            CbError::OutOfRange(format!(
             "bit_pack_layout: num_words {num_words} * keys_per_word {keys_per_word} overflows usize"
         ))
-    })?;
+        })?;
     Ok(BitPackLayout {
         bits_per_key,
         keys_per_word,
@@ -3070,7 +3099,13 @@ pub fn read_all_bins_kernel<F: Float>(
     while cell < total {
         let feature = cell / n;
         let obj = cell % n;
-        out[cell] = read_bin(cindex, offsets[feature], obj as u32, shifts[feature], masks[feature]);
+        out[cell] = read_bin(
+            cindex,
+            offsets[feature],
+            obj as u32,
+            shifts[feature],
+            masks[feature],
+        );
         cell += stride;
     }
 }
@@ -4548,8 +4583,13 @@ pub fn partition_hist2_nonbinary_kernel<F: Float>(
             let part_base = copy_base + part * leaf_stride;
             let mut feature = 0usize;
             while feature < n_features_usize {
-                let bin = read_bin(cindex, offsets[feature], obj_u, shifts[feature], masks[feature])
-                    as usize;
+                let bin = read_bin(
+                    cindex,
+                    offsets[feature],
+                    obj_u,
+                    shifts[feature],
+                    masks[feature],
+                ) as usize;
                 let cell = part_base + (feature * n_bins + bin) * 2usize;
                 // channel 0 = Σ weight (statId 0), channel 1 = Σ der1. Fixed-point Atomic<u64>
                 // accumulate (GPUT-06): quantize each contribution, integer-atomic-add — exact
@@ -4779,9 +4819,13 @@ pub fn partition_hist2_lds_kernel<F: Float>(
             let mut lfi = 0usize;
             while lfi < tile_actual {
                 let feature = f_begin + lfi;
-                let bin =
-                    read_bin(cindex, offsets[feature], obj_u, shifts[feature], masks[feature])
-                        as usize;
+                let bin = read_bin(
+                    cindex,
+                    offsets[feature],
+                    obj_u,
+                    shifts[feature],
+                    masks[feature],
+                ) as usize;
                 let cell = ((lp * tile_actual + lfi) * n_bins + bin) * 2usize;
                 // channel 0 = Σ weight (statId 0), channel 1 = Σ der1 — the frozen
                 // interleaved layout, privatized per cube.
@@ -5323,7 +5367,8 @@ pub fn find_optimal_split_ordered_kernel<F: Float>(
                     bin += 1usize;
                 }
                 // Left-then-right, the SAME per-leaf order the CPU oracle uses.
-                score_acc += cb_leaf_score_term::<F>(left_d, left_w, lambda, comptime!(SCORE_FN_L2));
+                score_acc +=
+                    cb_leaf_score_term::<F>(left_d, left_w, lambda, comptime!(SCORE_FN_L2));
                 score_acc +=
                     cb_leaf_score_term::<F>(right_d, right_w, lambda, comptime!(SCORE_FN_L2));
                 part += 1usize;

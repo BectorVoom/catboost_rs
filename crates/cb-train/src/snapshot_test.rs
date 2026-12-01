@@ -18,7 +18,10 @@ fn snapshot_config_carries_path_and_interval() {
         snapshot_file: std::path::PathBuf::from("/tmp/snap.json"),
         snapshot_interval: std::time::Duration::from_secs(600),
     };
-    assert_eq!(cfg.snapshot_file, std::path::PathBuf::from("/tmp/snap.json"));
+    assert_eq!(
+        cfg.snapshot_file,
+        std::path::PathBuf::from("/tmp/snap.json")
+    );
     assert_eq!(cfg.snapshot_interval, std::time::Duration::from_secs(600));
 }
 
@@ -34,14 +37,23 @@ fn sample_snapshot() -> TrainSnapshot {
         approx: vec![0.5, -0.25, 0.0, 1.5, -2.0, 0.125],
         trees: vec![
             ObliviousTreeDto {
-                splits: vec![SplitDto { feature: 0, border: 0.5 }],
+                splits: vec![SplitDto {
+                    feature: 0,
+                    border: 0.5,
+                }],
                 leaf_values: vec![0.1, -0.2],
                 leaf_weights: vec![3.0, 3.0],
             },
             ObliviousTreeDto {
                 splits: vec![
-                    SplitDto { feature: 2, border: -1.25 },
-                    SplitDto { feature: 1, border: 7.5 },
+                    SplitDto {
+                        feature: 2,
+                        border: -1.25,
+                    },
+                    SplitDto {
+                        feature: 1,
+                        border: 7.5,
+                    },
                 ],
                 leaf_values: vec![0.01, 0.02, -0.03, 0.04],
                 leaf_weights: vec![1.0, 2.0, 2.0, 1.0],
@@ -83,7 +95,10 @@ fn snapshot_decode_rejects_an_unknown_format_version() {
 /// Malformed bytes are a typed error, never a panic.
 #[test]
 fn snapshot_decode_rejects_garbage_without_panicking() {
-    assert!(matches!(decode(b"not json at all"), Err(CbError::Snapshot(_))));
+    assert!(matches!(
+        decode(b"not json at all"),
+        Err(CbError::Snapshot(_))
+    ));
     assert!(matches!(decode(b""), Err(CbError::Snapshot(_))));
 }
 
@@ -139,11 +154,20 @@ fn snapshot_roundtrip_is_bit_exact_for_a_value_json_decimals_perturb() {
 #[test]
 fn snapshot_encode_rejects_non_finite_values() {
     for (label, mutate) in [
-        ("approx", (|s: &mut TrainSnapshot| s.approx[2] = f64::NAN) as fn(&mut TrainSnapshot)),
+        (
+            "approx",
+            (|s: &mut TrainSnapshot| s.approx[2] = f64::NAN) as fn(&mut TrainSnapshot),
+        ),
         ("bias", |s: &mut TrainSnapshot| s.bias = f64::INFINITY),
-        ("leaf_values", |s: &mut TrainSnapshot| s.trees[0].leaf_values[1] = f64::NEG_INFINITY),
-        ("leaf_weights", |s: &mut TrainSnapshot| s.trees[1].leaf_weights[0] = f64::NAN),
-        ("border", |s: &mut TrainSnapshot| s.trees[0].splits[0].border = f64::NAN),
+        ("leaf_values", |s: &mut TrainSnapshot| {
+            s.trees[0].leaf_values[1] = f64::NEG_INFINITY
+        }),
+        ("leaf_weights", |s: &mut TrainSnapshot| {
+            s.trees[1].leaf_weights[0] = f64::NAN
+        }),
+        ("border", |s: &mut TrainSnapshot| {
+            s.trees[0].splits[0].border = f64::NAN
+        }),
     ] {
         let mut s = sample_snapshot();
         mutate(&mut s);
@@ -159,8 +183,14 @@ fn snapshot_encode_rejects_non_finite_values() {
 fn tree_dto_conversion_roundtrips_a_float_only_tree() {
     let tree = ObliviousTree {
         splits: vec![
-            Split { feature: 3, border: 0.25 },
-            Split { feature: 0, border: -4.5 },
+            Split {
+                feature: 3,
+                border: 0.25,
+            },
+            Split {
+                feature: 0,
+                border: -4.5,
+            },
         ],
         ctr_splits: Vec::new(),
         one_hot_splits: Vec::new(),
@@ -180,7 +210,10 @@ fn tree_dto_conversion_roundtrips_a_float_only_tree() {
 #[test]
 fn tree_dto_conversion_refuses_categorical_structure() {
     let base = ObliviousTree {
-        splits: vec![Split { feature: 0, border: 0.5 }],
+        splits: vec![Split {
+            feature: 0,
+            border: 0.5,
+        }],
         ctr_splits: Vec::new(),
         one_hot_splits: Vec::new(),
         level_kinds: Vec::new(),
@@ -189,7 +222,10 @@ fn tree_dto_conversion_refuses_categorical_structure() {
     };
 
     let mut one_hot = base.clone();
-    one_hot.one_hot_splits.push(crate::tree::OneHotSplit { feature: 0, value: 1 });
+    one_hot.one_hot_splits.push(crate::tree::OneHotSplit {
+        feature: 0,
+        value: 1,
+    });
     assert!(
         matches!(dto_from_tree(&one_hot), Err(CbError::Snapshot(_))),
         "a one-hot split must not be silently dropped"
@@ -317,137 +353,223 @@ fn fingerprint_is_deterministic() {
 fn fingerprint_is_sensitive_to_every_hashed_field() {
     let rows: Vec<(&str, Box<dyn Fn() -> u64>)> = vec![
         // 1. loss DISCRIMINANT
-        ("loss discriminant", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::Logloss;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
+        (
+            "loss discriminant",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::Logloss;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
         // 1b. CRITICAL-3: same discriminant, changed PAYLOAD
-        ("Quantile alpha payload", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::Quantile { alpha: 0.9, delta: 1e-6 };
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("Lq q payload", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::Lq { q: 3.0 };
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("Huber delta payload", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::Huber { delta: 2.0 };
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("Expectile alpha payload", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::Expectile { alpha: 0.7 };
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("Focal gamma payload", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::Focal { alpha: 0.25, gamma: 2.0 };
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("Tweedie variance_power payload", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::Tweedie { variance_power: 1.5 };
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("MultiQuantile alpha payload", Box::new(|| {
-            let mut p = base_params();
-            p.loss = Loss::MultiQuantile { alpha: vec![0.1], delta: 1e-6 };
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
+        (
+            "Quantile alpha payload",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::Quantile {
+                    alpha: 0.9,
+                    delta: 1e-6,
+                };
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "Lq q payload",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::Lq { q: 3.0 };
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "Huber delta payload",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::Huber { delta: 2.0 };
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "Expectile alpha payload",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::Expectile { alpha: 0.7 };
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "Focal gamma payload",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::Focal {
+                    alpha: 0.25,
+                    gamma: 2.0,
+                };
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "Tweedie variance_power payload",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::Tweedie {
+                    variance_power: 1.5,
+                };
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "MultiQuantile alpha payload",
+            Box::new(|| {
+                let mut p = base_params();
+                p.loss = Loss::MultiQuantile {
+                    alpha: vec![0.1],
+                    delta: 1e-6,
+                };
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
         // 2..6
-        ("iterations", Box::new(|| {
-            let mut p = base_params();
-            p.iterations = 6;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("depth", Box::new(|| {
-            let mut p = base_params();
-            p.depth = 4;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("learning_rate", Box::new(|| {
-            let mut p = base_params();
-            p.learning_rate = 0.2;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("l2_leaf_reg", Box::new(|| {
-            let mut p = base_params();
-            p.l2_leaf_reg = 4.0;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("random_seed", Box::new(|| {
-            let mut p = base_params();
-            p.random_seed = 43;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
+        (
+            "iterations",
+            Box::new(|| {
+                let mut p = base_params();
+                p.iterations = 6;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "depth",
+            Box::new(|| {
+                let mut p = base_params();
+                p.depth = 4;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "learning_rate",
+            Box::new(|| {
+                let mut p = base_params();
+                p.learning_rate = 0.2;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "l2_leaf_reg",
+            Box::new(|| {
+                let mut p = base_params();
+                p.l2_leaf_reg = 4.0;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "random_seed",
+            Box::new(|| {
+                let mut p = base_params();
+                p.random_seed = 43;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
         // 7..13 — the CRITICAL-1 additions
-        ("boosting_type", Box::new(|| {
-            let mut p = base_params();
-            p.boosting_type = EBoostingType::Ordered;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("leaf_method", Box::new(|| {
-            let mut p = base_params();
-            p.leaf_method = LeafMethod::Newton;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("score_function", Box::new(|| {
-            let mut p = base_params();
-            p.score_function = EScoreFunction::L2;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("min_data_in_leaf", Box::new(|| {
-            let mut p = base_params();
-            p.min_data_in_leaf = 2;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("monotone_constraints", Box::new(|| {
-            let mut p = base_params();
-            p.monotone_constraints = vec![1, 0];
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("boost_from_average", Box::new(|| {
-            let mut p = base_params();
-            p.boost_from_average = false;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
-        ("auto_learning_rate", Box::new(|| {
-            let mut p = base_params();
-            p.auto_learning_rate = true;
-            fp(&p, 6, &base_borders(), &base_target())
-        })),
+        (
+            "boosting_type",
+            Box::new(|| {
+                let mut p = base_params();
+                p.boosting_type = EBoostingType::Ordered;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "leaf_method",
+            Box::new(|| {
+                let mut p = base_params();
+                p.leaf_method = LeafMethod::Newton;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "score_function",
+            Box::new(|| {
+                let mut p = base_params();
+                p.score_function = EScoreFunction::L2;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "min_data_in_leaf",
+            Box::new(|| {
+                let mut p = base_params();
+                p.min_data_in_leaf = 2;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "monotone_constraints",
+            Box::new(|| {
+                let mut p = base_params();
+                p.monotone_constraints = vec![1, 0];
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "boost_from_average",
+            Box::new(|| {
+                let mut p = base_params();
+                p.boost_from_average = false;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
+        (
+            "auto_learning_rate",
+            Box::new(|| {
+                let mut p = base_params();
+                p.auto_learning_rate = true;
+                fp(&p, 6, &base_borders(), &base_target())
+            }),
+        ),
         // 14..16 — the data inputs
-        ("n", Box::new(|| fp(&base_params(), 7, &base_borders(), &base_target()))),
-        ("a feature border", Box::new(|| {
-            let mut b = base_borders();
-            b[1][2] = 1.25;
-            fp(&base_params(), 6, &b, &base_target())
-        })),
-        ("a target value", Box::new(|| {
-            let mut t = base_target();
-            t[3] = 0.0;
-            fp(&base_params(), 6, &base_borders(), &t)
-        })),
+        (
+            "n",
+            Box::new(|| fp(&base_params(), 7, &base_borders(), &base_target())),
+        ),
+        (
+            "a feature border",
+            Box::new(|| {
+                let mut b = base_borders();
+                b[1][2] = 1.25;
+                fp(&base_params(), 6, &b, &base_target())
+            }),
+        ),
+        (
+            "a target value",
+            Box::new(|| {
+                let mut t = base_target();
+                t[3] = 0.0;
+                fp(&base_params(), 6, &base_borders(), &t)
+            }),
+        ),
         // 17. the EFFECTIVE per-object weight column. A `class_weights` /
         // `auto_class_weights` / `scale_pos_weight` change reaches the trainer
         // ONLY through this vector — none of them is a `BoostParams` field — so
         // without this the resume of a re-weighted run is silently accepted and
         // the first K trees are fit against a different weighting than the rest.
-        ("a weight value", Box::new(|| {
-            let mut w = base_weights();
-            w[2] = 5.0;
-            fp_w(&base_params(), 6, &base_borders(), &base_target(), &w)
-        })),
+        (
+            "a weight value",
+            Box::new(|| {
+                let mut w = base_weights();
+                w[2] = 5.0;
+                fp_w(&base_params(), 6, &base_borders(), &base_target(), &w)
+            }),
+        ),
         // The LENGTH prefix, independently of the values: a shorter column must
         // not collide with a longer one that shares its prefix.
-        ("the weight column length", Box::new(|| {
-            let w = vec![1.0; 5];
-            fp_w(&base_params(), 6, &base_borders(), &base_target(), &w)
-        })),
+        (
+            "the weight column length",
+            Box::new(|| {
+                let w = vec![1.0; 5];
+                fp_w(&base_params(), 6, &base_borders(), &base_target(), &w)
+            }),
+        ),
     ];
 
     let base = base_fp();
@@ -485,7 +607,10 @@ fn check_resume_rejects_a_fingerprint_mismatch() {
     assert_eq!(check_resume(7, 7), Ok(()));
     match check_resume(7, 8) {
         Err(CbError::Snapshot(msg)) => {
-            assert!(msg.contains('7') && msg.contains('8'), "the error must name both: {msg}");
+            assert!(
+                msg.contains('7') && msg.contains('8'),
+                "the error must name both: {msg}"
+            );
         }
         other => panic!("expected Err(Snapshot), got {other:?}"),
     }

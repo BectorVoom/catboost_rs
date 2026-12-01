@@ -6,7 +6,12 @@
 //! Behavior is UNCHANGED here (E22 threads the method into the tally); this
 //! task pins the API shape, the typed length-mismatch rejection, and that the
 //! existing numeric eval-set paths stay byte-identical with `cat_columns: &[]`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss};
@@ -79,7 +84,11 @@ fn train_cat_with_eval_sets_accepts_categorical_eval_columns() {
         target: &eval_y,
         cat_columns: &eval_cats,
     }];
-    assert_eq!(eval_sets[0].cat_columns.len(), 1, "the cat column is carried");
+    assert_eq!(
+        eval_sets[0].cat_columns.len(),
+        1,
+        "the cat column is carried"
+    );
 
     let (model, baked) = train_cat_with_eval_sets(
         &CpuBackend,
@@ -127,6 +136,8 @@ fn eval_set_cat_column_length_mismatch_is_a_typed_error() {
     );
     match result {
         Err(cb_core::CbError::LengthMismatch { .. }) => {}
-        other => panic!("a cat-column/target length mismatch must be a typed LengthMismatch, got {other:?}"),
+        other => panic!(
+            "a cat-column/target length mismatch must be a typed LengthMismatch, got {other:?}"
+        ),
     }
 }

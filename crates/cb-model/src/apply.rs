@@ -248,7 +248,12 @@ fn passes_one_hot_split(s: &crate::OneHotModelSplit, cat_values: &[String]) -> b
 /// ([`passes_one_hot_split`]); a [`ModelSplit::Ctr`] evaluates the
 /// combined-projection CTR value against the split border
 /// ([`passes_ctr_split`]).
-fn passes_split(model: &Model, split: &ModelSplit, features: &[f32], cat_values: &[String]) -> bool {
+fn passes_split(
+    model: &Model,
+    split: &ModelSplit,
+    features: &[f32],
+    cat_values: &[String],
+) -> bool {
     match split {
         ModelSplit::Float(s) => passes_float_split(model, s.feature, s.border, features),
         ModelSplit::OneHot(s) => passes_one_hot_split(s, cat_values),
@@ -261,7 +266,12 @@ fn passes_split(model: &Model, split: &ModelSplit, features: &[f32], cat_values:
 /// scalar ([`predict_raw_one`]) and N-dim ([`predict_raw_multi`]) apply paths so
 /// the leaf selection is identical (CR-01: only the leaf-VALUE read differs by
 /// dimension, never the leaf index).
-fn leaf_index_for(model: &Model, tree: &crate::ObliviousTree, features: &[f32], cat_values: &[String]) -> usize {
+fn leaf_index_for(
+    model: &Model,
+    tree: &crate::ObliviousTree,
+    features: &[f32],
+    cat_values: &[String],
+) -> usize {
     let passes: Vec<bool> = tree
         .splits
         .iter()
@@ -563,7 +573,10 @@ pub fn predict_raw_staged(
     // left-to-right fold `sum_f64` performs, so identical to `base +
     // sum_f64(contribs[ntree_start..count])`), and snapshots `base + running` as
     // the running window `[ntree_start, t + 1)` reaches each stage `count`.
-    let mut stages: Vec<Vec<f64>> = counts.iter().map(|_| Vec::with_capacity(n_objects)).collect();
+    let mut stages: Vec<Vec<f64>> = counts
+        .iter()
+        .map(|_| Vec::with_capacity(n_objects))
+        .collect();
     for row in &rows {
         let mut running = 0.0_f64;
         let mut next_stage = 0usize;
@@ -660,7 +673,8 @@ pub fn predict_raw_multi_biased(
         let cats: Vec<String> = Vec::new();
         // Per dimension, accumulate this object's per-tree leaf values over the
         // FULL tree sequence (the per-dim bias seed already holds + bias_d).
-        let contributions = apply_tree_slice_one(model, &row, &cats, 0, model.oblivious_trees.len(), dim);
+        let contributions =
+            apply_tree_slice_one(model, &row, &cats, 0, model.oblivious_trees.len(), dim);
         for d in 0..dim {
             if let Some(slot) = out.get_mut(d.saturating_mul(n).saturating_add(obj)) {
                 *slot += contributions.get(d).copied().unwrap_or(0.0);
@@ -859,8 +873,9 @@ pub fn collect_leaves_statistics(
         }
         for (tree_idx, tree) in model.non_symmetric_trees.iter().enumerate() {
             if let Some(leaf) = leaf_index_nonsym(model, tree, &row, &cats) {
-                if let Some(slot) =
-                    stats.get_mut(nonsym_base + tree_idx).and_then(|s| s.get_mut(leaf))
+                if let Some(slot) = stats
+                    .get_mut(nonsym_base + tree_idx)
+                    .and_then(|s| s.get_mut(leaf))
                 {
                     *slot += 1.0;
                 }

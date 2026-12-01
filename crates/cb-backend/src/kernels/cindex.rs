@@ -44,7 +44,11 @@ fn pack_then_read_all(bins: &[u32], n_buckets: &[usize], n: usize) -> Vec<u32> {
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim { x: cube_dim() as u32, y: 1, z: 1 };
+    let dim32 = CubeDim {
+        x: cube_dim() as u32,
+        y: 1,
+        z: 1,
+    };
 
     let words_h = client.create(cubecl::bytes::Bytes::from_elems(packed.words.clone()));
     let offsets_h = client.create(cubecl::bytes::Bytes::from_elems(offsets));
@@ -101,7 +105,10 @@ fn pack_read_bit_exact_multiple_features_per_word() {
     let packed = pack_cindex(&bins, &n_buckets, &vec![false; n_buckets.len()], n).unwrap();
     // Grouping: two 8-bit features share word column 0 (offset 0), shifts 0 and 8.
     assert_eq!(packed.features[0].offset, 0, "feature 0 word base");
-    assert_eq!(packed.features[1].offset, 0, "feature 1 shares the same word column");
+    assert_eq!(
+        packed.features[1].offset, 0,
+        "feature 1 shares the same word column"
+    );
     assert_eq!(packed.features[0].shift, 0);
     assert_eq!(packed.features[1].shift, 8);
     assert_eq!(packed.features[0].mask, 0xFF);
@@ -114,7 +121,11 @@ fn pack_read_bit_exact_multiple_features_per_word() {
         let f = &packed.features[feature];
         for obj in 0..n {
             let got = read_bin_host(&packed.words, f.offset, obj, f.shift, f.mask);
-            assert_eq!(got, bins[feature * n + obj], "host read_bin (feature {feature}, obj {obj})");
+            assert_eq!(
+                got,
+                bins[feature * n + obj],
+                "host read_bin (feature {feature}, obj {obj})"
+            );
         }
     }
 
@@ -159,7 +170,10 @@ fn pack_read_bit_exact_mixed_widths_grouping() {
     // Groups: features 0..=4 in column 0 (offset 0), feature 5 in column 1 (offset n).
     assert_eq!(packed.features[0].offset, 0);
     assert_eq!(packed.features[4].offset, 0);
-    assert_eq!(packed.features[5].offset, n as u64, "feature 5 starts a new word column");
+    assert_eq!(
+        packed.features[5].offset, n as u64,
+        "feature 5 starts a new word column"
+    );
     // Shifts within group 0: 0,4,8,16,17.
     assert_eq!(packed.features[0].shift, 0);
     assert_eq!(packed.features[1].shift, 4);
@@ -289,7 +303,11 @@ fn ctr_binarized_column_joins_cindex_bit_exact() {
 #[test]
 fn feature_bits_and_overflow_guards() {
     // ceil(log2(n_buckets)) sizing (bin values 0..n_buckets).
-    assert_eq!(feature_bits(1).unwrap(), 1, "single bucket still needs 1 bit");
+    assert_eq!(
+        feature_bits(1).unwrap(),
+        1,
+        "single bucket still needs 1 bit"
+    );
     assert_eq!(feature_bits(2).unwrap(), 1, "0..1 -> 1 bit");
     assert_eq!(feature_bits(3).unwrap(), 2, "0..2 -> 2 bits");
     assert_eq!(feature_bits(16).unwrap(), 4, "0..15 -> 4 bits");

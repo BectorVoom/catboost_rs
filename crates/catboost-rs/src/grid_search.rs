@@ -122,10 +122,11 @@ fn best_over_iters(col: &[f64], max: bool) -> Option<f64> {
 pub fn score_candidate(cv: &CvResult, metric: &str) -> Result<f64, CatBoostError> {
     let parsed = parse_metric(metric)?;
     let key = format!("test-{metric}-mean");
-    let col = cv
-        .columns
-        .get(&key)
-        .ok_or_else(|| degenerate(format!("score_candidate: cv result is missing column `{key}`")))?;
+    let col = cv.columns.get(&key).ok_or_else(|| {
+        degenerate(format!(
+            "score_candidate: cv result is missing column `{key}`"
+        ))
+    })?;
     best_over_iters(col, metric_is_max_optimal(&parsed)).ok_or_else(|| {
         degenerate(format!(
             "score_candidate: column `{key}` is empty or non-finite"
@@ -463,7 +464,9 @@ pub fn randomized_search(
     error_score: ErrorScore,
 ) -> Result<SearchResult, CatBoostError> {
     if candidates.is_empty() {
-        return Err(degenerate("randomized_search: `candidates` must be non-empty"));
+        return Err(degenerate(
+            "randomized_search: `candidates` must be non-empty",
+        ));
     }
     if n_iter == 0 {
         return Err(degenerate("randomized_search: `n_iter` must be > 0"));

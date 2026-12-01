@@ -246,7 +246,11 @@ fn fused_subtraction_trick_equals_full_build() {
         // Scoring the derived histogram equals scoring the freshly-built one.
         let s_derived = scan_and_score_borders(&derived, 0, n_borders, dim, sf, l2);
         let s_full = scan_and_score_borders(&full_f, 0, n_borders, dim, sf, l2);
-        assert_eq!(s_derived.len(), s_full.len(), "score length mismatch at feature {f}");
+        assert_eq!(
+            s_derived.len(),
+            s_full.len(),
+            "score length mismatch at feature {f}"
+        );
         for b in 0..s_full.len() {
             assert_eq!(
                 s_derived[b].to_bits(),

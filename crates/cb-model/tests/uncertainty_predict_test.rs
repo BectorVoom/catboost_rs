@@ -24,7 +24,12 @@
 //! treeStart>0) and copies the running sum forward. The per-dim bias is read from
 //! `scale_and_bias[1]` of the model.json (the project's scalar `Model.bias` keeps
 //! dim-0 only — the VE apply takes the per-dim bias as an explicit argument).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -150,7 +155,11 @@ fn total_uncertainty_predict_oracle() {
     );
 
     let expected = load_f64_vec(&fixture("uncertainty_predict/total_uncertainty.npy")).unwrap();
-    assert_eq!(predictions.len(), n * 3, "TotalUncertainty output must be (n, 3)");
+    assert_eq!(
+        predictions.len(),
+        n * 3,
+        "TotalUncertainty output must be (n, 3)"
+    );
     compare_stage(Stage::Predictions, &expected, &predictions)
         .unwrap_or_else(|e| panic!("TotalUncertainty predict diverged: {e:?}"));
 }

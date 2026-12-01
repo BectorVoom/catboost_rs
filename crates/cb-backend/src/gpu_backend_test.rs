@@ -178,28 +178,59 @@ fn gpu_backend_device_grow_lifecycle_covered() {
     let backend = GpuBackend::default();
     let covered = backend
         .begin_device_training(
-            &Loss::Rmse, 1, true, 1, EScoreFunction::Cosine, &cindex, &weight, n, n_features,
-            n_bins, 0.3, scaled_l2, &cb_compute::DeviceTrainConfig::default(),
+            &Loss::Rmse,
+            1,
+            true,
+            1,
+            EScoreFunction::Cosine,
+            &cindex,
+            &weight,
+            n,
+            n_features,
+            n_bins,
+            0.3,
+            scaled_l2,
+            &cb_compute::DeviceTrainConfig::default(),
         )
         .expect("begin must not error on a covered config");
-    assert!(covered, "depth1/RMSE/Plain/fold1/Cosine must open a device session (Ok(true))");
+    assert!(
+        covered,
+        "depth1/RMSE/Plain/fold1/Cosine must open a device session (Ok(true))"
+    );
 
     let approx = vec![0.0_f64; n];
     let tree = backend
         .grow_tree_on_device(&approx, &target, &[], None)
         .expect("grow_tree_on_device must not error over an open session")
         .expect("an open session must grow a device tree (Ok(Some))");
-    assert_eq!(tree.splits.len(), 1, "depth-1 device tree must have exactly one split");
-    assert_eq!(tree.leaf_of.len(), n, "device tree leaf_of must be populated length n");
-    assert_eq!(tree.leaf_values.len(), 2, "depth-1 device tree must have 2 leaf values");
+    assert_eq!(
+        tree.splits.len(),
+        1,
+        "depth-1 device tree must have exactly one split"
+    );
+    assert_eq!(
+        tree.leaf_of.len(),
+        n,
+        "device tree leaf_of must be populated length n"
+    );
+    assert_eq!(
+        tree.leaf_values.len(),
+        2,
+        "depth-1 device tree must have 2 leaf values"
+    );
 
-    backend.end_device_training().expect("end must release the session cleanly");
+    backend
+        .end_device_training()
+        .expect("end must release the session cleanly");
 
     // After end, the session is gone -> the grow seam falls back to Ok(None).
     let after = backend
         .grow_tree_on_device(&approx, &target, &[], None)
         .expect("grow after end must not error");
-    assert!(after.is_none(), "after end_device_training the grow seam must return Ok(None)");
+    assert!(
+        after.is_none(),
+        "after end_device_training the grow seam must return Ok(None)"
+    );
 }
 
 /// GPUT-04: an UNCOVERED config declines to the CPU path — `begin -> Ok(false)` and the grow
@@ -217,17 +248,36 @@ fn gpu_backend_device_grow_uncovered_falls_back() {
     // NO LONGER an uncovered case since Phase 12 Plan 01 relaxed the depth-1 gate).
     let covered = backend
         .begin_device_training(
-            &Loss::Rmse, 1, true, 2, EScoreFunction::Cosine, &cindex, &weight, n, n_features,
-            n_bins, 0.3, scaled_l2, &cb_compute::DeviceTrainConfig::default(),
+            &Loss::Rmse,
+            1,
+            true,
+            2,
+            EScoreFunction::Cosine,
+            &cindex,
+            &weight,
+            n,
+            n_features,
+            n_bins,
+            0.3,
+            scaled_l2,
+            &cb_compute::DeviceTrainConfig::default(),
         )
         .expect("begin must not error while classifying coverage");
-    assert!(!covered, "fold_count>1 must decline the device path (Ok(false))");
+    assert!(
+        !covered,
+        "fold_count>1 must decline the device path (Ok(false))"
+    );
 
     let approx = vec![0.0_f64; n];
     let tree = backend
         .grow_tree_on_device(&approx, &target, &[], None)
         .expect("grow must not error with no open session");
-    assert!(tree.is_none(), "uncovered config must route through Ok(None) -> CPU fallback");
+    assert!(
+        tree.is_none(),
+        "uncovered config must route through Ok(None) -> CPU fallback"
+    );
 
-    backend.end_device_training().expect("end is a no-op with no open session");
+    backend
+        .end_device_training()
+        .expect("end is a no-op with no open session");
 }

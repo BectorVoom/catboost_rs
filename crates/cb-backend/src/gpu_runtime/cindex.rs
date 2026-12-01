@@ -169,11 +169,7 @@ pub(crate) struct CindexPlan {
 /// Compute the [`CindexPlan`] for `n_buckets`/`one_hot` over `n` objects — the "first
 /// pass" of the packer, extracted verbatim so [`pack_cindex`] and the device fill share
 /// it. Uses iterator folding — no slice indexing (D-13 / indexing_slicing).
-pub(crate) fn plan_cindex(
-    n_buckets: &[usize],
-    one_hot: &[bool],
-    n: usize,
-) -> CbResult<CindexPlan> {
+pub(crate) fn plan_cindex(n_buckets: &[usize], one_hot: &[bool], n: usize) -> CbResult<CindexPlan> {
     let n_features = n_buckets.len();
     if one_hot.len() != n_features {
         return Err(CbError::LengthMismatch {
@@ -196,7 +192,11 @@ pub(crate) fn plan_cindex(
             used_bits = 0;
         }
         let shift = used_bits;
-        let mask = if bits == 32 { u32::MAX } else { (1u32 << bits) - 1 };
+        let mask = if bits == 32 {
+            u32::MAX
+        } else {
+            (1u32 << bits) - 1
+        };
         placed.push((group_index, shift, mask));
         used_bits += bits;
     }
@@ -208,10 +208,14 @@ pub(crate) fn plan_cindex(
         n_buckets.iter().zip(placed.iter()).zip(one_hot.iter())
     {
         let offset = (group as u64).checked_mul(n as u64).ok_or_else(|| {
-            CbError::OutOfRange(format!("plan_cindex: group offset {group} * n ({n}) overflows u64"))
+            CbError::OutOfRange(format!(
+                "plan_cindex: group offset {group} * n ({n}) overflows u64"
+            ))
         })?;
         let folds = u32::try_from(nb).map_err(|_| {
-            CbError::OutOfRange(format!("plan_cindex: n_buckets ({nb}) exceeds u32 fold count"))
+            CbError::OutOfRange(format!(
+                "plan_cindex: n_buckets ({nb}) exceeds u32 fold count"
+            ))
         })?;
         features.push(TCFeature {
             offset,

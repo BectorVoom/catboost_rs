@@ -27,7 +27,10 @@ fn length_mismatch_errors() {
     let expected = [0.0, 1.0, 2.0];
     let actual = [0.0, 1.0];
     match assert_abs_close(&expected, &actual, TOL) {
-        Err(OracleError::LengthMismatch { expected: e, actual: a }) => {
+        Err(OracleError::LengthMismatch {
+            expected: e,
+            actual: a,
+        }) => {
             assert_eq!(e, 3);
             assert_eq!(a, 2);
         }
@@ -41,7 +44,12 @@ fn diverged_reports_first_offending_index() {
     // index 1 diverges by 0.1 > tol; index 0 is fine.
     let actual = [0.0, 1.1, 2.0];
     match assert_abs_close(&expected, &actual, TOL) {
-        Err(OracleError::Diverged { index, expected: e, actual: a, diff }) => {
+        Err(OracleError::Diverged {
+            index,
+            expected: e,
+            actual: a,
+            diff,
+        }) => {
             assert_eq!(index, 1);
             assert_eq!(e, 1.0);
             assert_eq!(a, 1.1);
@@ -94,7 +102,9 @@ fn compare_stage_predictions_fails_just_above_tolerance() {
     // with Stage::Predictions and the right index.
     actual[3] += 2e-5;
     match compare_stage(Stage::Predictions, &expected, &actual) {
-        Err(OracleError::StageDiverged { stage, index, diff, .. }) => {
+        Err(OracleError::StageDiverged {
+            stage, index, diff, ..
+        }) => {
             assert_eq!(stage, Stage::Predictions);
             assert_eq!(index, 3);
             assert!((diff - 2e-5).abs() < 1e-9);
@@ -131,7 +141,11 @@ fn compare_stage_length_mismatch_is_stage_tagged() {
     let expected = reference();
     let actual = vec![0.0, 1.0]; // shorter
     match compare_stage(Stage::StagedApprox, &expected, &actual) {
-        Err(OracleError::StageLengthMismatch { stage, expected: e, actual: a }) => {
+        Err(OracleError::StageLengthMismatch {
+            stage,
+            expected: e,
+            actual: a,
+        }) => {
             assert_eq!(stage, Stage::StagedApprox);
             assert_eq!(e, 5);
             assert_eq!(a, 2);
@@ -177,7 +191,12 @@ fn compare_permutation_single_swap_fails_at_first_index() {
     // Swap indices 1 and 3: first divergence is at position 1 (0 -> 1).
     let actual = [3_i64, 1, 4, 0, 2];
     match compare_permutation(&expected, &actual) {
-        Err(OracleError::PermutationDiverged { stage, index, expected: e, actual: a }) => {
+        Err(OracleError::PermutationDiverged {
+            stage,
+            index,
+            expected: e,
+            actual: a,
+        }) => {
             assert_eq!(stage, Stage::Permutation);
             assert_eq!(index, 1);
             assert_eq!(e, 0);
@@ -202,7 +221,11 @@ fn compare_permutation_length_mismatch_is_tagged() {
     let expected = [0_i64, 1, 2, 3];
     let actual = [0_i64, 1, 2];
     match compare_permutation(&expected, &actual) {
-        Err(OracleError::PermutationLengthMismatch { stage, expected: e, actual: a }) => {
+        Err(OracleError::PermutationLengthMismatch {
+            stage,
+            expected: e,
+            actual: a,
+        }) => {
             assert_eq!(stage, Stage::Permutation);
             assert_eq!(e, 4);
             assert_eq!(a, 3);

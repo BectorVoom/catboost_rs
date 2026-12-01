@@ -64,7 +64,11 @@ fn fold_prefix_boundaries_large_n_over_500() {
 fn fold_prefix_boundaries_final_always_equals_n() {
     for &n in &[1usize, 2, 5, 7, 30, 100, 999] {
         let b = body_tail_boundaries(n, MULT);
-        assert_eq!(b.last().copied(), Some(n), "final boundary must equal n={n}");
+        assert_eq!(
+            b.last().copied(),
+            Some(n),
+            "final boundary must equal n={n}"
+        );
     }
 }
 
@@ -91,7 +95,7 @@ fn learning_fold_count_for_permutation_count_1_2_4() {
     assert_eq!(learning_fold_count(1, true), 1); // max(1, 0)
     assert_eq!(learning_fold_count(2, true), 1); // max(1, 1) -> 1 learning + 1 avg
     assert_eq!(learning_fold_count(4, true), 3); // max(1, 3)
-    // permutation NOT needed (plain numeric / one-hot): always 1.
+                                                 // permutation NOT needed (plain numeric / one-hot): always 1.
     assert_eq!(learning_fold_count(1, false), 1);
     assert_eq!(learning_fold_count(4, false), 1);
 }

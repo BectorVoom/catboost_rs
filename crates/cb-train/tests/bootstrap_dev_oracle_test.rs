@@ -21,7 +21,12 @@
 //! `bootstrap_oracle_test`: upstream rejects it on CPU, so no Python oracle
 //! exists. Its backend-independent rejection is covered by
 //! `device_bootstrap_parity_test`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -57,11 +62,7 @@ fn load_target() -> Vec<f64> {
 /// raw dict API defaults differently from this builder is set EXPLICITLY (notably
 /// `random_strength = 0`), so a silent default drift on either side cannot masquerade
 /// as a sampler bug.
-fn params(
-    bootstrap_type: EBootstrapType,
-    subsample: f64,
-    bagging_temperature: f32,
-) -> BoostParams {
+fn params(bootstrap_type: EBootstrapType, subsample: f64, bagging_temperature: f32) -> BoostParams {
     BoostParams {
         loss: Loss::Rmse,
         iterations: 3,
@@ -123,12 +124,7 @@ const SCENARIOS: &[(&str, EBootstrapType, f64, f32)] = &[
 /// Gate one trained model + staged approximant against the upstream fixture at
 /// the ≤1e-5 bar (`compare_stage`'s tolerance).
 ///
-fn gate_against_upstream(
-    who: &str,
-    scenario: &str,
-    model: &cb_train::Model,
-    staged: &[f64],
-) {
+fn gate_against_upstream(who: &str, scenario: &str, model: &cb_train::Model, staged: &[f64]) {
     let dir = format!("bootstrap_dev/{scenario}");
     let model_json = load_model_json(&fixture(&format!("{dir}/model.json")))
         .unwrap_or_else(|e| panic!("{dir}/model.json must load: {e:?}"));
@@ -147,7 +143,7 @@ fn gate_against_upstream(
 
     let expected_staged = load_f64_vec(&fixture(&format!("{dir}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, staged)
-    .unwrap_or_else(|e| panic!("[{who}] {dir}: staged approx diverged from upstream: {e:?}"));
+        .unwrap_or_else(|e| panic!("[{who}] {dir}: staged approx diverged from upstream: {e:?}"));
 
     // The fixture must be a bias-0 fit — this is the property that makes the family
     // device-reachable at all. A regenerated fixture that silently flipped
@@ -266,9 +262,11 @@ fn bootstrap_dev_device_matches_upstream() {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
                 if !sample.is_empty() {
@@ -296,8 +294,16 @@ fn bootstrap_dev_device_matches_upstream() {
             sampled_trees: AtomicUsize::new(0),
         };
         let mut staged = Vec::new();
-        let model = train(&gpu, &columns, &borders, &target, &[], &p, Some(&mut staged))
-            .unwrap_or_else(|e| panic!("bootstrap_dev/{scenario}: device training failed: {e:?}"));
+        let model = train(
+            &gpu,
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &p,
+            Some(&mut staged),
+        )
+        .unwrap_or_else(|e| panic!("bootstrap_dev/{scenario}: device training failed: {e:?}"));
 
         // Anti-false-pass: every tree must have come from the device, and every
         // SAMPLED scenario must have carried a real sample across the seam.
@@ -308,7 +314,11 @@ fn bootstrap_dev_device_matches_upstream() {
              the fit silently fell back to the CPU grower and this is not a device oracle",
             p.iterations
         );
-        let expect_sampled = if matches!(bt, EBootstrapType::No) { 0 } else { p.iterations };
+        let expect_sampled = if matches!(bt, EBootstrapType::No) {
+            0
+        } else {
+            p.iterations
+        };
         assert_eq!(
             gpu.sampled_trees.load(Ordering::Relaxed),
             expect_sampled,

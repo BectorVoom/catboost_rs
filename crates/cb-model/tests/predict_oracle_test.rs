@@ -11,11 +11,18 @@
 //! length `2 * n_rows`.
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
-use cb_model::{apply_prediction_type, predict_raw, Model, ModelSplit, ObliviousTree, PredictionType, Split};
+use cb_model::{
+    apply_prediction_type, predict_raw, Model, ModelSplit, ObliviousTree, PredictionType, Split,
+};
 use cb_oracle::{compare_stage, load_f64_vec, load_model_json, ModelJson, Stage};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
@@ -44,10 +51,13 @@ fn model_from_json(mj: &ModelJson) -> Model {
             let splits = t
                 .splits
                 .iter()
-                .map(|s| ModelSplit::Float(Split {
-                    feature: usize::try_from(s.float_feature_index).expect("non-negative feature"),
-                    border: s.border,
-                }))
+                .map(|s| {
+                    ModelSplit::Float(Split {
+                        feature: usize::try_from(s.float_feature_index)
+                            .expect("non-negative feature"),
+                        border: s.border,
+                    })
+                })
                 .collect();
             ObliviousTree {
                 splits,
@@ -75,15 +85,18 @@ fn raw_approx() -> Vec<f64> {
 fn check_type(prediction_type: PredictionType, fixture_name: &str, stage: Stage) {
     let approx = raw_approx();
     let actual = apply_prediction_type(prediction_type, &approx);
-    let expected =
-        load_f64_vec(&fixture(&format!("prediction_types/{fixture_name}.npy"))).unwrap();
+    let expected = load_f64_vec(&fixture(&format!("prediction_types/{fixture_name}.npy"))).unwrap();
     compare_stage(stage, &expected, &actual)
         .unwrap_or_else(|e| panic!("{fixture_name} diverged: {e:?}"));
 }
 
 #[test]
 fn predict_oracle_rawformulaval() {
-    check_type(PredictionType::RawFormulaVal, "rawformulaval", Stage::Predictions);
+    check_type(
+        PredictionType::RawFormulaVal,
+        "rawformulaval",
+        Stage::Predictions,
+    );
 }
 
 #[test]
@@ -91,8 +104,16 @@ fn predict_oracle_probability() {
     // Two columns per object: [1 - sigmoid(a), sigmoid(a)].
     let approx = raw_approx();
     let actual = apply_prediction_type(PredictionType::Probability, &approx);
-    assert_eq!(actual.len(), approx.len() * 2, "Probability must emit two columns");
-    check_type(PredictionType::Probability, "probability", Stage::Predictions);
+    assert_eq!(
+        actual.len(),
+        approx.len() * 2,
+        "Probability must emit two columns"
+    );
+    check_type(
+        PredictionType::Probability,
+        "probability",
+        Stage::Predictions,
+    );
 }
 
 #[test]
@@ -100,8 +121,16 @@ fn predict_oracle_logprobability() {
     // Two columns per object: [-log(1+exp(a)), -log(1+exp(-a))].
     let approx = raw_approx();
     let actual = apply_prediction_type(PredictionType::LogProbability, &approx);
-    assert_eq!(actual.len(), approx.len() * 2, "LogProbability must emit two columns");
-    check_type(PredictionType::LogProbability, "logprobability", Stage::Predictions);
+    assert_eq!(
+        actual.len(),
+        approx.len() * 2,
+        "LogProbability must emit two columns"
+    );
+    check_type(
+        PredictionType::LogProbability,
+        "logprobability",
+        Stage::Predictions,
+    );
 }
 
 #[test]

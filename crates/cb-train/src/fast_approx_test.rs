@@ -4,7 +4,12 @@
 //! v1.2.10 `fast_exp_avx2.avx2.cpp.o` object and re-compiled upstream sources
 //! on 2026-08-03). Every pair must match to the BIT — a tolerance here would
 //! defeat the entire point of porting approximate transcendentals.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -80,7 +85,11 @@ fn fast_logf_matches_upstream_bit_for_bit() {
         let got = fast_logf(x);
         #[allow(clippy::cast_possible_truncation)]
         let want = f32::from_bits(out_bits as u32);
-        assert_eq!(got.to_bits(), want.to_bits(), "fast_logf({x:e}) = {got:e}, upstream {want:e}");
+        assert_eq!(
+            got.to_bits(),
+            want.to_bits(),
+            "fast_logf({x:e}) = {got:e}, upstream {want:e}"
+        );
         checked += 1;
     }
     assert!(checked > 500, "vacuous: only {checked} fast_logf vectors");

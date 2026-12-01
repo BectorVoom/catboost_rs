@@ -8,7 +8,13 @@
 //! fixtures' generator asserts the two differ by 0.432, so the α=0.7 arm is a real
 //! discriminator, and each arm additionally differs from its Gradient sibling by >0.67 —
 //! so a device that fell back to `calc_average` would miss by orders of magnitude.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -58,7 +64,6 @@ fn exact_params(loss: Loss) -> BoostParams {
     }
 }
 
-
 #[cfg(any(feature = "rocm", feature = "cuda"))]
 mod device {
     use std::path::PathBuf;
@@ -86,10 +91,10 @@ mod device {
     pub fn run(arm: &str, loss: Loss) -> Vec<f64> {
         let x: Array2<f32> = read_npy(fixture(arm, "X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
-        let borders_arr: Array2<f64> =
-            read_npy(fixture(arm, "borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders_arr: Array2<f64> = read_npy(fixture(arm, "borders.npy")).expect("borders.npy");
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let target = load_f64_vec(&fixture(arm, "y.npy")).unwrap();
         let expected = load_f64_vec(&fixture(arm, "predictions.npy")).unwrap();
 
@@ -106,7 +111,11 @@ mod device {
         .unwrap_or_else(|e| panic!("[{arm}] exact-leaf device train failed: {e:?}"));
 
         // Arm routing: the device oblivious grower fired (no CPU fallback shape).
-        assert_eq!(trained.oblivious_trees.len(), params.iterations, "[{arm}] tree count");
+        assert_eq!(
+            trained.oblivious_trees.len(),
+            params.iterations,
+            "[{arm}] tree count"
+        );
         assert!(trained.non_symmetric_trees.is_empty() && trained.region_trees.is_empty());
 
         let model = CbModel::from_trained(&trained, borders);
@@ -134,7 +143,10 @@ fn device_exact_leaf_fits_match_upstream_and_alpha_is_load_bearing() {
         let mae = device::run("mae", Loss::Mae);
         let q07 = device::run(
             "quantile07",
-            Loss::Quantile { alpha: 0.7, delta: 1e-6 },
+            Loss::Quantile {
+                alpha: 0.7,
+                delta: 1e-6,
+            },
         );
 
         // The α discriminator: if the device ignored `quantile_alpha` and always took the

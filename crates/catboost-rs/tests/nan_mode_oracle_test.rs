@@ -21,7 +21,12 @@
 //! predictions coincide exactly. The frozen corpus therefore drives `y` from
 //! feature 0's VALUE, so NaN rows ride along at ordinary borders and the two
 //! modes separate by ~2.0 (see `generator/gen_nan_mode_fixtures.py`).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

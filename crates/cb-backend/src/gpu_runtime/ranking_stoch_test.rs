@@ -30,8 +30,8 @@
 
 use crate::gpu_runtime::ranking::{
     compute_group_max_weighted_host, derive_query_seeds_inline, descending_order_per_query,
-    pfound_f_ders_host, query_softmax_ders_host, ranking_objective_covered, yetirank_draw_count,
-    yetirank_ders_host, RankingObjective,
+    pfound_f_ders_host, query_softmax_ders_host, ranking_objective_covered, yetirank_ders_host,
+    yetirank_draw_count, RankingObjective,
 };
 
 /// The ε=1e-4 device-vs-CPU bar (D-07; the GPU bar, looser than the CPU ref's own ≤1e-5).
@@ -99,7 +99,11 @@ fn assert_der_close(got: &[f64], want: &[f64], who: &str) {
 fn seeds_match_frozen_cpu_chain() {
     // The per-query O(1) base state the device re-expands MUST match the CPU 2-level derivation.
     let seeds = derive_query_seeds_inline(42, 2);
-    assert_eq!(seeds.as_slice(), &FROZEN_SEEDS, "per-query seed chain diverged");
+    assert_eq!(
+        seeds.as_slice(),
+        &FROZEN_SEEDS,
+        "per-query seed chain diverged"
+    );
 }
 
 #[test]
@@ -108,7 +112,11 @@ fn draw_count_matches() {
     let (_a, _t, _o, perms, _d, _s) = fixture();
     let n = 6usize;
     assert_eq!(yetirank_draw_count(n, perms), perms as usize * n);
-    assert_eq!(yetirank_draw_count(n, perms), 24, "expected 4·6 = 24 uniform draws");
+    assert_eq!(
+        yetirank_draw_count(n, perms),
+        24,
+        "expected 4·6 = 24 uniform draws"
+    );
 }
 
 #[test]
@@ -128,8 +136,8 @@ fn stochastic_pair_is_covered() {
 #[test]
 fn yetirank_der_matches_frozen_cpu() {
     let (approx, target, q_offsets, perms, decay, seed) = fixture();
-    let (der1, der2) =
-        yetirank_ders_host(&approx, &target, &[], &q_offsets, perms, decay, seed).expect("yetirank");
+    let (der1, der2) = yetirank_ders_host(&approx, &target, &[], &q_offsets, perms, decay, seed)
+        .expect("yetirank");
     assert_eq!(der1.len(), approx.len());
     assert_eq!(der2.len(), approx.len());
     for v in der1.iter().chain(der2.iter()) {
@@ -148,8 +156,8 @@ fn pfound_f_der_matches_frozen_cpu() {
     // PFound-F (YetiRankPairwise) shares the SAME sampled-pair der stream as YetiRank (only the leaf
     // path differs, decided later in boosting), so it reproduces the SAME frozen CPU reference.
     let (approx, target, q_offsets, perms, decay, seed) = fixture();
-    let (der1, der2) =
-        pfound_f_ders_host(&approx, &target, &[], &q_offsets, perms, decay, seed).expect("pfound_f");
+    let (der1, der2) = pfound_f_ders_host(&approx, &target, &[], &q_offsets, perms, decay, seed)
+        .expect("pfound_f");
     assert_eq!(der1.len(), approx.len());
     assert_eq!(der2.len(), approx.len());
     for v in der1.iter().chain(der2.iter()) {
@@ -179,7 +187,8 @@ fn cpu_stable_descending_order(perturbed: &[f64], q_offsets: &[u32]) -> Vec<u32>
         idx.sort_by(|&a, &b| {
             let va = perturbed[a as usize];
             let vb = perturbed[b as usize];
-            vb.partial_cmp(&va).expect("perturbed values are finite in the fixture")
+            vb.partial_cmp(&va)
+                .expect("perturbed values are finite in the fixture")
         });
         out.extend(idx);
     }
@@ -207,12 +216,22 @@ fn tie_order_matches_cpu_stable_descending() {
     let q_offsets = vec![0u32, 5, 9];
 
     // Sanity: the fixture actually contains ties (else the oracle is vacuous — Pitfall 1 guard).
-    assert_eq!(perturbed[1], perturbed[2], "fixture must contain an exact tie");
-    assert_eq!(perturbed[2], perturbed[4], "fixture must contain a 3-way tie");
+    assert_eq!(
+        perturbed[1], perturbed[2],
+        "fixture must contain an exact tie"
+    );
+    assert_eq!(
+        perturbed[2], perturbed[4],
+        "fixture must contain a 3-way tie"
+    );
 
     let got = descending_order_per_query(&perturbed, &q_offsets).expect("descending order");
     let want = cpu_stable_descending_order(&perturbed, &q_offsets);
-    assert_eq!(got.len(), perturbed.len(), "order must be a full permutation");
+    assert_eq!(
+        got.len(),
+        perturbed.len(),
+        "order must be a full permutation"
+    );
 
     // The order is produced by the device `segmented_radix_sort` (`plane_inclusive_sum`), which is
     // UNSUPPORTED on the cubecl `cpu` backend — so the exact-permutation assertion is device-gated
@@ -327,7 +346,10 @@ fn softmax_weight_max_seed() {
     assert_eq!(der1.len(), approx.len());
     assert_eq!(der2.len(), approx.len());
     for v in der1.iter().chain(der2.iter()) {
-        assert!(v.is_finite(), "RV-13-02 softmax der must be finite (no inf/NaN)");
+        assert!(
+            v.is_finite(),
+            "RV-13-02 softmax der must be finite (no inf/NaN)"
+        );
     }
     if device_backend_active() {
         assert_der_close(&der1, &frozen_softmax_der1(), "softmax der1");

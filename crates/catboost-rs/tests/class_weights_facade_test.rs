@@ -22,11 +22,14 @@
 //! feature stops being splittable, AND the model's feature indexing is unchanged
 //! (predict still takes the full-width pool).
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
-use catboost_rs::{
-    AutoClassWeights, CatBoostBuilder, IngestSource, Loss, OwnedColumns, Pool,
-};
+use catboost_rs::{AutoClassWeights, CatBoostBuilder, IngestSource, Loss, OwnedColumns, Pool};
 
 const N: usize = 120;
 
@@ -141,7 +144,10 @@ fn the_two_auto_schemes_are_applied_and_differ() {
     let sq = sqrt.predict(&pool).expect("predict");
     assert_ne!(b, bal, "Balanced must change the model");
     assert_ne!(b, sq, "SqrtBalanced must change the model");
-    assert_ne!(bal, sq, "the two schemes must not resolve to the same weights");
+    assert_ne!(
+        bal, sq,
+        "the two schemes must not resolve to the same weights"
+    );
 }
 
 /// `AutoClassWeights::None` is the default and must be a true no-op.
@@ -217,7 +223,10 @@ fn a_non_integer_class_label_is_rejected() {
         .class_weights(vec![1.0, 2.0])
         .fit(&pool)
         .expect_err("a probabilistic target has no class to weight");
-    assert!(err.to_string().contains("integer class labels"), "got: {err}");
+    assert!(
+        err.to_string().contains("integer class labels"),
+        "got: {err}"
+    );
 }
 
 /// A label class with no matching weight is refused rather than read

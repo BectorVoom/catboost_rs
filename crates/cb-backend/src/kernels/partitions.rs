@@ -33,7 +33,11 @@ fn run_partition_update(part_ids: &[u32], num_partitions: usize) -> (Vec<u32>, V
     let n = part_ids.len();
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim { x: cube_dim() as u32, y: 1, z: 1 };
+    let dim32 = CubeDim {
+        x: cube_dim() as u32,
+        y: 1,
+        z: 1,
+    };
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 

@@ -27,7 +27,9 @@
 #![cfg(not(feature = "wgpu"))]
 
 use crate::gpu_runtime::{select_best_candidate, REL_TOL};
-use crate::kernels::cholesky_solve::{score_pairwise_cholesky_host, solve_pairwise_leaf_values_host};
+use crate::kernels::cholesky_solve::{
+    score_pairwise_cholesky_host, solve_pairwise_leaf_values_host,
+};
 use cb_compute::pairwise_cholesky_solve;
 
 /// The ε=1e-4 device-vs-CPU bar (D-07; the GPU bar, looser than the CPU ref's own ≤1e-5).
@@ -82,7 +84,11 @@ fn cpu_pairwise_leaf_values(
     if n == 2 {
         let a11 = weight_sums[0];
         let denom = a11 + diag_reg;
-        let x0 = if denom != 0.0 { der_sums[0] / denom } else { 0.0 };
+        let x0 = if denom != 0.0 {
+            der_sums[0] / denom
+        } else {
+            0.0
+        };
         let mut res = vec![x0, 0.0];
         make_zero_average(&mut res);
         return res;
@@ -146,9 +152,16 @@ fn device_leaf_values_match_cpu_three_leaves() {
     let l2 = 3.0;
 
     let reference = cpu_pairwise_leaf_values(&weight_sums, &der_sums, l2, PRIOR);
-    assert_eq!(reference.len(), 3, "leaf-value vector has length leaf_count");
+    assert_eq!(
+        reference.len(),
+        3,
+        "leaf-value vector has length leaf_count"
+    );
     // Zero-averaged → mean ≈ 0.
-    assert!(reference.iter().sum::<f64>().abs() < 1e-9, "CPU leaf values must be zero-centered");
+    assert!(
+        reference.iter().sum::<f64>().abs() < 1e-9,
+        "CPU leaf values must be zero-centered"
+    );
 
     let device = solve_pairwise_leaf_values_host(&weight_sums, &der_sums, l2, PRIOR)
         .expect("device leaf-value solve must not error on a covered SPD fixture");
@@ -192,9 +205,14 @@ fn device_leaf_values_match_cpu_four_leaves() {
         assert!(v.is_finite(), "device leaf value must be finite, got {v}");
     }
     let divergence = max_abs_divergence(&device, &reference);
-    println!("[cholesky_solve] 4-leaf leaf-value device-vs-CPU max abs divergence = {divergence:e}");
+    println!(
+        "[cholesky_solve] 4-leaf leaf-value device-vs-CPU max abs divergence = {divergence:e}"
+    );
     if device_backend_active() {
-        assert!(divergence <= TOL, "device leaf values diverged: {divergence:e} > {TOL:e}");
+        assert!(
+            divergence <= TOL,
+            "device leaf values diverged: {divergence:e} > {TOL:e}"
+        );
     }
 }
 
@@ -219,7 +237,10 @@ fn device_split_score_matches_cpu() {
     let device_score = score_pairwise_cholesky_host(&weight_sum, &der_sum, l2, PRIOR)
         .expect("device split-score solve must not error on a covered SPD fixture");
 
-    assert!(device_score.is_finite(), "device split score must be finite, got {device_score}");
+    assert!(
+        device_score.is_finite(),
+        "device split score must be finite, got {device_score}"
+    );
     let divergence = (device_score - cpu_score).abs();
     println!(
         "[cholesky_solve] split-score device={device_score:e} cpu={cpu_score:e} \
@@ -290,8 +311,14 @@ fn pairwise_near_equal_border_tiebreak() {
     // The tolerant selector picks the SAME lowest border for BOTH accumulation orders.
     let dev = select_best_candidate(&scores_device, &cand_idxs, REL_TOL);
     let host = select_best_candidate(&scores_host, &cand_idxs, REL_TOL);
-    assert_eq!(dev, host, "device-Cholesky and host-scorer orders must select the same border");
-    assert_eq!(dev, 0, "on a near-equal tie the LOWEST candidate index wins (first-wins parity)");
+    assert_eq!(
+        dev, host,
+        "device-Cholesky and host-scorer orders must select the same border"
+    );
+    assert_eq!(
+        dev, 0,
+        "on a near-equal tie the LOWEST candidate index wins (first-wins parity)"
+    );
 
     // Demonstrate the hazard the fix removes: the exact-`==` argmax FLIPS across the two orders.
     let exact_dev = exact_argmax(&scores_device, &cand_idxs);
@@ -338,9 +365,16 @@ fn degenerate_non_pd_system_returns_zeros_both_paths() {
 
     let device = solve_pairwise_leaf_values_host(&weight_sums, &der_sums, l2, prior)
         .expect("device degenerate solve must not error");
-    assert_eq!(device.len(), 3, "degenerate system still emits leaf_count deltas");
+    assert_eq!(
+        device.len(),
+        3,
+        "degenerate system still emits leaf_count deltas"
+    );
     for &v in &device {
-        assert!(v.is_finite(), "device degenerate leaf value must be finite (no NaN), got {v}");
+        assert!(
+            v.is_finite(),
+            "device degenerate leaf value must be finite (no NaN), got {v}"
+        );
     }
     // The zeros fallback is exact on both paths (a non-positive pivot yields all-zeros before any
     // divergent arithmetic), so this holds even on the cpu backend.

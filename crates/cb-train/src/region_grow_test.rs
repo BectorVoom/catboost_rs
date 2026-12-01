@@ -37,8 +37,17 @@ fn fixture() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>, Vec<f64>) {
 fn grow() -> GrownTree {
     let (fv, fb, der1, weight) = fixture();
     let matrix = FeatureMatrix::new(&fv, &fb);
-    region_grower(&matrix, &der1, &weight, 0.0, 3, 1, 6, EScoreFunction::Cosine)
-        .expect("region grows on the pinned fixture")
+    region_grower(
+        &matrix,
+        &der1,
+        &weight,
+        0.0,
+        3,
+        1,
+        6,
+        EScoreFunction::Cosine,
+    )
+    .expect("region grows on the pinned fixture")
 }
 
 /// FROZEN Region structure oracle: a depth-2 region path with EXACTLY 3 leaves
@@ -51,12 +60,28 @@ fn region_grower_frozen_structure_has_depth_plus_one_leaves() {
     // depth == 2 (two path levels).
     assert_eq!(g.splits.len(), 2, "depth-2 region has 2 levels");
     assert_eq!(g.region_directions.len(), 2);
-    assert_eq!(g.region_one_hot, vec![false, false], "CPU grower emits no one-hot");
+    assert_eq!(
+        g.region_one_hot,
+        vec![false, false],
+        "CPU grower emits no one-hot"
+    );
 
     // FROZEN path: level 0 peels the `f0 > 1.5` (+3) pair off (continue=false, i.e.
     // the NOT-passes child continues); level 1 splits `f0 > 0.5` (continue=true).
-    assert_eq!(g.splits[0], Split { feature: 0, border: 1.5 });
-    assert_eq!(g.splits[1], Split { feature: 0, border: 0.5 });
+    assert_eq!(
+        g.splits[0],
+        Split {
+            feature: 0,
+            border: 1.5
+        }
+    );
+    assert_eq!(
+        g.splits[1],
+        Split {
+            feature: 0,
+            border: 0.5
+        }
+    );
     assert_eq!(g.region_directions, vec![false, true]);
 
     // FROZEN leaf_of (bin per object): o4,o5 diverge at level 0 → bin 0; o0,o1
@@ -91,8 +116,20 @@ fn region_grower_degenerate_root_is_typed_error_not_panic() {
     let der1 = vec![1.0_f64; 4]; // uniform → every split gain below the 1e-9 cutoff
     let weight = vec![1.0_f64; 4];
     let matrix = FeatureMatrix::new(&fv, &fb);
-    let result = region_grower(&matrix, &der1, &weight, 0.0, 3, 1, 4, EScoreFunction::Cosine);
-    assert!(result.is_err(), "uniform-gradient root yields no region path");
+    let result = region_grower(
+        &matrix,
+        &der1,
+        &weight,
+        0.0,
+        3,
+        1,
+        4,
+        EScoreFunction::Cosine,
+    );
+    assert!(
+        result.is_err(),
+        "uniform-gradient root yields no region path"
+    );
 }
 
 /// The grown `leaf_of` is EXACTLY the walk-until-diverge bin an in-crate replica of

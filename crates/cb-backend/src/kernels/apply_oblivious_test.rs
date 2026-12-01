@@ -44,7 +44,12 @@ fn fixed_model() -> FlatModel {
 /// HOST reference: forward-bit-order leaf gather per tree, per-tree contributions
 /// summed in ASCENDING tree order, with `bias` added exactly ONCE at the very end
 /// (NOT pre-seeded). Mirrors `predict_raw_one`'s `bias + sum_f64(&oblivious)`.
-fn host_reference(m: &FlatModel, features: &[f64], _n_features: usize, n_objects: usize) -> Vec<f64> {
+fn host_reference(
+    m: &FlatModel,
+    features: &[f64],
+    _n_features: usize,
+    n_objects: usize,
+) -> Vec<f64> {
     let mut out = vec![0.0_f64; n_objects];
     for obj in 0..n_objects {
         let mut acc = 0.0_f64;
@@ -84,18 +89,24 @@ fn run_kernel(m: &FlatModel, features: &[f64], n_features: usize, n_objects: usi
     let split_features_h =
         client.create(cubecl::bytes::Bytes::from_elems(m.split_features.clone()));
     let split_borders_h = client.create(cubecl::bytes::Bytes::from_elems(m.split_borders.clone()));
-    let tree_split_offsets_h =
-        client.create(cubecl::bytes::Bytes::from_elems(m.tree_split_offsets.clone()));
+    let tree_split_offsets_h = client.create(cubecl::bytes::Bytes::from_elems(
+        m.tree_split_offsets.clone(),
+    ));
     let leaf_values_h = client.create(cubecl::bytes::Bytes::from_elems(m.leaf_values.clone()));
-    let tree_leaf_offsets_h =
-        client.create(cubecl::bytes::Bytes::from_elems(m.tree_leaf_offsets.clone()));
+    let tree_leaf_offsets_h = client.create(cubecl::bytes::Bytes::from_elems(
+        m.tree_leaf_offsets.clone(),
+    ));
     let bias_h = client.create(cubecl::bytes::Bytes::from_elems(vec![m.bias]));
     let out_h = client.empty(n_objects * std::mem::size_of::<f64>());
 
     let cube_dim = 32usize;
     let num_cubes = n_objects.div_ceil(cube_dim).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim { x: cube_dim as u32, y: 1, z: 1 };
+    let dim = CubeDim {
+        x: cube_dim as u32,
+        y: 1,
+        z: 1,
+    };
 
     apply_oblivious_float_kernel::launch::<f64, crate::SelectedRuntime>(
         &client,

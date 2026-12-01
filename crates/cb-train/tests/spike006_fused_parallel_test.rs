@@ -139,17 +139,25 @@ fn bench_shape(n: usize, nf: usize, nbins: usize, n_leaves: usize) {
         let pl = pool(threads);
         // warmup both
         pl.install(|| {
-            black_box(run_two_pass(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2));
-            black_box(run_fused(&bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2));
+            black_box(run_two_pass(
+                &bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2,
+            ));
+            black_box(run_fused(
+                &bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2,
+            ));
         });
         let two_ms = pl.install(|| {
             time_ms(reps, || {
-                black_box(run_two_pass(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2));
+                black_box(run_two_pass(
+                    &bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2,
+                ));
             })
         });
         let fused_ms = pl.install(|| {
             time_ms(reps, || {
-                black_box(run_fused(&bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2));
+                black_box(run_fused(
+                    &bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2,
+                ));
             })
         });
         if threads == 1 {
@@ -157,7 +165,11 @@ fn bench_shape(n: usize, nf: usize, nbins: usize, n_leaves: usize) {
             fused_base = fused_ms;
         }
         let two_sp = if two_ms > 0.0 { two_base / two_ms } else { 0.0 };
-        let fused_sp = if fused_ms > 0.0 { fused_base / fused_ms } else { 0.0 };
+        let fused_sp = if fused_ms > 0.0 {
+            fused_base / fused_ms
+        } else {
+            0.0
+        };
         println!(
             "RSBENCH006 shape=n{n}_nf{nf}_nb{nbins}_L{n_leaves} threads={threads} \
              two_pass_ms={two_ms:.3} two_pass_speedup={two_sp:.2} \
@@ -172,13 +184,21 @@ fn assert_parity(n: usize, nf: usize, nbins: usize, n_leaves: usize) {
     let sf = EScoreFunction::L2;
     let l2 = 3.0f64;
     let (bins, der1, weight, leaf_of) = make_inputs(n, nf, nbins, n_leaves);
-    let two = run_two_pass(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2);
-    let fused = run_fused(&bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2);
+    let two = run_two_pass(
+        &bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2,
+    );
+    let fused = run_fused(
+        &bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2,
+    );
     assert_eq!(two.len(), fused.len(), "feature count mismatch");
     let mut identical = true;
     let mut first = (usize::MAX, usize::MAX);
     'outer: for f in 0..nf {
-        assert_eq!(two[f].len(), fused[f].len(), "border count mismatch at feature {f}");
+        assert_eq!(
+            two[f].len(),
+            fused[f].len(),
+            "border count mismatch at feature {f}"
+        );
         for b in 0..two[f].len() {
             if two[f][b].to_bits() != fused[f][b].to_bits() {
                 identical = false;
@@ -187,7 +207,10 @@ fn assert_parity(n: usize, nf: usize, nbins: usize, n_leaves: usize) {
             }
         }
     }
-    assert!(identical, "fused scores diverged from two-pass at (feature,border)={first:?}");
+    assert!(
+        identical,
+        "fused scores diverged from two-pass at (feature,border)={first:?}"
+    );
     println!(
         "RSBENCH006 part=parity n={n} nf={nf} nbins={nbins} n_leaves={n_leaves} \
          byte_identical=true features={nf}"
@@ -197,10 +220,15 @@ fn assert_parity(n: usize, nf: usize, nbins: usize, n_leaves: usize) {
 #[test]
 fn spike006_fused_parallel() {
     if std::env::var("CB_PERF").is_err() {
-        eprintln!("SKIP spike006_fused_parallel: set CB_PERF=1 to run the fused-parallel prototype");
+        eprintln!(
+            "SKIP spike006_fused_parallel: set CB_PERF=1 to run the fused-parallel prototype"
+        );
         return;
     }
-    println!("RSBENCH006_META cores={}", std::thread::available_parallelism().map_or(0, |c| c.get()));
+    println!(
+        "RSBENCH006_META cores={}",
+        std::thread::available_parallelism().map_or(0, |c| c.get())
+    );
     // Parity first (cheap, and the gate for the whole approach).
     assert_parity(10_000, 20, 128, 32);
     assert_parity(40_000, 8, 254, 16);

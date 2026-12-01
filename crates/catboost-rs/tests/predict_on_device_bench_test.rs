@@ -9,7 +9,12 @@
 //! The numeric oracle is the shipped CPU `cb_model::predict_raw` (D-04, read-only);
 //! device accumulation is within-`SCORE_BOUND` of the order-locked `sum_f64`, NOT
 //! bit-exact (D-08).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::time::Instant;
 
@@ -110,11 +115,17 @@ fn bench_predict_on_device() {
     println!("--- GINF-01-S6 predict_on_device bench ---");
     println!("objects            : {n_apply}");
     println!("features           : {N_FEATURES}");
-    println!("trees              : {}", model.as_canonical().oblivious_trees.len());
+    println!(
+        "trees              : {}",
+        model.as_canonical().oblivious_trees.len()
+    );
     println!("train wall (once)  : {train_ms:.2} ms");
     println!("CPU predict_raw    : {cpu_ms:.2} ms");
     println!("device predict     : {dev_ms:.2} ms");
-    println!("device/CPU ratio   : {:.3}x", dev_ms / cpu_ms.max(f64::MIN_POSITIVE));
+    println!(
+        "device/CPU ratio   : {:.3}x",
+        dev_ms / cpu_ms.max(f64::MIN_POSITIVE)
+    );
     println!("parity max|diff|   : {max_diff:e} (bound {SCORE_BOUND:e})");
     if profile {
         // Per-stage attribution (CB_GPU_PROF style): re-time the CPU/device legs

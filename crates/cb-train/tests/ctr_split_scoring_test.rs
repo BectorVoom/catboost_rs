@@ -19,12 +19,17 @@
 //! Source/test separation: these tests live in this dedicated integration file
 //! (CLAUDE.md / AGENTS.md), never an embedded `mod tests` in `tree.rs` /
 //! `boosting.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::{gradient_leaf_delta, reduce_leaf_stats, scale_l2_reg};
 use cb_train::{
-    bake_ctr_table, greedy_tensor_search_oblivious_with_ctr, materialize_ctr_feature,
-    ctr_border_count_default, CtrFeatureColumn, FeatureMatrix, LevelKind, TProjection,
+    bake_ctr_table, ctr_border_count_default, greedy_tensor_search_oblivious_with_ctr,
+    materialize_ctr_feature, CtrFeatureColumn, FeatureMatrix, LevelKind, TProjection,
 };
 
 const PRIOR_NUM: f64 = 0.5;
@@ -120,7 +125,10 @@ fn ctr_candidate_wins_over_uninformative_float() {
     // The chosen border is a real CTR-value threshold, NOT a placeholder beyond
     // the bins' range that would split nothing.
     let border = grown.ctr_splits[0].border;
-    assert!(border >= 0.0 && border < 10.0, "border {border} separates the bins");
+    assert!(
+        border >= 0.0 && border < 10.0,
+        "border {border} separates the bins"
+    );
     // Level 0 is a CTR level.
     assert!(matches!(grown.level_kinds[0], LevelKind::Ctr { .. }));
     // The prior PAIR is carried (not a pre-divided scalar).
@@ -165,7 +173,10 @@ fn tie_break_float_then_ctr_first_wins() {
 
     // FLOAT enumerated first ⇒ on the equal-gain tie the float wins (no CTR split).
     assert_eq!(grown.splits.len(), 1, "the float candidate wins the tie");
-    assert!(grown.ctr_splits.is_empty(), "the CTR candidate does NOT replace it");
+    assert!(
+        grown.ctr_splits.is_empty(),
+        "the CTR candidate does NOT replace it"
+    );
     assert!(matches!(grown.level_kinds[0], LevelKind::Float(_)));
 }
 
@@ -265,7 +276,11 @@ fn single_feature_ctr_structure_partition_6_0_9_15() {
     .expect("ctr search");
 
     // Both levels are CTR splits on the single feature.
-    assert_eq!(grown.ctr_splits.len(), 2, "two CTR borders on the single feature");
+    assert_eq!(
+        grown.ctr_splits.len(),
+        2,
+        "two CTR borders on the single feature"
+    );
     assert!(grown.splits.is_empty(), "no float splits");
     // Partition counts must be [6,0,9,15].
     let mut counts = [0usize; 4];
@@ -291,8 +306,7 @@ fn combination_ctr_cannot_win_at_level_zero() {
     // Simple column {0}: an IMPERFECT separator (one object on the wrong side of
     // every candidate border) — a genuinely lower, but nonzero, score.
     let simple_bins: [u32; 8] = [0, 0, 0, 10, 0, 10, 10, 10];
-    let simple_col =
-        ctr_column_from_bins_with_projection(&simple_bins, TProjection::single(0));
+    let simple_col = ctr_column_from_bins_with_projection(&simple_bins, TProjection::single(0));
 
     // Combination column {0,1}: a PERFECT separator matching der1's sign exactly
     // — the highest possible L2/cosine gain for this data, so WITHOUT the
@@ -320,7 +334,11 @@ fn combination_ctr_cannot_win_at_level_zero() {
     )
     .expect("ctr search");
 
-    assert_eq!(grown.ctr_splits.len(), 1, "a CTR split should win (float is uninformative)");
+    assert_eq!(
+        grown.ctr_splits.len(),
+        1,
+        "a CTR split should win (float is uninformative)"
+    );
     assert!(
         grown.ctr_splits[0].projection.is_simple(),
         "the COMBINATION projection {{0,1}} must never win at level 0 (no Ctr split \
@@ -510,7 +528,10 @@ fn single_ctr_split_model(
     let split = cb_model::CtrSplit {
         projection: TProjection::single(0),
         ctr_type: cb_model::ECtrType::Borders,
-        prior: cb_model::Prior { num: PRIOR_NUM, denom: PRIOR_DENOM },
+        prior: cb_model::Prior {
+            num: PRIOR_NUM,
+            denom: PRIOR_DENOM,
+        },
         target_border_idx: 0,
         border,
         shift,
@@ -523,12 +544,7 @@ fn single_ctr_split_model(
         leaf_values: vec![-10.0, 10.0],
         leaf_weights: vec![1.0, 1.0],
     };
-    cb_model::Model::new(
-        vec![tree],
-        0.0,
-        Vec::new(),
-    )
-    .with_ctr_data(ctr_data)
+    cb_model::Model::new(vec![tree], 0.0, Vec::new()).with_ctr_data(ctr_data)
 }
 
 /// Test (Scale/Shift derivation): a Borders CTR with prior_num=0.5, prior_denom=1
@@ -557,8 +573,14 @@ fn bake_derives_shift_zero_scale_fifteen_for_borders_prior_half() {
     )
     .expect("bake");
 
-    assert!((table.shift - 0.0).abs() < 1e-12, "Shift == 0 for Borders:0.5/1");
-    assert!((table.scale - 15.0).abs() < 1e-12, "Scale == 15 for ctr_border_count=15");
+    assert!(
+        (table.shift - 0.0).abs() < 1e-12,
+        "Shift == 0 for Borders:0.5/1"
+    );
+    assert!(
+        (table.scale - 15.0).abs() < 1e-12,
+        "Scale == 15 for ctr_border_count=15"
+    );
     assert_eq!(table.prior_num, PRIOR_NUM, "prior_num carried");
     assert_eq!(table.prior_denom, PRIOR_DENOM, "prior_denom carried");
     // The two distinct categories produce two buckets with class counts.
@@ -581,7 +603,13 @@ fn apply_found_branch_uses_split_scale() {
     let target_class = vec![1usize, 0]; // good=1, tot=2 over the whole set
     let proj = TProjection::single(0);
     let table = bake_ctr_table(
-        &cat_columns, &proj, &target_class, 2, ctr_border_count_default(), PRIOR_NUM, PRIOR_DENOM,
+        &cat_columns,
+        &proj,
+        &target_class,
+        2,
+        ctr_border_count_default(),
+        PRIOR_NUM,
+        PRIOR_DENOM,
         cb_train::ECtrType::Borders,
         true,
         &[],
@@ -602,7 +630,10 @@ fn apply_found_branch_uses_split_scale() {
     let pred_1 = cb_model::predict_raw_cat(&model_scale_1, &[], &cat_cols_obj);
 
     // Scale=15 → scaled ctr > border → leaf1 (10.0); Scale=1 → < border → leaf0 (-10.0).
-    assert!(pred_15[0] > 0.0, "Scale=15 lands above border (found branch)");
+    assert!(
+        pred_15[0] > 0.0,
+        "Scale=15 lands above border (found branch)"
+    );
     assert!(pred_1[0] < 0.0, "Scale=1 lands below border (found branch)");
     assert_ne!(
         pred_15[0], pred_1[0],
@@ -632,8 +663,14 @@ fn apply_not_found_branch_uses_split_scale() {
     let pred_15 = cb_model::predict_raw_cat(&model_scale_15, &[], &cat_cols_obj);
     let pred_1 = cb_model::predict_raw_cat(&model_scale_1, &[], &cat_cols_obj);
 
-    assert!(pred_15[0] > 0.0, "Scale=15 scales the empty CTR above border (not-found branch)");
-    assert!(pred_1[0] < 0.0, "Scale=1 leaves the empty CTR below border (not-found branch)");
+    assert!(
+        pred_15[0] > 0.0,
+        "Scale=15 scales the empty CTR above border (not-found branch)"
+    );
+    assert!(
+        pred_1[0] < 0.0,
+        "Scale=1 leaves the empty CTR below border (not-found branch)"
+    );
     assert_ne!(
         pred_15[0], pred_1[0],
         "the NOT-FOUND-branch empty CTR is scaled by split.scale (hardcode removed)"
@@ -648,12 +685,21 @@ fn apply_not_found_branch_uses_split_scale() {
 fn bake_round_trips_to_apply_inference_value() {
     // 4 documents, single category "7": whole-set bucket {7} has good = #pos,
     // tot = 4. Choose 3 pos / 1 neg → good=3, tot=4 → (3.5)/(5) = 0.7 → *15 = 10.5.
-    let cat0: Vec<String> = ["7", "7", "7", "7"].iter().map(|s| (*s).to_owned()).collect();
+    let cat0: Vec<String> = ["7", "7", "7", "7"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
     let cat_columns = vec![cat0];
     let target_class = vec![1usize, 1, 1, 0];
     let proj = TProjection::single(0);
     let table = bake_ctr_table(
-        &cat_columns, &proj, &target_class, 2, ctr_border_count_default(), PRIOR_NUM, PRIOR_DENOM,
+        &cat_columns,
+        &proj,
+        &target_class,
+        2,
+        ctr_border_count_default(),
+        PRIOR_NUM,
+        PRIOR_DENOM,
         cb_train::ECtrType::Borders,
         true,
         &[],
@@ -661,7 +707,9 @@ fn bake_round_trips_to_apply_inference_value() {
     .expect("bake");
     let shift = table.shift;
     let scale = table.scale;
-    let ctr_data = cb_model::CtrData::from_baked(&cb_train::BakedCtrData { tables: vec![table] });
+    let ctr_data = cb_model::CtrData::from_baked(&cb_train::BakedCtrData {
+        tables: vec![table],
+    });
 
     // The expected scaled inference value: ((3 + 0.5) / (4 + 1)) * 15 = 10.5.
     let expected = ((3.0 + 0.5) / (4.0 + 1.0)) * 15.0;

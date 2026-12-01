@@ -5,7 +5,13 @@
 //! (`weighted_device_nonsym/predictions.npy`) at ≤1e-5 (the T03 planning
 //! decision: one upstream fixture per verified fix point, the remaining
 //! policies vs the CPU reference).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -90,10 +96,16 @@ mod device {
             target: &[f64],
             _approx_dimension: usize,
         ) -> CbResult<Derivatives> {
-            let der1: Vec<f64> =
-                approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-            let der2: Vec<f64> =
-                approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+            let der1: Vec<f64> = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der1(a, t))
+                .collect();
+            let der2: Vec<f64> = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der2(a, t))
+                .collect();
             Ok(Derivatives { der1, der2 })
         }
     }
@@ -103,8 +115,9 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let target = load_f64_vec(&fixture("y.npy")).unwrap();
         let weights = load_f64_vec(&fixture("weights.npy")).unwrap();
         let expected = load_f64_vec(&fixture("predictions.npy")).unwrap();
@@ -116,15 +129,35 @@ mod device {
         assert!(weights.iter().any(|&w| (w - 1.0).abs() > 1e-12));
         let params = weighted_params(grow_policy);
 
-        let dev = train(&GpuBackend::default(), &columns, &borders, &target, &weights, &params, None)
-            .unwrap_or_else(|e| panic!("[{label}] weighted device train failed: {e:?}"));
-        let cpu = train(&CpuRefRuntime, &columns, &borders, &target, &weights, &params, None)
-            .unwrap_or_else(|e| panic!("[{label}] weighted cpu reference train failed: {e:?}"));
+        let dev = train(
+            &GpuBackend::default(),
+            &columns,
+            &borders,
+            &target,
+            &weights,
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] weighted device train failed: {e:?}"));
+        let cpu = train(
+            &CpuRefRuntime,
+            &columns,
+            &borders,
+            &target,
+            &weights,
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] weighted cpu reference train failed: {e:?}"));
 
         // Arm routing per policy (no silent CPU-fallback tree shape).
         match grow_policy {
             EGrowPolicy::Region => {
-                assert_eq!(dev.region_trees.len(), params.iterations, "[{label}] region arm");
+                assert_eq!(
+                    dev.region_trees.len(),
+                    params.iterations,
+                    "[{label}] region arm"
+                );
                 assert!(dev.oblivious_trees.is_empty() && dev.non_symmetric_trees.is_empty());
             }
             _ => {

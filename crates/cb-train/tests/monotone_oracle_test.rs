@@ -35,7 +35,12 @@
 //! analogous FEAT-04 `penalty_oracle_test.rs` (the prior wave made the identical
 //! placement). The leaf-level isotonic primitives ARE unit-tested in
 //! `cb-compute/src/leaf_test.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -43,9 +48,7 @@ use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss};
 use cb_model::{predict_raw, Model as CbModel};
 use cb_oracle::{compare_stage, load_f64_vec, load_model_json, Stage};
-use cb_train::{
-    train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType, Model,
-};
+use cb_train::{train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType, Model};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 
@@ -160,17 +163,24 @@ fn monotone_oracle_increasing_decreasing() {
     // feature 0 NON-INCREASING (-1), feature 2 NON-DECREASING (+1), others free.
     let params = isolating_params(vec![-1, 0, 1, 0]);
     let (model, borders, columns, staged) = train_scenario(scenario, &params);
-    let model_json =
-        load_model_json(&fixture(&format!("monotone/{scenario}/model.json"))).unwrap();
+    let model_json = load_model_json(&fixture(&format!("monotone/{scenario}/model.json"))).unwrap();
 
     // Stage::Splits — locked against the monotone fixture's own splits (the
     // structure our monotone-constrained trainer must reproduce).
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("monotone/{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("monotone/{scenario}: splits diverged: {e:?}"));
 
     // Stage::LeafValues — the isotonic (PAVA) projected, lr-scaled leaf values.
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("monotone/{scenario}: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("monotone/{scenario}: leaf values diverged: {e:?}"));
 
     // Stage::StagedApprox — per-iteration raw approximants.
     let expected_staged =

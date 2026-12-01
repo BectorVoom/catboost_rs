@@ -73,8 +73,7 @@
 use std::time::Instant;
 
 use crate::kernels::bootstrap_device::{
-    draw_bootstrap_weights_host, draw_poisson_weights_host, DeviceBootstrapKind,
-    POISSON_SEEDS_SIZE,
+    draw_bootstrap_weights_host, draw_poisson_weights_host, DeviceBootstrapKind, POISSON_SEEDS_SIZE,
 };
 
 fn device_backend_active() -> bool {

@@ -97,11 +97,7 @@ pub fn reduce_leaf_stats(
 /// (the trainer guarantees valid indices). Kept separate from [`LeafStats`] so the
 /// score path (which never reads `der2`) is untouched.
 #[must_use]
-pub fn reduce_leaf_der2(
-    leaf_of: &[usize],
-    weighted_der2: &[f64],
-    n_leaves: usize,
-) -> Vec<f64> {
+pub fn reduce_leaf_der2(leaf_of: &[usize], weighted_der2: &[f64], n_leaves: usize) -> Vec<f64> {
     let mut members: Vec<Vec<f64>> = vec![Vec::new(); n_leaves];
     for (i, &leaf) in leaf_of.iter().enumerate() {
         if leaf >= n_leaves {
@@ -456,7 +452,10 @@ impl BucketHistogram {
                 Some(s) => s,
                 None => continue,
             };
-            let src = match other.data.get(src_start..src_start.saturating_add(per_leaf)) {
+            let src = match other
+                .data
+                .get(src_start..src_start.saturating_add(per_leaf))
+            {
                 Some(s) => s,
                 None => continue,
             };
@@ -511,10 +510,7 @@ impl BucketHistogram {
                 Some(s) => s,
                 None => continue,
             };
-            let src = match self
-                .data
-                .get(src_start..src_start.saturating_add(per_leaf))
-            {
+            let src = match self.data.get(src_start..src_start.saturating_add(per_leaf)) {
                 Some(s) => s,
                 None => continue,
             };
@@ -612,7 +608,15 @@ pub fn build_bucket_histogram(
     // accumulation arithmetic (D-03).
     let mut data: Vec<f64> = Vec::new();
     build_bucket_histogram_into(
-        &mut data, bins, der1, weight, leaf_of, n_leaves, n_features, n_bins, approx_dimension,
+        &mut data,
+        bins,
+        der1,
+        weight,
+        leaf_of,
+        n_leaves,
+        n_features,
+        n_bins,
+        approx_dimension,
     );
 
     BucketHistogram {
@@ -753,7 +757,12 @@ pub fn scan_border_to_leaf_stats(
         };
         // Per-bin weight column, gathered in bin order for the ordered sum_f64.
         let bin_weight: Vec<f64> = (0..n_bins)
-            .map(|bin| block.get(bin * n_channels + weight_channel).copied().unwrap_or(0.0))
+            .map(|bin| {
+                block
+                    .get(bin * n_channels + weight_channel)
+                    .copied()
+                    .unwrap_or(0.0)
+            })
             .collect();
         // FALSE = ascending running prefix over bins 0..=border (bit-identical to
         // sum_f64(bins[0..=border])). TRUE = total − prefix (the reordered complement).
@@ -848,7 +857,10 @@ pub fn scan_borders_to_leaf_stats(
         // Gather each channel's per-bin row ONCE per (parent, feature) from the block.
         for bin in 0..n_bins {
             if let Some(slot) = bin_weight.get_mut(bin) {
-                *slot = block.get(bin * n_channels + weight_channel).copied().unwrap_or(0.0);
+                *slot = block
+                    .get(bin * n_channels + weight_channel)
+                    .copied()
+                    .unwrap_or(0.0);
             }
         }
         let total_w = sum_f64(&bin_weight);
@@ -875,7 +887,11 @@ pub fn scan_borders_to_leaf_stats(
             let w_false = acc_false_w;
             let w_true = total_w - acc_false_w;
             for d in 0..approx_dimension {
-                let inc = bin_delta.get(d).and_then(|r| r.get(b)).copied().unwrap_or(0.0);
+                let inc = bin_delta
+                    .get(d)
+                    .and_then(|r| r.get(b))
+                    .copied()
+                    .unwrap_or(0.0);
                 let acc = match acc_false_d.get_mut(d) {
                     Some(a) => {
                         *a += inc;
@@ -1051,7 +1067,10 @@ pub fn scan_and_score_borders_into<'s>(
         };
         for bin in 0..n_bins {
             if let Some(slot) = col.get_mut(bin) {
-                *slot = block.get(bin * n_channels + weight_channel).copied().unwrap_or(0.0);
+                *slot = block
+                    .get(bin * n_channels + weight_channel)
+                    .copied()
+                    .unwrap_or(0.0);
             }
         }
         if let Some(slot) = total_w.get_mut(parent) {
@@ -1217,7 +1236,10 @@ pub fn scan_and_score_one_hot_bins_into<'s>(
         };
         for bin in 0..n_bins {
             if let Some(slot) = col.get_mut(bin) {
-                *slot = block.get(bin * n_channels + weight_channel).copied().unwrap_or(0.0);
+                *slot = block
+                    .get(bin * n_channels + weight_channel)
+                    .copied()
+                    .unwrap_or(0.0);
             }
         }
         if let Some(slot) = total_w.get_mut(parent) {

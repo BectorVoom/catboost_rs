@@ -5,7 +5,12 @@
 //! undefined on a constant target, so a silently-trained degenerate model is
 //! worse than a named error. With the flag set, upstream trains 5 trees that
 //! predict the constant, and so does this port.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

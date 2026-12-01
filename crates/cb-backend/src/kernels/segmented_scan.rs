@@ -37,7 +37,10 @@ where
 {
     let n = input.len();
     assert_eq!(n, flags.len(), "input and flags must be equal length");
-    assert!(n <= CUBE_DIM, "single-cube segmented-scan oracle scope: n <= {CUBE_DIM}");
+    assert!(
+        n <= CUBE_DIM,
+        "single-cube segmented-scan oracle scope: n <= {CUBE_DIM}"
+    );
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
@@ -123,7 +126,11 @@ fn segmented_scan_behaviour_example() {
     let flags = vec![1.0_f64, 0.0, 1.0, 0.0];
 
     let device = run_segmented_scan(&input, &flags, true);
-    assert_eq!(device, vec![1.0, 2.0, 1.0, 2.0], "inclusive segmented scan of the Plan example");
+    assert_eq!(
+        device,
+        vec![1.0, 2.0, 1.0, 2.0],
+        "inclusive segmented scan of the Plan example"
+    );
 }
 
 #[test]

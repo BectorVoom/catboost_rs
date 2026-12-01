@@ -152,12 +152,18 @@ impl NonSymmetricNodeJson {
         for (id, node) in order.iter().enumerate() {
             if let Some(split) = node.split.as_ref() {
                 split_borders.push(split.border);
-                let left = node.left.as_deref().ok_or_else(|| OracleError::MalformedModel {
-                    what: "non-symmetric interior node missing left".to_owned(),
-                })?;
-                let right = node.right.as_deref().ok_or_else(|| OracleError::MalformedModel {
-                    what: "non-symmetric interior node missing right".to_owned(),
-                })?;
+                let left = node
+                    .left
+                    .as_deref()
+                    .ok_or_else(|| OracleError::MalformedModel {
+                        what: "non-symmetric interior node missing left".to_owned(),
+                    })?;
+                let right = node
+                    .right
+                    .as_deref()
+                    .ok_or_else(|| OracleError::MalformedModel {
+                        what: "non-symmetric interior node missing right".to_owned(),
+                    })?;
                 let left_id = id_of(left).ok_or_else(|| OracleError::MalformedModel {
                     what: "non-symmetric left child id not found".to_owned(),
                 })?;
@@ -236,12 +242,18 @@ fn collect_preorder<'a>(
     }
     out.push(node);
     if node.split.is_some() {
-        let left = node.left.as_deref().ok_or_else(|| OracleError::MalformedModel {
-            what: "non-symmetric interior node missing left".to_owned(),
-        })?;
-        let right = node.right.as_deref().ok_or_else(|| OracleError::MalformedModel {
-            what: "non-symmetric interior node missing right".to_owned(),
-        })?;
+        let left = node
+            .left
+            .as_deref()
+            .ok_or_else(|| OracleError::MalformedModel {
+                what: "non-symmetric interior node missing left".to_owned(),
+            })?;
+        let right = node
+            .right
+            .as_deref()
+            .ok_or_else(|| OracleError::MalformedModel {
+                what: "non-symmetric interior node missing right".to_owned(),
+            })?;
         collect_preorder(left, depth + 1, out)?;
         collect_preorder(right, depth + 1, out)?;
     }
@@ -420,7 +432,10 @@ impl ModelJson {
     /// # Errors
     /// [`OracleError::MalformedModel`] from [`NonSymmetricNodeJson::flatten`].
     pub fn non_symmetric_flat_trees(&self) -> Result<Vec<NonSymmetricFlatTree>, OracleError> {
-        self.trees.iter().map(NonSymmetricNodeJson::flatten).collect()
+        self.trees
+            .iter()
+            .map(NonSymmetricNodeJson::flatten)
+            .collect()
     }
 
     /// Per-tree non-symmetric split borders flattened in tree order (the INTERIOR

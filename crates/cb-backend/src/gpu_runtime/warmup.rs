@@ -115,7 +115,10 @@ pub fn spawn_fit_warmup(
     // The dispatched histogram line widths (`pad_hist_line_bins` families). Warm
     // the hinted class first — it is the likeliest real width — then the rest,
     // smallest first (cheapest compiles early).
-    let hint = border_count_hint.saturating_add(1).next_power_of_two().clamp(32, 256);
+    let hint = border_count_hint
+        .saturating_add(1)
+        .next_power_of_two()
+        .clamp(32, 256);
     let mut classes: Vec<usize> = vec![hint];
     for w in [64usize, 32, 128, 256] {
         if !classes.contains(&w) {
@@ -159,7 +162,11 @@ fn warm_one_class(
     let feature_borders: Vec<Vec<f64>> = (0..nf).map(|_| borders.clone()).collect();
     // Spread values across the full bin range so every level has a split to find.
     let columns: Vec<Vec<f32>> = (0..nf)
-        .map(|f| (0..n).map(|i| ((i.wrapping_mul(f + 1)) % n_bins) as f32).collect())
+        .map(|f| {
+            (0..n)
+                .map(|i| ((i.wrapping_mul(f + 1)) % n_bins) as f32)
+                .collect()
+        })
         .collect();
     let weight = vec![1.0_f64; n];
     let target: Vec<f64> = (0..n).map(|i| (i % 2) as f64).collect();

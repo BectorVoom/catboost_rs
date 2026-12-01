@@ -166,11 +166,7 @@ fn compute_group_means_kernel(
 /// query, seeded with the query's FIRST element (NO `-inf` literal — Pattern D); an empty query
 /// writes `0`. Order-invariant, so no fixed-point channel is needed.
 #[cube(launch)]
-fn compute_group_max_kernel(
-    values: &Array<f64>,
-    q_offsets: &Array<u32>,
-    out_max: &mut Array<f64>,
-) {
+fn compute_group_max_kernel(values: &Array<f64>, q_offsets: &Array<u32>, out_max: &mut Array<f64>) {
     if ABSOLUTE_POS == 0 {
         let n_groups = q_offsets.len() - 1;
         let mut g = 0usize;
@@ -234,11 +230,7 @@ fn create_sort_keys_kernel(seed: &Array<u64>, keys: &mut Array<u32>) {
 /// The mask is over the CURRENT doc order (compose with [`shuffle_within_queries_host`] first for a
 /// random in-query sample).
 #[cube(launch)]
-fn fill_taken_docs_mask_kernel(
-    q_offsets: &Array<u32>,
-    params: &Array<f64>,
-    mask: &mut Array<u32>,
-) {
+fn fill_taken_docs_mask_kernel(q_offsets: &Array<u32>, params: &Array<f64>, mask: &mut Array<u32>) {
     if ABSOLUTE_POS == 0 {
         let rate = params[0];
         let n_groups = q_offsets.len() - 1;
@@ -509,7 +501,11 @@ pub(crate) fn remove_group_means_host(
         remove_group_means_kernel::launch::<SelectedRuntime>(
             &client,
             CubeCount::Static(cubes, 1, 1),
-            CubeDim { x: block, y: 1, z: 1 },
+            CubeDim {
+                x: block,
+                y: 1,
+                z: 1,
+            },
             unsafe { ArrayArg::from_raw_parts(val_h, n) },
             unsafe { ArrayArg::from_raw_parts(qid_h, n) },
             unsafe { ArrayArg::from_raw_parts(means_h, group_means.len()) },
@@ -540,7 +536,11 @@ pub(crate) fn create_sort_keys_host(base_seed: u64, n: usize) -> CbResult<Vec<u3
         create_sort_keys_kernel::launch::<SelectedRuntime>(
             &client,
             CubeCount::Static(cubes, 1, 1),
-            CubeDim { x: block, y: 1, z: 1 },
+            CubeDim {
+                x: block,
+                y: 1,
+                z: 1,
+            },
             unsafe { ArrayArg::from_raw_parts(seed_h, 1) },
             unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
         );
@@ -671,9 +671,9 @@ fn read_f64(
     handle: Handle,
     who: &str,
 ) -> CbResult<Vec<f64>> {
-    let bytes = client
-        .read_one(handle)
-        .map_err(|e| CbError::Degenerate(format!("query_helper {who} f64 read-back failed: {e:?}")))?;
+    let bytes = client.read_one(handle).map_err(|e| {
+        CbError::Degenerate(format!("query_helper {who} f64 read-back failed: {e:?}"))
+    })?;
     Ok(bytemuck::cast_slice::<u8, f64>(&bytes).to_vec())
 }
 
@@ -684,8 +684,8 @@ fn read_u32(
     handle: Handle,
     who: &str,
 ) -> CbResult<Vec<u32>> {
-    let bytes = client
-        .read_one(handle)
-        .map_err(|e| CbError::Degenerate(format!("query_helper {who} u32 read-back failed: {e:?}")))?;
+    let bytes = client.read_one(handle).map_err(|e| {
+        CbError::Degenerate(format!("query_helper {who} u32 read-back failed: {e:?}"))
+    })?;
     Ok(bytemuck::cast_slice::<u8, u32>(&bytes).to_vec())
 }

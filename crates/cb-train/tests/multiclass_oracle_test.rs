@@ -31,7 +31,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`. NO `#[ignore]`,
 //! NO weakened tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -225,8 +230,12 @@ fn check_multiclass(loss: Loss, kind: MultiClassKind, scenario: &str) {
     let n = load_multiclass_target().len();
 
     // Stage 1: Splits (ALSO the Task-1b multi-dim split-score isolation check).
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
 
     // Stage 2: LeafValues (transpose dim-major -> leaf-major to match model.json).
     compare_stage(
@@ -278,7 +287,11 @@ fn check_multiclass(loss: Loss, kind: MultiClassKind, scenario: &str) {
 
 #[test]
 fn multiclass_softmax_per_stage_oracle() {
-    check_multiclass(Loss::MultiClass, MultiClassKind::Softmax, "multiclass_softmax");
+    check_multiclass(
+        Loss::MultiClass,
+        MultiClassKind::Softmax,
+        "multiclass_softmax",
+    );
 }
 
 #[test]

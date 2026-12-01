@@ -60,7 +60,9 @@ pub enum OracleError {
     /// A stage-tagged length mismatch for the integer-exact permutation stage
     /// (`compare_permutation`): the expected and actual index slices differed in
     /// length.
-    #[error("stage {stage:?}: permutation length mismatch: expected {expected} indices, got {actual}")]
+    #[error(
+        "stage {stage:?}: permutation length mismatch: expected {expected} indices, got {actual}"
+    )]
     PermutationLengthMismatch {
         /// Oracle stage the mismatch occurred in (always [`crate::compare::Stage::Permutation`]).
         stage: crate::compare::Stage,

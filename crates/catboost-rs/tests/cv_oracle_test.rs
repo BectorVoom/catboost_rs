@@ -16,7 +16,12 @@
 //! border/scale-bias parity self-check reported 0 mismatches and could not catch
 //! it. With `random_strength=0` pinned on BOTH sides, the Rust facade reproduces
 //! catboost 1.2.10 to ~2e-8 across all folds (every tree bit-identical).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

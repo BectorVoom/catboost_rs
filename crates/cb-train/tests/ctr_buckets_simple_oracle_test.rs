@@ -10,7 +10,12 @@
 //!    committed fixture's generator proved upstream splits at BOTH indices
 //!    (`idxs == {0, 1}`), so a model whose every split reports index `0` means
 //!    the whole-tree constant crept back in.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -19,9 +24,7 @@ use cb_compute::{LeafMethod, Loss};
 use cb_data::stringify_int_category;
 use cb_model::Model as CbModel;
 use cb_oracle::{compare_stage, load_f64_vec, load_model_json, Stage};
-use cb_train::{
-    train_cat, BoostParams, EBootstrapType, ECtrType, EOverfittingDetectorType,
-};
+use cb_train::{train_cat, BoostParams, EBootstrapType, ECtrType, EOverfittingDetectorType};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 

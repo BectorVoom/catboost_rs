@@ -77,7 +77,8 @@ impl BucketPairWeightStatistics {
     #[must_use]
     pub fn merge(self, rhs: Self) -> Self {
         Self {
-            smaller_border_weight_sum: self.smaller_border_weight_sum + rhs.smaller_border_weight_sum,
+            smaller_border_weight_sum: self.smaller_border_weight_sum
+                + rhs.smaller_border_weight_sum,
             greater_border_right_weight_sum: self.greater_border_right_weight_sum
                 + rhs.greater_border_right_weight_sum,
         }
@@ -184,11 +185,35 @@ pub fn compute_pair_weight_statistics(
         let loser_leaf = lookup(leaf_of, loser_doc, "loser leaf")?;
 
         if winner_bucket > loser_bucket {
-            decrement_smaller(&mut weight_sums, loser_leaf, winner_leaf, loser_bucket, weight)?;
-            decrement_greater(&mut weight_sums, loser_leaf, winner_leaf, winner_bucket, weight)?;
+            decrement_smaller(
+                &mut weight_sums,
+                loser_leaf,
+                winner_leaf,
+                loser_bucket,
+                weight,
+            )?;
+            decrement_greater(
+                &mut weight_sums,
+                loser_leaf,
+                winner_leaf,
+                winner_bucket,
+                weight,
+            )?;
         } else {
-            decrement_smaller(&mut weight_sums, winner_leaf, loser_leaf, winner_bucket, weight)?;
-            decrement_greater(&mut weight_sums, winner_leaf, loser_leaf, loser_bucket, weight)?;
+            decrement_smaller(
+                &mut weight_sums,
+                winner_leaf,
+                loser_leaf,
+                winner_bucket,
+                weight,
+            )?;
+            decrement_greater(
+                &mut weight_sums,
+                winner_leaf,
+                loser_leaf,
+                loser_bucket,
+                weight,
+            )?;
         }
     }
 
@@ -552,7 +577,8 @@ pub fn calculate_pairwise_score(
             add_to(&mut der_sum, 2 * y + 1, -der_delta);
 
             let diag = stats_at(pair_weight_statistics, y, y, split_id);
-            let weight_delta = diag.smaller_border_weight_sum - diag.greater_border_right_weight_sum;
+            let weight_delta =
+                diag.smaller_border_weight_sum - diag.greater_border_right_weight_sum;
             add_at(&mut weight_sum, 2 * y, 2 * y + 1, weight_delta);
             add_at(&mut weight_sum, 2 * y + 1, 2 * y, weight_delta);
             add_at(&mut weight_sum, 2 * y, 2 * y, -weight_delta);

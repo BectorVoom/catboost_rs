@@ -61,7 +61,10 @@ fn json_u64(line: &str, key: &str) -> u64 {
         + pat.len();
     let rest = &line[start..];
     let end = rest.find([',', '}']).unwrap_or(rest.len());
-    rest[..end].trim().parse().unwrap_or_else(|e| panic!("parse {key} from {line}: {e:?}"))
+    rest[..end]
+        .trim()
+        .parse()
+        .unwrap_or_else(|e| panic!("parse {key} from {line}: {e:?}"))
 }
 
 /// The `update_pairs.random_seed` recalc seeds, grouped 3-per-tree in trainer
@@ -75,7 +78,11 @@ fn load_recalc_seeds(rel: &str) -> Vec<[u64; 3]> {
         .filter(|l| l.contains("\"event\":\"update_pairs\""))
         .map(|l| json_u64(l, "random_seed"))
         .collect();
-    assert!(flat.len() % 3 == 0, "update_pairs seeds must group 3-per-tree, got {}", flat.len());
+    assert!(
+        flat.len() % 3 == 0,
+        "update_pairs seeds must group 3-per-tree, got {}",
+        flat.len()
+    );
     flat.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect()
 }
 
@@ -83,11 +90,11 @@ fn load_recalc_seeds(rel: &str) -> Vec<[u64; 3]> {
 /// `yetirank_pairwise_oracle_test.rs` + the committed `config.json`).
 const RANDOM_SEED: u64 = 20_260_617;
 const GROUP_COUNT: usize = 5; // GROUP_SIZES = [3,2,4,1,2]
-// WR-02 (06.3-17): the candidate-feature count is ALL listed float features, NOT
-// just those with selected borders in the final model. The corpus has 4 float
-// features; feature 2 ends UNUSED (0 selected borders) but was a TRAINING
-// candidate that consumed an Rsm draw + a normal per level. Under-counting it as 3
-// short-changed the per-tree GTS draw count and desynced trees 1+.
+                              // WR-02 (06.3-17): the candidate-feature count is ALL listed float features, NOT
+                              // just those with selected borders in the final model. The corpus has 4 float
+                              // features; feature 2 ends UNUSED (0 selected borders) but was a TRAINING
+                              // candidate that consumed an Rsm draw + a normal per level. Under-counting it as 3
+                              // short-changed the per-tree GTS draw count and desynced trees 1+.
 const N_FEATURES: usize = 4;
 const DEPTH: usize = 2;
 const ITERATIONS: usize = 5;
@@ -115,7 +122,11 @@ fn yetirank_pairwise_per_tree_rng_call_count_oracle() {
     );
 
     let recalc = load_recalc_seeds(gt_rel);
-    assert_eq!(recalc.len(), ITERATIONS, "one recalc-seed triple per iteration");
+    assert_eq!(
+        recalc.len(),
+        ITERATIONS,
+        "one recalc-seed triple per iteration"
+    );
 
     for (tree, &expected_start) in starts.iter().enumerate() {
         assert_eq!(
@@ -131,8 +142,11 @@ fn yetirank_pairwise_per_tree_rng_call_count_oracle() {
         // draws leafval_base). The trainer LOGS UpdatePairsForYetiRank in CALL order
         // [deriv, leafval, learnfold] — CalcLeafValues (leafval) runs before
         // UpdateLearningFold (learnfold). So compare against the reordered triple.
-        let trainer_call_order =
-            [seeds.recalc_seeds[0], seeds.recalc_seeds[2], seeds.recalc_seeds[1]];
+        let trainer_call_order = [
+            seeds.recalc_seeds[0],
+            seeds.recalc_seeds[2],
+            seeds.recalc_seeds[1],
+        ];
         assert_eq!(
             trainer_call_order, recalc[tree],
             "tree {tree}: recalc seeds (call order deriv/leafval/learnfold) {:?} != \

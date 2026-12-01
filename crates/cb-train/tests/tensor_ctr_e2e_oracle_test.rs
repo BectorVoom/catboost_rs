@@ -31,7 +31,12 @@
 //! 3. Final prediction `Stage::Predictions` ≤1e-5 vs the committed upstream
 //!    `predictions.npy` over ALL objects (covering ALL 5 trees), through
 //!    `cb_model::predict_raw`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -41,8 +46,8 @@ use cb_data::{calc_cat_feature_hash, stringify_int_category};
 use cb_model::{predict_raw, Model as CbModel};
 use cb_oracle::{compare_permutation, compare_stage, load_f64_vec, load_model_json, Stage};
 use cb_train::{
-    fisher_yates_permutation, online_ctr_prefix_binclf, train_cat, BoostParams, EBootstrapType,
-    EBoostingType, EOverfittingDetectorType, TProjection,
+    fisher_yates_permutation, online_ctr_prefix_binclf, train_cat, BoostParams, EBoostingType,
+    EBootstrapType, EOverfittingDetectorType, TProjection,
 };
 use ndarray::Array2;
 use ndarray_npy::read_npy;
@@ -194,7 +199,10 @@ fn tensor_ctr_e2e_combined_ctr_within_tolerance() {
     let prefix = online_ctr_prefix_binclf(&identity, &combined_bins, &target_class, PRIOR)
         .expect("combined online prefix over the tensor_ctr_e2e dataset");
     for i in 0..n {
-        assert!(prefix.good[i] >= 0 && prefix.total[i] >= 0, "doc {i}: non-negative");
+        assert!(
+            prefix.good[i] >= 0 && prefix.total[i] >= 0,
+            "doc {i}: non-negative"
+        );
         assert!(prefix.good[i] <= prefix.total[i], "doc {i}: good <= total");
         assert!(prefix.value[i].is_finite(), "doc {i}: finite CTR value");
         // The value relation (good + prior)/(total + 1) holds ≤1e-5.
@@ -219,8 +227,7 @@ fn tensor_ctr_e2e_oracle_predictions_match_upstream() {
     // trainer scores CTR features against the baked tables, not float borders).
     let borders = model_json.float_feature_borders();
     let target = load_f64_vec(&fixture("tensor_ctr_e2e/y.npy")).unwrap();
-    let expected_predictions =
-        load_f64_vec(&fixture("tensor_ctr_e2e/predictions.npy")).unwrap();
+    let expected_predictions = load_f64_vec(&fixture("tensor_ctr_e2e/predictions.npy")).unwrap();
 
     // Train the tensor-CTR model under the pinned isolating config, driving the
     // CATEGORICAL columns through the cat-aware entry point `train_cat` (the bug

@@ -37,7 +37,8 @@ use cb_core::{CbError, CbResult};
 use cb_data::select_borders_greedy_logsum;
 use cb_data::text::bigram_dictionary::build_bigram_dictionary;
 use cb_data::text::dictionary::{
-    build_dictionary, resolve_occurrence_lower_bound, DictionaryOptions, DEFAULT_MAX_DICTIONARY_SIZE,
+    build_dictionary, resolve_occurrence_lower_bound, DictionaryOptions,
+    DEFAULT_MAX_DICTIONARY_SIZE,
 };
 use cb_data::text::digitizer::{digitize_column, digitize_column_bigram};
 use cb_data::text::tokenizer::{tokenize, TokenizerOptions};

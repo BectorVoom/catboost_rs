@@ -28,32 +28,32 @@
 //! [`cb_data::PerfectHash`] — NEVER a model's `ctr_data` hash_map (RESEARCH
 //! Anti-Pattern; STATE.md Plan 02-04 Rule-1 fix). See [`online::accumulate_online`].
 
-#[path = "online.rs"]
-pub mod online;
-#[path = "calc_ctr.rs"]
-pub mod calc_ctr;
-#[path = "final_ctr.rs"]
-pub mod final_ctr;
-#[path = "ctr_feature.rs"]
-pub mod ctr_feature;
 #[path = "bake.rs"]
 pub mod bake;
+#[path = "calc_ctr.rs"]
+pub mod calc_ctr;
+#[path = "ctr_feature.rs"]
+pub mod ctr_feature;
+#[path = "final_ctr.rs"]
+pub mod final_ctr;
+#[path = "online.rs"]
+pub mod online;
 
-#[cfg(test)]
-#[path = "online_test.rs"]
-mod online_test;
 #[cfg(test)]
 #[path = "calc_ctr_test.rs"]
 mod calc_ctr_test;
 #[cfg(test)]
-#[path = "final_ctr_test.rs"]
-mod final_ctr_test;
-#[cfg(test)]
 #[path = "ctr_feature_test.rs"]
 mod ctr_feature_test;
 #[cfg(test)]
+#[path = "final_ctr_test.rs"]
+mod final_ctr_test;
+#[cfg(test)]
 #[path = "mod_test.rs"]
 mod mod_test;
+#[cfg(test)]
+#[path = "online_test.rs"]
+mod online_test;
 
 /// The six CTR types (`ECtrType`, `ctr_type.h`), mirroring the upstream i8
 /// discriminants bit-for-bit (the SAME values as `cb-model`'s generated
@@ -265,16 +265,15 @@ pub enum CounterCalcMethod {
     Full,
 }
 
+pub use bake::{bake_ctr_table, BakedCtrData, BakedCtrTable};
 pub use calc_ctr::{
     calc_ctr_inference, calc_ctr_online, calc_ctr_online_bin, calc_normalization, Prior,
 };
-pub use bake::{bake_ctr_table, BakedCtrData, BakedCtrTable};
 pub use ctr_feature::{materialize_ctr_feature, CtrFeatureColumn};
 pub use final_ctr::{build_final_ctr, FinalCtrTable};
 pub use online::{
     accumulate_online, online_class_prefix, online_class_prefix_column, online_counter_column,
     online_ctr_prefix_binclf, online_mean_prefix, ordered_ctr_per_permutation,
     OnlineCtrAccumulator, OnlineCtrPrefix, OnlineMeanPrefix, OrderedCtrPrefix, TCtrHistory,
-    TCtrMeanHistory,
-    SIMPLE_CLASSES_COUNT,
+    TCtrMeanHistory, SIMPLE_CLASSES_COUNT,
 };

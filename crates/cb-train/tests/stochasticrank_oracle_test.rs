@@ -63,14 +63,20 @@
 //!
 //! The trainer fixture is OFFLINE/RUN-ONCE frozen (the instrumented catboost 1.2.10
 //! trainer); CI only reads it. NO `#[ignore]`, NO weakened tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
 use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss, StochasticRankMetric};
 use cb_compute::{
-    STOCHASTIC_RANK_MU_DEFAULT, STOCHASTIC_RANK_NUM_ESTIMATIONS_DEFAULT, STOCHASTIC_RANK_SIGMA_DEFAULT,
+    STOCHASTIC_RANK_MU_DEFAULT, STOCHASTIC_RANK_NUM_ESTIMATIONS_DEFAULT,
+    STOCHASTIC_RANK_SIGMA_DEFAULT,
 };
 use cb_core::{std_normal, TFastRng64};
 use cb_data::Pair;
@@ -98,7 +104,10 @@ fn fixture(rel: &str) -> PathBuf {
 
 fn json_raw(line: &str, key: &str) -> String {
     let pat = format!("\"{key}\":");
-    let start = line.find(&pat).unwrap_or_else(|| panic!("key {key} not in {line}")) + pat.len();
+    let start = line
+        .find(&pat)
+        .unwrap_or_else(|| panic!("key {key} not in {line}"))
+        + pat.len();
     let rest = &line[start..];
     let end = rest.find([',', '}']).unwrap_or(rest.len());
     rest[..end].trim().to_string()
@@ -282,7 +291,9 @@ fn stochasticrank_rng_draw_log_oracle() {
          (one std_normal per doc per sample)"
     );
     compare_stage(Stage::StagedApprox, &expected, &got).unwrap_or_else(|e| {
-        panic!("StochasticRank: Gaussian noise stream diverged from instrumented ground truth: {e:?}")
+        panic!(
+            "StochasticRank: Gaussian noise stream diverged from instrumented ground truth: {e:?}"
+        )
     });
 }
 
@@ -428,10 +439,18 @@ fn stochasticrank_end_to_end_per_stage() {
     )
     .unwrap_or_else(|e| panic!("StochasticRank training failed: {e:?}"));
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("StochasticRank: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("StochasticRank: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("StochasticRank: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("StochasticRank: leaf values diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)

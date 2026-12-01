@@ -1463,7 +1463,14 @@ pub trait Runtime {
         groups: &[crate::ranking_der::GroupSpan],
         random_seed: u64,
     ) -> CbResult<Vec<Derivatives>> {
-        crate::ranking_der::calc_ders_for_queries(loss, approx, target, weights, groups, random_seed)
+        crate::ranking_der::calc_ders_for_queries(
+            loss,
+            approx,
+            target,
+            weights,
+            groups,
+            random_seed,
+        )
     }
 
     /// Begin a device-resident training session (GPUT-01). Uploads the

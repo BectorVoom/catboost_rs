@@ -105,7 +105,10 @@ fn one_hot_flags_real_folds_and_n_float_reach_the_resident_scorer() {
          would mean the PADDED line width (`TCFeature.folds`) was wired in, which bounds \
          nothing and lets 30 phantom candidates per cat column into the argmax"
     );
-    assert_eq!(stored_n_float, n_float, "the float boundary must be preserved");
+    assert_eq!(
+        stored_n_float, n_float,
+        "the float boundary must be preserved"
+    );
     assert_eq!(
         (feature_lo, feature_hi),
         (1, 3),

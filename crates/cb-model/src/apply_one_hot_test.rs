@@ -76,5 +76,9 @@ fn one_hot_split_on_a_missing_cat_column_is_defensively_false() {
     let cat_columns = vec![vec!["b".to_owned()]];
     let got = predict_raw_cat(&model, &[], &cat_columns);
 
-    assert_eq!(got, vec![1.0], "a missing cat column never passes the split");
+    assert_eq!(
+        got,
+        vec![1.0],
+        "a missing cat column never passes the split"
+    );
 }

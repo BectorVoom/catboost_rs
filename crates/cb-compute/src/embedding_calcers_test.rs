@@ -173,7 +173,10 @@ fn between_matrix_regression_path_single_class() {
             let expect = cloud.scatter().get(i * DIM + j).copied().unwrap_or(0.0)
                 + if i == j { REG } else { 0.0 };
             let got = between.get(i * DIM + j).copied().unwrap_or(0.0);
-            assert!((got - expect).abs() < 1e-6, "cell ({i},{j}): {got} != {expect}");
+            assert!(
+                (got - expect).abs() < 1e-6,
+                "cell ({i},{j}): {got} != {expect}"
+            );
         }
     }
 }
@@ -213,14 +216,21 @@ fn knn_cloud_self_is_nearest_at_distance_zero() {
         cloud.add_vector(row).expect("dim ok");
     }
     let nb = cloud.nearest_neighbors(&EMB[7], 3).expect("ok");
-    assert_eq!(nb.first().copied(), Some(7), "self must be the nearest neighbor");
+    assert_eq!(
+        nb.first().copied(),
+        Some(7),
+        "self must be the nearest neighbor"
+    );
     assert_eq!(nb.len(), 3, "k=3 neighbors returned");
 }
 
 #[test]
 fn knn_cloud_rejects_dim_mismatch_on_add_and_query() {
     let mut cloud = KnnCloud::new(DIM);
-    assert!(cloud.add_vector(&[1.0, 2.0, 3.0]).is_err(), "short add must error");
+    assert!(
+        cloud.add_vector(&[1.0, 2.0, 3.0]).is_err(),
+        "short add must error"
+    );
     cloud.add_vector(&EMB[0]).expect("dim ok");
     assert!(
         cloud.nearest_neighbors(&[1.0, 2.0, 3.0], 1).is_err(),
@@ -234,9 +244,7 @@ fn knn_calcer_classification_vote_counts_width_is_num_classes() {
     let mut calcer = KnnCalcer::new(DIM, 3, true, 2).expect("knn calcer");
     assert_eq!(calcer.feature_count(), 2, "clf width = num_classes");
     for i in 0..3 {
-        calcer
-            .update(LABELS[i] as f32, &EMB[i])
-            .expect("update ok");
+        calcer.update(LABELS[i] as f32, &EMB[i]).expect("update ok");
     }
     // doc3 neighbors over {0,1,2} = [1,0,2]; classes [0,1,1] -> votes class0=1, class1=2.
     let feat = calcer.compute(&EMB[3]).expect("compute ok");
@@ -284,9 +292,15 @@ fn knn_calcer_whole_set_separates_classes_at_border_half() {
         let feat = calcer.compute(row).expect("compute ok");
         let class0_vote = feat.first().copied().unwrap_or(0.0);
         if LABELS[i] == 0 {
-            assert!(class0_vote > 0.5, "doc{i} (class0) vote {class0_vote} > 0.5");
+            assert!(
+                class0_vote > 0.5,
+                "doc{i} (class0) vote {class0_vote} > 0.5"
+            );
         } else {
-            assert!(class0_vote < 0.5, "doc{i} (class1) vote {class0_vote} < 0.5");
+            assert!(
+                class0_vote < 0.5,
+                "doc{i} (class1) vote {class0_vote} < 0.5"
+            );
         }
     }
 }

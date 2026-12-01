@@ -2,7 +2,12 @@
 //! `leaf_estimation_method="Exact"` and `border_count=15`, and their predictions
 //! genuinely differ — which proves the quantile α is load-bearing. A device path that
 //! silently ignored `quantile_alpha` would pass a single-fixture test.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -36,8 +41,16 @@ fn assert_scenario(scenario: &str, expected_loss: &str) -> Vec<f64> {
 
     let borders: Array2<f64> = read_npy(fixture(&format!("{scenario}/borders.npy")))
         .unwrap_or_else(|e| panic!("{scenario}/borders.npy must load as f64 [2,15]: {e:?}"));
-    assert_eq!(borders.nrows(), 2, "{scenario}: one border row per float column");
-    assert_eq!(borders.ncols(), 15, "{scenario}: the FULL 15-border set (16 bins)");
+    assert_eq!(
+        borders.nrows(),
+        2,
+        "{scenario}: one border row per float column"
+    );
+    assert_eq!(
+        borders.ncols(),
+        15,
+        "{scenario}: the FULL 15-border set (16 bins)"
+    );
     for row in borders.rows() {
         assert!(
             row.windows(2).into_iter().all(|w| w[0] < w[1]),
@@ -71,7 +84,10 @@ fn assert_scenario(scenario: &str, expected_loss: &str) -> Vec<f64> {
     assert_eq!(predictions.len(), 64);
     let mean = predictions.iter().sum::<f64>() / 64.0;
     let var = predictions.iter().map(|p| (p - mean).powi(2)).sum::<f64>() / 64.0;
-    assert!(var.sqrt() > 1e-6, "{scenario}: degenerate constant predictions");
+    assert!(
+        var.sqrt() > 1e-6,
+        "{scenario}: degenerate constant predictions"
+    );
     predictions
 }
 

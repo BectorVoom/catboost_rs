@@ -141,7 +141,12 @@ fn cpu_block_sample_size(sample_rate: f64, block_len: usize) -> f64 {
 /// f32-rounded `sample_rate` — used to assert the device reproduces the per-block threshold.
 fn cpu_block_threshold(block: &[f64], lambda: f64, sample_rate: f64) -> f64 {
     let mut candidates: Vec<f64> = block.iter().map(|&d| (lambda + d * d).sqrt()).collect();
-    calculate_threshold(&mut candidates, 0.0, 0.0, cpu_block_sample_size(sample_rate, block.len()))
+    calculate_threshold(
+        &mut candidates,
+        0.0,
+        0.0,
+        cpu_block_sample_size(sample_rate, block.len()),
+    )
 }
 
 /// `TMvsSampler::GenSampleWeights` (`mvs.cpp:120-224`, single-dimension) — the FROZEN CPU sample.
@@ -220,7 +225,11 @@ fn mvs_weights_match_frozen_cpu_sample_within_epsilon() {
         let lambda = mvs_lambda_iter0(&der);
         let (rand_seed, expected) = cpu_mvs_sample(seed, &der, lambda, sample_rate);
         let device = draw_mvs_weights_host(&der, rand_seed, sample_rate, lambda, n).unwrap();
-        assert_eq!(device.len(), expected.len(), "length mismatch (seed {seed})");
+        assert_eq!(
+            device.len(),
+            expected.len(),
+            "length mismatch (seed {seed})"
+        );
 
         let max_div = max_divergence(&device, &expected);
         let kept_dev = device.iter().filter(|&&w| w > 0.0).count();
@@ -261,13 +270,19 @@ fn mvs_per_block_threshold_matches_and_reweight_is_consistent() {
     let lambda = 0.25_f64;
     let sample_rate = 0.6_f64;
     let threshold = cpu_block_threshold(&der, lambda, f64::from(sample_rate as f32));
-    assert!(threshold.is_finite() && threshold > 0.0, "degenerate CPU threshold {threshold}");
+    assert!(
+        threshold.is_finite() && threshold > 0.0,
+        "degenerate CPU threshold {threshold}"
+    );
 
     let (rand_seed, expected) = cpu_mvs_sample(31, &der, lambda, sample_rate);
     let device = draw_mvs_weights_host(&der, rand_seed, sample_rate, lambda, n).unwrap();
     let max_div = max_divergence(&device, &expected);
     println!("[mvs threshold] cpu_threshold={threshold:.8} max_div={max_div:.3e}");
-    assert!(max_div <= TOL, "device MVS weights diverged (threshold path): {max_div:.3e} > {TOL:.0e}");
+    assert!(
+        max_div <= TOL,
+        "device MVS weights diverged (threshold path): {max_div:.3e} > {TOL:.0e}"
+    );
 
     // An UN-capped candidate (below threshold) has weight 1/p = threshold/candidate exactly — verify
     // the reweight math against the CPU threshold for a kept, un-capped object.
@@ -303,13 +318,21 @@ fn mvs_multi_block_reseed_is_deterministic_and_finite() {
 
     let a = draw_mvs_weights_host(&der, rand_seed, sample_rate, lambda, n).unwrap();
     let b = draw_mvs_weights_host(&der, rand_seed, sample_rate, lambda, n).unwrap();
-    assert_eq!(a, b, "device MVS is not deterministic for a pinned seed (multi-block)");
+    assert_eq!(
+        a, b,
+        "device MVS is not deterministic for a pinned seed (multi-block)"
+    );
     assert_eq!(a.len(), n);
     for &w in &a {
-        assert!(w.is_finite() && w >= 0.0, "MVS weight must be finite and non-negative");
+        assert!(
+            w.is_finite() && w >= 0.0,
+            "MVS weight must be finite and non-negative"
+        );
     }
     // The second block (24 objects) must have been visited (weights present past the boundary).
-    let tail_kept = a.get(MVS_BLOCK_SIZE..n).map_or(0, |t| t.iter().filter(|&&w| w > 0.0).count());
+    let tail_kept = a
+        .get(MVS_BLOCK_SIZE..n)
+        .map_or(0, |t| t.iter().filter(|&&w| w > 0.0).count());
     println!("[mvs multiblock] n={n} tail_kept(block1)={tail_kept}/24");
 }
 
@@ -341,7 +364,10 @@ fn cpu_reference_mirrors_cb_train_mvs_transcription() {
     let n = 512;
     let ders: Vec<f64> = (0..n).map(|i| (i as f64 % 13.0) - 6.0).collect();
     let (_seed, weights) = cpu_mvs_sample(0, &ders, 0.25, 0.5);
-    assert!(weights.iter().any(|&w| w > 0.0), "sample must be non-degenerate");
+    assert!(
+        weights.iter().any(|&w| w > 0.0),
+        "sample must be non-degenerate"
+    );
     for &w in &weights {
         assert_eq!(
             w,

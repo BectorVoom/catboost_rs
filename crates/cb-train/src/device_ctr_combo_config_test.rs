@@ -125,7 +125,10 @@ fn build(cols: &[CtrFeatureColumn]) -> cb_compute::DeviceCtrConfig {
 #[test]
 fn combination_projection_carries_every_member() {
     let projection = TProjection::from_features(&[0, 2]);
-    assert!(projection.is_combination(), "the fixture must be a real 2-member projection");
+    assert!(
+        projection.is_combination(),
+        "the fixture must be a real 2-member projection"
+    );
     let cfg = build(&[covered_column(projection, 8)]);
 
     let col = cfg
@@ -147,8 +150,14 @@ fn combination_projection_carries_every_member() {
     // Members arrive in projection-sorted order — the SAME order `combined_hash` folds in,
     // which is what makes the device's combined bin identical to the CPU's (PLAN V-4).
     let expected = buckets();
-    assert_eq!(col.member_bins[0], expected[0], "member 0 == cat feature 0's buckets");
-    assert_eq!(col.member_bins[1], expected[2], "member 1 == cat feature 2's buckets");
+    assert_eq!(
+        col.member_bins[0], expected[0],
+        "member 0 == cat feature 0's buckets"
+    );
+    assert_eq!(
+        col.member_bins[1], expected[2],
+        "member 1 == cat feature 2's buckets"
+    );
 }
 
 #[test]
@@ -157,10 +166,21 @@ fn simple_projection_is_byte_unchanged() {
     // single-member extraction produced.
     let cfg = build(&[covered_column(TProjection::from_features(&[1]), 3)]);
     let col = cfg.columns.first().expect("one column");
-    assert_eq!(col.member_bins.len(), 1, "a simple projection stays single-member");
-    assert_eq!(col.member_bins[0], buckets()[1], "the single member is cat feature 1");
+    assert_eq!(
+        col.member_bins.len(),
+        1,
+        "a simple projection stays single-member"
+    );
+    assert_eq!(
+        col.member_bins[0],
+        buckets()[1],
+        "the single member is cat feature 1"
+    );
     assert_eq!(col.bucket_count, 3);
-    assert!((col.prior - 0.5).abs() < f64::EPSILON, "prior = prior_num / prior_denom");
+    assert!(
+        (col.prior - 0.5).abs() < f64::EPSILON,
+        "prior = prior_num / prior_denom"
+    );
     assert_eq!(
         col.borders.len(),
         CTR_BORDER_COUNT,
@@ -503,7 +523,10 @@ fn buckets_columns_share_one_weight_group_and_bucket_count() {
          bucket_count — got {} and {}",
         b0.bucket_count, b1.bucket_count
     );
-    assert_eq!(b0.bucket_count, 3, "bucket_count comes straight from the source column");
+    assert_eq!(
+        b0.bucket_count, 3,
+        "bucket_count comes straight from the source column"
+    );
 
     let mut selectors = vec![b0.target_border_idx, b1.target_border_idx];
     selectors.sort_unstable();
@@ -549,7 +572,10 @@ fn device_ctr_column_carries_type_border_and_sorted_members() {
         // A SIMPLE Buckets column selecting the b = 1 numerator — the only type that ever
         // carries `target_border_idx > 0` (`GetTargetBorderCount`, `ctr_helper.h:35-42`).
         with_target_border(
-            with_type(covered_column(TProjection::from_features(&[1]), 3), ECtrType::Buckets),
+            with_type(
+                covered_column(TProjection::from_features(&[1]), 3),
+                ECtrType::Buckets,
+            ),
             1,
         ),
     ];
@@ -562,7 +588,10 @@ fn device_ctr_column_carries_type_border_and_sorted_members() {
         .averaging
         .as_ref()
         .expect("a covered CTR fit always populates the averaging arm");
-    for (half, emitted) in [("structure", &cfg.columns), ("averaging", &averaging.columns)] {
+    for (half, emitted) in [
+        ("structure", &cfg.columns),
+        ("averaging", &averaging.columns),
+    ] {
         assert_eq!(
             emitted.len(),
             sources.len(),

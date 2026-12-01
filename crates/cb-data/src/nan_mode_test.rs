@@ -79,7 +79,10 @@ fn nan_goes_to_bin_zero_for_min_and_forbidden_top_for_max() {
     assert_eq!(nan_bin(NanMode::Min, &min_borders), 0);
     assert_eq!(nan_bin(NanMode::Forbidden, &forbidden_borders), 0);
     // top bin == borders.len() (3 borders -> bin 3).
-    assert_eq!(nan_bin(NanMode::Max, &max_borders), max_borders.len() as u32);
+    assert_eq!(
+        nan_bin(NanMode::Max, &max_borders),
+        max_borders.len() as u32
+    );
 }
 
 /// Min/Max reserve one border for the sentinel; Forbidden reserves none.

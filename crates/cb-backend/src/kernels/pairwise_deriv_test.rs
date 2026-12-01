@@ -93,7 +93,11 @@ fn device_pairwise_system_matches_cpu_reference_three_leaves() {
 
     let reference = cpu_assemble_reference(&weight_sums, &der_sums, l2_diag_reg, prior);
     // rowSize = 2 → 3 matrix cells + 2 RHS = 5 entries.
-    assert_eq!(reference.len(), 5, "packed system length = rowSize*(rowSize+1)/2 + rowSize");
+    assert_eq!(
+        reference.len(),
+        5,
+        "packed system length = rowSize*(rowSize+1)/2 + rowSize"
+    );
 
     let device = assemble_pairwise_system_host(&weight_sums, &der_sums, l2_diag_reg, prior)
         .expect("device pairwise system assembly must not error on a covered fixture");
@@ -128,7 +132,11 @@ fn device_pairwise_system_matches_cpu_reference_four_leaves() {
     let prior = PAIRWISE_BUCKET_WEIGHT_PRIOR_REG_DEFAULT;
 
     let reference = cpu_assemble_reference(&weight_sums, &der_sums, l2_diag_reg, prior);
-    assert_eq!(reference.len(), 6 + 3, "rowSize == 3 → 6 matrix cells + 3 RHS");
+    assert_eq!(
+        reference.len(),
+        6 + 3,
+        "rowSize == 3 → 6 matrix cells + 3 RHS"
+    );
 
     let device = assemble_pairwise_system_host(&weight_sums, &der_sums, l2_diag_reg, prior)
         .expect("device pairwise system assembly must not error on the 4-leaf fixture");
@@ -167,5 +175,8 @@ fn single_leaf_system_is_empty_not_fabricated() {
 fn empty_input_constructs_no_op_without_zero_len_read() {
     let device = assemble_pairwise_system_host(&[], &[], 3.0, 0.1)
         .expect("empty pairwise assembly must not error or read a 0-len handle");
-    assert!(device.is_empty(), "empty input must yield an empty assembled system");
+    assert!(
+        device.is_empty(),
+        "empty input must yield an empty assembled system"
+    );
 }

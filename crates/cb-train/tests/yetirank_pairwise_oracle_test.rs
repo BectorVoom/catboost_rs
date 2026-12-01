@@ -24,12 +24,19 @@
 //!   2. The pairwise SPLIT-scorer (`TPairwiseScoreCalcer`) landed in 06.3-15/16
 //!      (the same scorer PairLogitPairwise uses).
 //! Per D-6.3-03b: NO `#[ignore]`, NO weakened tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
 use cb_backend::CpuBackend;
-use cb_compute::{is_pairwise_scoring, is_plain_only, LeafMethod, Loss, RankingCompetitor as Competitor};
+use cb_compute::{
+    is_pairwise_scoring, is_plain_only, LeafMethod, Loss, RankingCompetitor as Competitor,
+};
 use cb_data::Pair;
 use cb_model::{predict_raw, Model as CbModel};
 use cb_oracle::{compare_stage, load_f64_vec, load_model_json, Stage};
@@ -68,21 +75,27 @@ fn load_pairs() -> Vec<Pair> {
     let arr: Array2<u32> = read_npy(fixture("ranking_corpus/inputs/pairs.npy"))
         .unwrap_or_else(|e| panic!("pairs.npy must load: {e:?}"));
     (0..arr.nrows())
-        .map(|r| Pair { winner_id: arr[(r, 0)], loser_id: arr[(r, 1)] })
+        .map(|r| Pair {
+            winner_id: arr[(r, 0)],
+            loser_id: arr[(r, 1)],
+        })
         .collect()
 }
 
 fn json_raw(line: &str, key: &str) -> String {
     let pat = format!("\"{key}\":");
-    let start = line.find(&pat).unwrap_or_else(|| panic!("key {key} not in {line}")) + pat.len();
+    let start = line
+        .find(&pat)
+        .unwrap_or_else(|| panic!("key {key} not in {line}"))
+        + pat.len();
     let rest = &line[start..];
     let end = rest.find([',', '}']).unwrap_or(rest.len());
     rest[..end].trim().to_string()
 }
 
 fn load_competitor_ground_truth(rel: &str) -> Vec<(usize, usize, f64)> {
-    let text = std::fs::read_to_string(fixture(rel))
-        .unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
+    let text =
+        std::fs::read_to_string(fixture(rel)).unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
     text.lines()
         .filter(|l| l.contains("\"event\":\"competitor\""))
         .map(|l| {
@@ -100,12 +113,27 @@ fn load_competitor_ground_truth(rel: &str) -> Vec<(usize, usize, f64)> {
 /// values, RESEARCH Pitfall 2).
 #[test]
 fn yetirank_pairwise_uses_cholesky_leaf_and_plain() {
-    let loss = Loss::YetiRankPairwise { permutations: 10, decay: 0.85 };
-    assert!(is_pairwise_scoring(&loss), "YetiRankPairwise must use the Cholesky pairwise leaf path");
-    assert!(is_plain_only(&loss), "YetiRankPairwise must force boosting_type = Plain");
+    let loss = Loss::YetiRankPairwise {
+        permutations: 10,
+        decay: 0.85,
+    };
+    assert!(
+        is_pairwise_scoring(&loss),
+        "YetiRankPairwise must use the Cholesky pairwise leaf path"
+    );
+    assert!(
+        is_plain_only(&loss),
+        "YetiRankPairwise must force boosting_type = Plain"
+    );
     // YetiRank (non-pairwise) must NOT route to the Cholesky leaf.
-    let plain = Loss::YetiRank { permutations: 10, decay: 0.85 };
-    assert!(!is_pairwise_scoring(&plain), "YetiRank (pointwise) must NOT use the Cholesky leaf");
+    let plain = Loss::YetiRank {
+        permutations: 10,
+        decay: 0.85,
+    };
+    assert!(
+        !is_pairwise_scoring(&plain),
+        "YetiRank (pointwise) must NOT use the Cholesky leaf"
+    );
 }
 
 /// LIVE RNG-draw oracle: the sampler reproduces the frozen ground-truth sampled
@@ -165,8 +193,15 @@ fn yetirank_pairwise_end_to_end_per_stage() {
         let pairs = load_pairs();
         let mj = load_model_json(&model_json).unwrap();
         let borders = mj.float_feature_borders();
-        let ranking = RankingData { group_id: &group_id, subgroup_id: &subgroup_id, pairs: &pairs };
-        let loss = Loss::YetiRankPairwise { permutations: 10, decay: 0.85 };
+        let ranking = RankingData {
+            group_id: &group_id,
+            subgroup_id: &subgroup_id,
+            pairs: &pairs,
+        };
+        let loss = Loss::YetiRankPairwise {
+            permutations: 10,
+            decay: 0.85,
+        };
         let params = BoostParams {
             loss,
             iterations: 5,
@@ -210,7 +245,14 @@ fn yetirank_pairwise_end_to_end_per_stage() {
         };
         let mut staged = Vec::new();
         let model = train_ranking(
-            &CpuBackend, &columns, &borders, &target, &[], &params, Some(&mut staged), ranking,
+            &CpuBackend,
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &params,
+            Some(&mut staged),
+            ranking,
         )
         .unwrap_or_else(|e| panic!("YetiRankPairwise training failed: {e:?}"));
         compare_stage(Stage::Splits, &mj.split_borders(), &model.split_borders())

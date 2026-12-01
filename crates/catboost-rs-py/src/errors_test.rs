@@ -8,9 +8,7 @@ use catboost_rs::CatBoostError as FacadeError;
 use pyo3::exceptions::PyIOError;
 use pyo3::prelude::*;
 
-use crate::errors::{
-    to_pyerr, CatBoostError as PyCatBoostError, CatBoostValueError, PyCbError,
-};
+use crate::errors::{to_pyerr, CatBoostError as PyCatBoostError, CatBoostValueError, PyCbError};
 
 /// `FeatureMismatch` -> `CatBoostValueError`, message preserved.
 #[test]
@@ -193,7 +191,9 @@ fn unsupported_loss_maps_to_value_error() {
 #[test]
 fn unsupported_model_maps_to_value_error() {
     Python::attach(|py| {
-        let err = to_pyerr(&FacadeError::UnsupportedModel("non-symmetric trees".to_owned()));
+        let err = to_pyerr(&FacadeError::UnsupportedModel(
+            "non-symmetric trees".to_owned(),
+        ));
         assert!(err.is_instance_of::<CatBoostValueError>(py));
         assert!(err.value(py).to_string().contains("non-symmetric trees"));
     });
@@ -226,7 +226,9 @@ fn coreml_guard_rejections_map_to_value_error() {
 fn coreml_io_maps_to_io_error() {
     Python::attach(|py| {
         let io = std::io::Error::new(std::io::ErrorKind::NotFound, "no parent dir");
-        let err = to_pyerr(&FacadeError::CoreMlExport(cb_model::CoreMlExportError::Io(io)));
+        let err = to_pyerr(&FacadeError::CoreMlExport(cb_model::CoreMlExportError::Io(
+            io,
+        )));
         assert!(err.is_instance_of::<PyIOError>(py));
         assert!(err.value(py).to_string().contains("no parent dir"));
     });

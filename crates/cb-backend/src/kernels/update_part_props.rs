@@ -47,7 +47,11 @@ where
     update_part_props_kernel::launch::<F, crate::SelectedRuntime>(
         &client,
         CubeCount::Static(num_parts as u32, 1, 1),
-        CubeDim { x: crate::gpu_runtime::cube_dim() as u32, y: 1, z: 1 },
+        CubeDim {
+            x: crate::gpu_runtime::cube_dim() as u32,
+            y: 1,
+            z: 1,
+        },
         unsafe { ArrayArg::from_raw_parts(stat_h, stat.len()) },
         unsafe { ArrayArg::from_raw_parts(off_h, part_offsets.len()) },
         unsafe { ArrayArg::from_raw_parts(props_h.clone(), num_parts) },
@@ -81,7 +85,10 @@ fn cpu_update_part_props(stat: &[f64], part_offsets: &[u32]) -> Vec<f64> {
         let a = part_offsets[p] as usize;
         let b = part_offsets[p + 1] as usize;
         assert!(a <= b, "part_offsets non-decreasing (p={p})");
-        assert!(p < num_parts, "partition id {p} out of range 0..{num_parts}");
+        assert!(
+            p < num_parts,
+            "partition id {p} out of range 0..{num_parts}"
+        );
         for slot in part_of.iter_mut().take(b).skip(a) {
             *slot = p;
         }
@@ -142,7 +149,11 @@ fn update_part_props_behaviour_example() {
     let offsets = offsets_from_sizes(&[2, 3]);
     assert_eq!(offsets, vec![0u32, 2, 5]);
     let dev = run_update_part_props(&stat, &offsets);
-    assert_eq!(dev, vec![3.0_f64, 12.0], "per-partition Σstat behaviour example");
+    assert_eq!(
+        dev,
+        vec![3.0_f64, 12.0],
+        "per-partition Σstat behaviour example"
+    );
 }
 
 #[test]

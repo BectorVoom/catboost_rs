@@ -12,14 +12,20 @@ use catboost_rs::{CatBoostBuilder, IngestSource, Loss, OwnedColumns};
 fn f32_origin_data(n: usize, nf: usize) -> (Vec<Vec<f32>>, Vec<f64>) {
     let mut s: u64 = 0x2545_F491_4F6C_DD1D;
     let mut next = || {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        s = s
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((s >> 33) as f32) / ((1u64 << 31) as f32) * 10.0 - 5.0
     };
     let cols: Vec<Vec<f32>> = (0..nf).map(|_| (0..n).map(|_| next()).collect()).collect();
     let label: Vec<f64> = (0..n)
         .map(|i| {
             let a = cols.first().and_then(|c| c.get(i)).copied().unwrap_or(0.0);
-            let b = cols.get(1 % nf).and_then(|c| c.get(i)).copied().unwrap_or(0.0);
+            let b = cols
+                .get(1 % nf)
+                .and_then(|c| c.get(i))
+                .copied()
+                .unwrap_or(0.0);
             f64::from((a * 0.31).sin() + (b * 0.17).cos() * 0.5)
         })
         .collect();
@@ -78,5 +84,8 @@ fn wrong_shape_f32_cache_is_a_typed_ingest_error() {
     let result = OwnedColumns::new(f64_cols, label)
         .with_float_f32_cache(short_cache)
         .into_pool();
-    assert!(result.is_err(), "a 2-column cache on a 3-column pool must not validate");
+    assert!(
+        result.is_err(),
+        "a 2-column cache on a 3-column pool must not validate"
+    );
 }

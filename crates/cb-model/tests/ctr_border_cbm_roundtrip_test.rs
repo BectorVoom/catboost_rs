@@ -17,7 +17,12 @@
 //! No prior test exercises this shape: `save_cbm` had never been called on a
 //! TRAINER-PRODUCED CTR model — the one existing CTR caller builds its `CtrData`
 //! by hand rather than via `CtrData::from_baked`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -117,8 +122,7 @@ fn fit() -> (CbModel, Vec<Vec<String>>) {
     )
     .unwrap_or_else(|e| panic!("training failed: {e:?}"));
 
-    let model =
-        CbModel::from_trained(&trained, borders).with_ctr_data(CtrData::from_baked(&baked));
+    let model = CbModel::from_trained(&trained, borders).with_ctr_data(CtrData::from_baked(&baked));
     (model, cat_cols)
 }
 

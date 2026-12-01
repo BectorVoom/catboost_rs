@@ -71,14 +71,46 @@ fn build_matches_fixture_dict_ids() {
     let (_dict, entries) = build_dictionary(&fixture_corpus(), &opts);
 
     let expected = vec![
-        DictionaryEntry { token: "bad".into(), id: 0, count: 10 },
-        DictionaryEntry { token: "great".into(), id: 1, count: 10 },
-        DictionaryEntry { token: "awful".into(), id: 2, count: 9 },
-        DictionaryEntry { token: "good".into(), id: 3, count: 9 },
-        DictionaryEntry { token: "film".into(), id: 4, count: 6 },
-        DictionaryEntry { token: "movie".into(), id: 5, count: 4 },
-        DictionaryEntry { token: "terrible".into(), id: 6, count: 1 },
-        DictionaryEntry { token: "wonderful".into(), id: 7, count: 1 },
+        DictionaryEntry {
+            token: "bad".into(),
+            id: 0,
+            count: 10,
+        },
+        DictionaryEntry {
+            token: "great".into(),
+            id: 1,
+            count: 10,
+        },
+        DictionaryEntry {
+            token: "awful".into(),
+            id: 2,
+            count: 9,
+        },
+        DictionaryEntry {
+            token: "good".into(),
+            id: 3,
+            count: 9,
+        },
+        DictionaryEntry {
+            token: "film".into(),
+            id: 4,
+            count: 6,
+        },
+        DictionaryEntry {
+            token: "movie".into(),
+            id: 5,
+            count: 4,
+        },
+        DictionaryEntry {
+            token: "terrible".into(),
+            id: 6,
+            count: 1,
+        },
+        DictionaryEntry {
+            token: "wonderful".into(),
+            id: 7,
+            count: 1,
+        },
     ];
     assert_eq!(entries, expected);
 }
@@ -109,7 +141,10 @@ fn tie_break_is_token_ascending() {
     let (_d, entries) = build_dictionary(&corpus, &opts);
     let tokens: Vec<&str> = entries.iter().map(|e| e.token.as_str()).collect();
     assert_eq!(tokens, vec!["apple", "mango", "zebra"]);
-    assert_eq!(entries.iter().map(|e| e.id).collect::<Vec<_>>(), vec![0, 1, 2]);
+    assert_eq!(
+        entries.iter().map(|e| e.id).collect::<Vec<_>>(),
+        vec![0, 1, 2]
+    );
 }
 
 #[test]
@@ -135,7 +170,10 @@ fn start_token_id_offsets_ids() {
         start_token_id: 100,
     };
     let (_d, entries) = build_dictionary(&corpus, &opts);
-    assert_eq!(entries.iter().map(|e| e.id).collect::<Vec<_>>(), vec![100, 101]);
+    assert_eq!(
+        entries.iter().map(|e| e.id).collect::<Vec<_>>(),
+        vec![100, 101]
+    );
 }
 
 #[test]
@@ -149,7 +187,10 @@ fn apply_skip_drops_unknown_tokens() {
     let tokens = vec!["a".to_string(), "zzz".to_string(), "b".to_string()];
     let ids = dict.apply(&tokens, UnknownTokenPolicy::Skip);
     // zzz unknown -> dropped; a->0, b->1.
-    assert_eq!(ids, vec![dict.token_id("a").unwrap(), dict.token_id("b").unwrap()]);
+    assert_eq!(
+        ids,
+        vec![dict.token_id("a").unwrap(), dict.token_id("b").unwrap()]
+    );
     assert_eq!(ids.len(), 2);
 }
 

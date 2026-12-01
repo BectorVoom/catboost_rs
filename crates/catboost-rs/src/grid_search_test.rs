@@ -35,7 +35,12 @@ fn cvres(pairs: &[(&str, Vec<f64>)]) -> CvResult {
 struct MaxStub;
 
 impl CustomMetric for MaxStub {
-    fn evaluate(&self, _approxes: &[f64], _target: &[f64], _weight: &[f64]) -> CbResult<(f64, f64)> {
+    fn evaluate(
+        &self,
+        _approxes: &[f64],
+        _target: &[f64],
+        _weight: &[f64],
+    ) -> CbResult<(f64, f64)> {
         Ok((0.0, 0.0))
     }
 
@@ -113,14 +118,20 @@ fn direction_custom_delegates() {
 fn score_min_metric() {
     let cv = cvres(&[("test-RMSE-mean", vec![0.9, 0.5, 0.6])]);
     let s = score_candidate(&cv, "RMSE").unwrap();
-    assert!((s - 0.5).abs() < 1e-12, "RMSE minimizes over iterations; got {s}");
+    assert!(
+        (s - 0.5).abs() < 1e-12,
+        "RMSE minimizes over iterations; got {s}"
+    );
 }
 
 #[test]
 fn score_max_metric() {
     let cv = cvres(&[("test-NDCG-mean", vec![0.2, 0.8, 0.6])]);
     let s = score_candidate(&cv, "NDCG").unwrap();
-    assert!((s - 0.8).abs() < 1e-12, "NDCG maximizes over iterations; got {s}");
+    assert!(
+        (s - 0.8).abs() < 1e-12,
+        "NDCG maximizes over iterations; got {s}"
+    );
 }
 
 #[test]
@@ -130,7 +141,11 @@ fn select_best_argmin_and_tiebreak() {
         cvres(&[("test-RMSE-mean", vec![0.4])]),
         cvres(&[("test-RMSE-mean", vec![0.7])]),
     ];
-    assert_eq!(select_best(&v, "RMSE").unwrap(), 1, "argmin over candidates");
+    assert_eq!(
+        select_best(&v, "RMSE").unwrap(),
+        1,
+        "argmin over candidates"
+    );
 
     let tie = [
         cvres(&[("test-RMSE-mean", vec![0.4])]),
@@ -332,8 +347,8 @@ fn grid_search_on_a_categorical_pool_fails_fast_not_as_all_nan_scores() {
             );
         }
         Err(other) => panic!("expected UnsupportedModel, got {other:?}"),
-        Ok(_) => panic!(
-            "grid_search SILENTLY DEGRADED a categorical pool to an all-NaN SearchResult"
-        ),
+        Ok(_) => {
+            panic!("grid_search SILENTLY DEGRADED a categorical pool to an all-NaN SearchResult")
+        }
     }
 }

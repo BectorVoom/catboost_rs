@@ -18,7 +18,12 @@
 //! Integration test (under `tests/`) so it can depend on `cb-oracle` + `cb-model`
 //! (both dev-deps); the top-line `#![allow(...)]` mirrors the other cb-train
 //! oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -27,7 +32,7 @@ use cb_compute::{LeafMethod, Loss};
 use cb_model::{prediction_values_change, shap_values, Model as CbModel};
 use cb_oracle::load_f64_vec;
 use cb_train::{
-    select_features, BoostParams, EBootstrapType, EBoostingType, EFeaturesSelectionAlgorithm,
+    select_features, BoostParams, EBoostingType, EBootstrapType, EFeaturesSelectionAlgorithm,
     EOverfittingDetectorType,
 };
 use ndarray::Array2;

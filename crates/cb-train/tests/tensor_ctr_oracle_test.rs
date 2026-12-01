@@ -51,9 +51,7 @@ use std::path::PathBuf;
 
 use cb_data::calc_cat_feature_hash;
 use cb_oracle::{compare_permutation, compare_stage, Stage};
-use cb_train::{
-    calc_ctr_online, fisher_yates_permutation, online_ctr_prefix_binclf, TProjection,
-};
+use cb_train::{calc_ctr_online, fisher_yates_permutation, online_ctr_prefix_binclf, TProjection};
 use ndarray::Array1;
 use ndarray_npy::read_npy;
 
@@ -174,7 +172,10 @@ fn tensor_ctr_combined_projection_drives_online_accumulation() {
     let proj = TProjection::from_features(&[0, 1]);
     let combined_keys: Vec<u64> = (0..n)
         .map(|i| {
-            let feature_hashes = [calc_cat_feature_hash(cat0[i]), calc_cat_feature_hash(cat1[i])];
+            let feature_hashes = [
+                calc_cat_feature_hash(cat0[i]),
+                calc_cat_feature_hash(cat1[i]),
+            ];
             proj.combined_hash(&feature_hashes)
         })
         .collect();
@@ -186,7 +187,10 @@ fn tensor_ctr_combined_projection_drives_online_accumulation() {
         combined_bins[0], combined_bins[3],
         "(p,x) docs share a combined bucket"
     );
-    assert_eq!(combined_bins[2], combined_bins[5], "(q,x) docs share a bucket");
+    assert_eq!(
+        combined_bins[2], combined_bins[5],
+        "(q,x) docs share a bucket"
+    );
     assert_ne!(
         combined_bins[0], combined_bins[2],
         "(p,x) and (q,x) are DIFFERENT combinations (cat0 differs)"
@@ -225,7 +229,10 @@ fn tensor_ctr_combined_projection_drives_online_accumulation() {
     let proj_single = TProjection::single(0);
     let single_keys: Vec<u64> = (0..n)
         .map(|i| {
-            let feature_hashes = [calc_cat_feature_hash(cat0[i]), calc_cat_feature_hash(cat1[i])];
+            let feature_hashes = [
+                calc_cat_feature_hash(cat0[i]),
+                calc_cat_feature_hash(cat1[i]),
+            ];
             proj_single.combined_hash(&feature_hashes)
         })
         .collect();
@@ -234,7 +241,10 @@ fn tensor_ctr_combined_projection_drives_online_accumulation() {
         .expect("single online prefix");
     // In the cat0-only bucketing, "p" = {0,1,3}: doc3 now ALSO sees doc1 (class 0)
     // → total 2, good 1 — strictly more predecessors than the (p,x) combination.
-    assert_eq!(single_prefix.total[3], 2, "cat0-only merges (p,y) into doc3's bucket");
+    assert_eq!(
+        single_prefix.total[3], 2,
+        "cat0-only merges (p,y) into doc3's bucket"
+    );
     assert_ne!(
         single_prefix.total[3], prefix.total[3],
         "combination ≠ single feature (the tensor is genuinely 2-dimensional)"

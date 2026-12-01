@@ -69,7 +69,8 @@ pub(crate) enum MulticlassObjective {
     MultiCrossEntropy,
     /// MultiRMSE — DIAGONAL per-target regression Newton (`der1 = w·(target−approx)`, `der2 = −w`).
     /// (No `Loss` variant yet; classified here so the arm lands when the variant is added.)
-    #[allow(dead_code)] // consumed by the #[cfg(test)] multiclass_test self-oracle (source/test separation)
+    #[allow(dead_code)]
+    // consumed by the #[cfg(test)] multiclass_test self-oracle (source/test separation)
     MultiRmse,
     /// RMSEWithUncertainty — DIAGONAL K=2 solve over `[mean, log-scale]`
     /// (`rmse_with_uncertainty_ders`; the weight is folded inside that der).
@@ -93,7 +94,9 @@ pub(crate) fn map_multiclass_objective(loss: &Loss) -> Option<MulticlassObjectiv
     match loss {
         Loss::MultiClass => Some(MulticlassObjective::Softmax),
         Loss::MultiClassOneVsAll => Some(MulticlassObjective::OneVsAll),
-        Loss::MultiLogloss | Loss::MultiCrossEntropy => Some(MulticlassObjective::MultiCrossEntropy),
+        Loss::MultiLogloss | Loss::MultiCrossEntropy => {
+            Some(MulticlassObjective::MultiCrossEntropy)
+        }
         Loss::RmseWithUncertainty => Some(MulticlassObjective::RmseWithUncertainty),
         // MultiRMSE has no `Loss` variant yet; when added it maps to `MultiRmse` (diagonal).
         _ => None,
@@ -210,8 +213,9 @@ pub(crate) fn assemble_multiclass_ders(
             MulticlassObjective::Softmax => {
                 // Coupled: the FULL packed Hessian (diagonal + off-diagonal) is produced by
                 // `softmax_ders`; fold the per-object weight into BOTH der1 and the packed der2.
-                let approx_i: Vec<f64> =
-                    (0..k).map(|d| approx.get(d * n + i).copied().unwrap_or(0.0)).collect();
+                let approx_i: Vec<f64> = (0..k)
+                    .map(|d| approx.get(d * n + i).copied().unwrap_or(0.0))
+                    .collect();
                 let (d1, d2) = softmax_ders(&approx_i, class_of(target, i));
                 for d in 0..k {
                     if let Some(slot) = der1.get_mut(d * n + i) {
@@ -364,8 +368,9 @@ fn solve_blocks_device(
         let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
         let ders_h = client.create(cubecl::bytes::Bytes::from_elems(sum_der.to_vec()));
         let packed_h = client.create(cubecl::bytes::Bytes::from_elems(sum_der2_packed.to_vec()));
-        let handle =
-            launch_multi_newton_solve(&client, &ders_h, &packed_h, k, n_leaves, scaled_l2, coupled)?;
+        let handle = launch_multi_newton_solve(
+            &client, &ders_h, &packed_h, k, n_leaves, scaled_l2, coupled,
+        )?;
         let bytes = client.read_one(handle).map_err(|e| {
             CbError::Degenerate(format!("multi-output block solve read-back failed: {e:?}"))
         })?;

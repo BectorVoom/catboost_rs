@@ -37,7 +37,9 @@
 use std::path::PathBuf;
 
 use cb_oracle::{compare_permutation, compare_stage, Stage};
-use cb_train::{calc_ctr_online, fisher_yates_permutation, ordered_ctr_per_permutation, permutations};
+use cb_train::{
+    calc_ctr_online, fisher_yates_permutation, ordered_ctr_per_permutation, permutations,
+};
 use ndarray::Array1;
 use ndarray_npy::read_npy;
 
@@ -97,7 +99,11 @@ fn ordered_ctr_permutations_are_integer_exact_first() {
     // Production continuous-stream: a SINGLE persistent RNG drives BOTH folds.
     // multi[0] is fold 0; multi[1] is fold 1 (continued from fold 0's RNG phase).
     let multi = permutations(FIXTURE_N, 2, FIXTURE_SEED);
-    assert_eq!(multi.len(), 2, "permutations(30, 2, 0) yields exactly two folds");
+    assert_eq!(
+        multi.len(),
+        2,
+        "permutations(30, 2, 0) yields exactly two folds"
+    );
 
     // Continuous-stream fold 0 == fresh-seed single fold (the first fold begins
     // from the freshly-seeded generator phase). This is what lets the

@@ -84,14 +84,21 @@ fn bow_binary_columns_border_at_half() {
         let has_zero = col.iter().any(|&v| v == 0.0);
         let has_one = col.iter().any(|&v| v == 1.0);
         if has_zero && has_one {
-            assert_eq!(border.len(), 1, "feature {f}: mixed binary column -> 1 border");
+            assert_eq!(
+                border.len(),
+                1,
+                "feature {f}: mixed binary column -> 1 border"
+            );
             assert!(
                 (border[0] - 0.5).abs() <= 1e-9,
                 "feature {f}: binary border must be 0.5, got {}",
                 border[0]
             );
         } else {
-            assert!(border.is_empty(), "feature {f}: degenerate column -> no border");
+            assert!(
+                border.is_empty(),
+                "feature {f}: degenerate column -> no border"
+            );
         }
     }
 }
@@ -105,12 +112,16 @@ fn bow_word_block_presence_matches_unigram_dictionary() {
     let feats = build_bow_estimated_features(&corpus(), &TokenizerOptions::default(), 254)
         .expect("bow features");
     let word_base = feats.bigram_feature_count; // 25
-    // doc 0 = "good great movie": great(1), good(3), movie(5) present; others 0.
+                                                // doc 0 = "good great movie": great(1), good(3), movie(5) present; others 0.
     let doc = 0usize;
     let present_word_ids = [1usize, 3, 5];
     for word_id in 0..feats.word_feature_count {
         let col = &feats.columns[word_base + word_id];
-        let expected = if present_word_ids.contains(&word_id) { 1.0 } else { 0.0 };
+        let expected = if present_word_ids.contains(&word_id) {
+            1.0
+        } else {
+            0.0
+        };
         assert_eq!(
             col[doc], expected,
             "word feature {word_id} presence for doc 0 mismatch"
@@ -125,12 +136,17 @@ fn bow_word_block_presence_matches_unigram_dictionary() {
 /// The frozen FEAT-01/02 binary labels (object order, mirrors `labels.npy`).
 fn labels() -> Vec<f32> {
     // Interleaved class 1 / class 0 (pos/neg) over the 16-row corpus.
-    (0..16).map(|i| if i % 2 == 0 { 1.0 } else { 0.0 }).collect()
+    (0..16)
+        .map(|i| if i % 2 == 0 { 1.0 } else { 0.0 })
+        .collect()
 }
 
 /// A clean class-separating numeric column (mirrors `numeric.npy`): +1 / -1.
 fn numeric_col() -> Vec<f32> {
-    labels().iter().map(|&y| if y > 0.5 { 1.0 } else { -1.0 }).collect()
+    labels()
+        .iter()
+        .map(|&y| if y > 0.5 { 1.0 } else { -1.0 })
+        .collect()
 }
 
 /// Two well-separated embedding clouds, one per class (signal for KNN votes).
@@ -218,7 +234,8 @@ fn mixed_block_layout_order_and_counts() {
     assert_eq!(feats.numeric_feature_count, 1);
     assert_eq!(feats.text_feature_count, 33);
     assert_eq!(feats.embedding_feature_count, 2);
-    let total = feats.numeric_feature_count + feats.text_feature_count + feats.embedding_feature_count;
+    let total =
+        feats.numeric_feature_count + feats.text_feature_count + feats.embedding_feature_count;
     assert_eq!(feats.columns.len(), total);
     assert_eq!(feats.borders.len(), total);
 
@@ -237,7 +254,11 @@ fn mixed_block_layout_order_and_counts() {
         let v0 = feats.columns[knn_base][doc];
         let v1 = feats.columns[knn_base + 1][doc];
         assert!((v0 + v1 - 3.0).abs() < 1e-6, "doc{doc} KNN votes sum to k");
-        assert_eq!(v0.fract(), 0.0, "doc{doc} KNN class0 vote is an integer count");
+        assert_eq!(
+            v0.fract(),
+            0.0,
+            "doc{doc} KNN class0 vote is an integer count"
+        );
     }
 }
 
@@ -306,7 +327,11 @@ fn offline_knn_block_distinct_is_zero_k_border_is_half_k() {
     let knn_base = feats.numeric_feature_count + feats.text_feature_count;
     for f in knn_base..feats.columns.len() {
         let dv = distinct_sorted(&feats.columns[f]);
-        assert_eq!(dv, vec![0.0_f32, 3.0_f32], "offline KNN col {f} distinct = {{0, k}}");
+        assert_eq!(
+            dv,
+            vec![0.0_f32, 3.0_f32],
+            "offline KNN col {f} distinct = {{0, k}}"
+        );
         // The UNCHANGED greedy-logsum quantizer over {0,3} -> single border 1.5.
         assert_eq!(feats.borders[f].len(), 1, "offline KNN col {f}: one border");
         assert!(
@@ -370,13 +395,27 @@ fn online_knn_block_distinct_is_zero_to_k_first_border_is_half() {
 #[test]
 fn online_vs_offline_differ_only_in_embedding_column_values() {
     let off = build_mixed_estimated_features(
-        &[numeric_col()], &corpus(), &embeddings(), &labels(), 2, 3, false,
-        &TokenizerOptions::default(), 254,
+        &[numeric_col()],
+        &corpus(),
+        &embeddings(),
+        &labels(),
+        2,
+        3,
+        false,
+        &TokenizerOptions::default(),
+        254,
     )
     .expect("offline mixed ok");
     let on = build_mixed_estimated_features(
-        &[numeric_col()], &corpus(), &embeddings(), &labels(), 2, 3, true,
-        &TokenizerOptions::default(), 254,
+        &[numeric_col()],
+        &corpus(),
+        &embeddings(),
+        &labels(),
+        2,
+        3,
+        true,
+        &TokenizerOptions::default(),
+        254,
     )
     .expect("online mixed ok");
     // Numeric + text blocks (and their borders) are byte-identical across modes.
@@ -395,5 +434,8 @@ fn online_vs_offline_differ_only_in_embedding_column_values() {
             any_diff = true;
         }
     }
-    assert!(any_diff, "the KNN block column values differ between online and offline");
+    assert!(
+        any_diff,
+        "the KNN block column values differ between online and offline"
+    );
 }

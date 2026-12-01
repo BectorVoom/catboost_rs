@@ -306,7 +306,10 @@ fn ordered_ts_matches_cpu_reference() {
         assert_eq!(dg, cg, "device good count != CPU (seed {seed})");
         assert_eq!(dt, ct, "device total count != CPU (seed {seed})");
         let div = max_divergence(&dv, &cv);
-        assert!(div <= TOL, "ordered CTR value divergence {div} > {TOL} (seed {seed})");
+        assert!(
+            div <= TOL,
+            "ordered CTR value divergence {div} > {TOL} (seed {seed})"
+        );
     }
 }
 
@@ -358,7 +361,10 @@ fn one_hot_ctr_matches_cpu_reference() {
         compute_ordered_ctr_host(&perm, &bins, &class, prior, bucket_count(&bins)).unwrap();
     assert_eq!(dg, cg, "one-hot device good != CPU");
     assert_eq!(dt, ct, "one-hot device total != CPU");
-    assert!(max_divergence(&dv, &cv) <= TOL, "one-hot CTR value divergence > {TOL}");
+    assert!(
+        max_divergence(&dv, &cv) <= TOL,
+        "one-hot CTR value divergence > {TOL}"
+    );
 }
 
 #[test]
@@ -370,7 +376,9 @@ fn tensor_combination_ctr_matches_cpu_reference() {
     // parity is the Kaggle CUDA sign-off, Plan 09). Identical (categoryA, categoryB) pairs must
     // share the SAME combined bucket (asserted below).
     if !device_ctr_active() {
-        eprintln!("SKIP tensor_combination_ctr_matches_cpu_reference: wgpu has no f64 seam (WR-01)");
+        eprintln!(
+            "SKIP tensor_combination_ctr_matches_cpu_reference: wgpu has no f64 seam (WR-01)"
+        );
         return;
     }
     let n = 300usize;
@@ -383,17 +391,26 @@ fn tensor_combination_ctr_matches_cpu_reference() {
     for i in 0..n {
         for j in 0..n {
             if col_a[i] == col_a[j] && col_b[i] == col_b[j] {
-                assert_eq!(combined[i], combined[j], "same (a,b) pair must share a combined bucket");
+                assert_eq!(
+                    combined[i], combined[j],
+                    "same (a,b) pair must share a combined bucket"
+                );
             }
         }
     }
-    assert!(buckets <= 4 * 3, "combined buckets bounded by the cartesian product");
+    assert!(
+        buckets <= 4 * 3,
+        "combined buckets bounded by the cartesian product"
+    );
 
     let (cg, ct, cv) = cpu_ordered_ctr(&perm, &combined, &class, prior, false, 0);
     let (dg, dt, dv) = compute_ordered_ctr_host(&perm, &combined, &class, prior, buckets).unwrap();
     assert_eq!(dg, cg, "tensor device good != CPU");
     assert_eq!(dt, ct, "tensor device total != CPU");
-    assert!(max_divergence(&dv, &cv) <= TOL, "tensor CTR value divergence > {TOL}");
+    assert!(
+        max_divergence(&dv, &cv) <= TOL,
+        "tensor CTR value divergence > {TOL}"
+    );
 }
 
 #[cfg(not(feature = "wgpu"))]
@@ -422,7 +439,8 @@ fn ctr_binarized_cindex_column_bit_exact() {
 
     // Device: accumulate CTR on device, binarize on device, read the extra cindex column back.
     let dev_cindex =
-        binarize_ctr_column_host(&perm, &bins, &class, prior, bucket_count(&bins), &borders).unwrap();
+        binarize_ctr_column_host(&perm, &bins, &class, prior, bucket_count(&bins), &borders)
+            .unwrap();
 
     assert_eq!(dev_cindex.len(), n, "device CTR cindex column truncated");
     assert_eq!(
@@ -473,7 +491,12 @@ fn ctr_averaging_permutation_column_bit_exact() {
 
     // Device: the SAME kernels, averaging permutation input.
     let dev_avg_cindex = binarize_ctr_column_host(
-        &averaging_perm, &bins, &class, prior, bucket_count(&bins), &borders,
+        &averaging_perm,
+        &bins,
+        &class,
+        prior,
+        bucket_count(&bins),
+        &borders,
     )
     .unwrap();
     assert_eq!(
@@ -484,7 +507,12 @@ fn ctr_averaging_permutation_column_bit_exact() {
 
     // Discriminator: the structure-permutation column differs in ≥1 object.
     let dev_structure_cindex = binarize_ctr_column_host(
-        &structure_perm, &bins, &class, prior, bucket_count(&bins), &borders,
+        &structure_perm,
+        &bins,
+        &class,
+        prior,
+        bucket_count(&bins),
+        &borders,
     )
     .unwrap();
     assert_ne!(
@@ -576,17 +604,15 @@ fn out_of_range_ctr_mode_is_rejected() {
     let (bins, class, perm) = synth_fixture(n, 4, 11);
     let buckets = bucket_count(&bins);
 
-    let too_big = compute_ordered_ctr_host_mode(
-        &perm, &bins, &class, 0.5, buckets, CTR_TYPE_BUCKETS, 2,
-    );
+    let too_big =
+        compute_ordered_ctr_host_mode(&perm, &bins, &class, 0.5, buckets, CTR_TYPE_BUCKETS, 2);
     assert!(
         matches!(too_big, Err(cb_core::CbError::OutOfRange(_))),
         "target_border_idx = 2 must be rejected at binclf, got {too_big:?}"
     );
 
     // `ECtrType::Counter` (4) is not a class-prefix type — `online_counter_column` owns it.
-    let wrong_type =
-        compute_ordered_ctr_host_mode(&perm, &bins, &class, 0.5, buckets, 4, 0);
+    let wrong_type = compute_ordered_ctr_host_mode(&perm, &bins, &class, 0.5, buckets, 4, 0);
     assert!(
         matches!(wrong_type, Err(cb_core::CbError::OutOfRange(_))),
         "a non-class-prefix ctr_type must be rejected, got {wrong_type:?}"
@@ -621,7 +647,10 @@ fn counter_ctr_matches_cpu_reference() {
     let (cg, cdenom, cv) = cpu_counter_ctr(&bins, prior, buckets);
 
     let (dg, dt, dv) = compute_counter_ctr_host(&bins, prior, buckets).unwrap();
-    assert_eq!(dg, cg, "device Counter good != online_counter_column totals[bin]");
+    assert_eq!(
+        dg, cg,
+        "device Counter good != online_counter_column totals[bin]"
+    );
     assert_eq!(
         dt,
         vec![cdenom; n],
@@ -652,7 +681,11 @@ fn counter_ctr_matches_cpu_reference() {
         .map(|&v| borders.iter().filter(|&&b| v > b).count() as u32)
         .collect();
     let dev_cindex = binarize_counter_column_host(&bins, prior, buckets, &borders).unwrap();
-    assert_eq!(dev_cindex.len(), n, "device Counter cindex column truncated");
+    assert_eq!(
+        dev_cindex.len(),
+        n,
+        "device Counter cindex column truncated"
+    );
     assert_eq!(
         dev_cindex, host_cindex,
         "device Counter->cindex binarization must be bit-exact vs the host Counter column"
@@ -693,7 +726,8 @@ fn counter_ctr_is_permutation_independent() {
 
     // Counter under the identity order, and under the reversal with the reordering undone.
     let bins_reversed: Vec<u32> = reversed.iter().map(|&i| bins[i as usize]).collect();
-    let col_identity = binarize_counter_column_host(&bins, prior, buckets, &counter_borders).unwrap();
+    let col_identity =
+        binarize_counter_column_host(&bins, prior, buckets, &counter_borders).unwrap();
     let col_reversed_raw =
         binarize_counter_column_host(&bins_reversed, prior, buckets, &counter_borders).unwrap();
     let mut col_reversed = vec![u32::MAX; n];
@@ -710,9 +744,11 @@ fn counter_ctr_is_permutation_independent() {
     // border table (the Counter borders sit far above most ordered values).
     let ordered_borders = vec![0.2_f64, 0.4, 0.5, 0.6, 0.8];
     let ordered_identity =
-        binarize_ctr_column_host(&identity, &bins, &class, prior, buckets, &ordered_borders).unwrap();
+        binarize_ctr_column_host(&identity, &bins, &class, prior, buckets, &ordered_borders)
+            .unwrap();
     let ordered_reversed =
-        binarize_ctr_column_host(&reversed, &bins, &class, prior, buckets, &ordered_borders).unwrap();
+        binarize_ctr_column_host(&reversed, &bins, &class, prior, buckets, &ordered_borders)
+            .unwrap();
     assert_ne!(
         ordered_identity, ordered_reversed,
         "the ORDERED statistic coincides under both orders on this fixture — it cannot show that \
@@ -809,7 +845,8 @@ fn btmv_f32_accumulation_width_is_load_bearing() {
          and f32/f64 accumulation coincide; classes {distinct_classes:?}"
     );
 
-    let (csum, ccount, cvalue) = cpu_btmv_prefix(&perm, &bins, &class, prior, BTMV_DIVISOR_MULTICLASS);
+    let (csum, ccount, cvalue) =
+        cpu_btmv_prefix(&perm, &bins, &class, prior, BTMV_DIVISOR_MULTICLASS);
     let (dsum, dcount, dvalue) = compute_btmv_ctr_host(
         &perm,
         &bins,
@@ -820,7 +857,10 @@ fn btmv_f32_accumulation_width_is_load_bearing() {
     )
     .unwrap();
 
-    assert_eq!(dcount, ccount, "device BTMV count != online_mean_prefix count");
+    assert_eq!(
+        dcount, ccount,
+        "device BTMV count != online_mean_prefix count"
+    );
     let mismatches: Vec<usize> = (0..n)
         .filter(|&i| dsum[i].to_bits() != csum[i].to_bits())
         .collect();
@@ -839,7 +879,10 @@ fn btmv_f32_accumulation_width_is_load_bearing() {
         csum[mismatches[0]],
     );
     let div = max_divergence(&dvalue, &cvalue);
-    assert!(div <= TOL, "BTMV CTR value divergence {div} > {TOL} at divisor = 3");
+    assert!(
+        div <= TOL,
+        "BTMV CTR value divergence {div} > {TOL} at divisor = 3"
+    );
 
     // (3) the sums must be genuinely inexact: at least one document reads a sum that is NOT
     //     representable as an exact multiple of 1 (otherwise the bit comparison is trivial).
@@ -889,8 +932,14 @@ fn btmv_prefix_matches_cpu_reference_at_binclf() {
         compute_btmv_ctr_host(&perm, &bins, &class, prior, BTMV_DIVISOR_BINCLF, buckets).unwrap();
     let dsum_bits: Vec<u32> = dsum.iter().map(|s| s.to_bits()).collect();
     let csum_bits: Vec<u32> = csum.iter().map(|s| s.to_bits()).collect();
-    assert_eq!(dsum_bits, csum_bits, "device BTMV sum != online_mean_prefix sum (bitwise)");
-    assert_eq!(dcount, ccount, "device BTMV count != online_mean_prefix count");
+    assert_eq!(
+        dsum_bits, csum_bits,
+        "device BTMV sum != online_mean_prefix sum (bitwise)"
+    );
+    assert_eq!(
+        dcount, ccount,
+        "device BTMV count != online_mean_prefix count"
+    );
     let div = max_divergence(&dvalue, &cvalue);
     assert!(div <= TOL, "BTMV CTR value divergence {div} > {TOL}");
 
@@ -1040,7 +1089,9 @@ fn btmv_out_of_range_inputs_are_rejected() {
 #[test]
 fn btmv_and_borders_emit_identical_bins_at_binclf() {
     if !device_ctr_active() {
-        eprintln!("SKIP btmv_and_borders_emit_identical_bins_at_binclf: wgpu has no f64 seam (WR-01)");
+        eprintln!(
+            "SKIP btmv_and_borders_emit_identical_bins_at_binclf: wgpu has no f64 seam (WR-01)"
+        );
         return;
     }
     let n = 128usize;
@@ -1086,10 +1137,15 @@ fn btmv_and_borders_emit_identical_bins_at_binclf() {
     .unwrap();
     // Path 2 — the ordered class prefix at `(ctr_type = Borders (0), target_border_idx = 0)`,
     // which is what `binarize_ctr_column_host` is fixed at.
-    let borders_bins = binarize_ctr_column_host(&perm, &bins, &class, prior, buckets, &borders).unwrap();
+    let borders_bins =
+        binarize_ctr_column_host(&perm, &bins, &class, prior, buckets, &borders).unwrap();
 
     assert_eq!(btmv_bins.len(), n, "device BTMV cindex column truncated");
-    assert_eq!(borders_bins.len(), n, "device Borders cindex column truncated");
+    assert_eq!(
+        borders_bins.len(),
+        n,
+        "device Borders cindex column truncated"
+    );
 
     // NON-VACUITY GUARD (c) — the one PLAN §2.5 names for this task. Asserted on the REFERENCE
     // (Borders) column deliberately: it is the side no BTMV-side mutation can move, so this guard

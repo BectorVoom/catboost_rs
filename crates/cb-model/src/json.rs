@@ -308,9 +308,7 @@ fn flatten_non_symmetric(root: &NonSymmetricNodeJson) -> Result<NonSymmetricTree
     // Map every node pointer to its assigned id (pointer identity is stable for
     // the lifetime of `root`).
     let id_of = |target: &NonSymmetricNodeJson| -> Option<usize> {
-        order
-            .iter()
-            .position(|n| std::ptr::eq(*n, target))
+        order.iter().position(|n| std::ptr::eq(*n, target))
     };
 
     let mut tree_splits: Vec<ModelSplit> = Vec::with_capacity(node_count);
@@ -424,7 +422,10 @@ fn unflatten_non_symmetric(tree: &NonSymmetricTree) -> NonSymmetricNodeJson {
     // json form must EXPAND them into a real leaf child, since a json node cannot
     // be both a leaf and an interior split, RESEARCH Pitfall 3).
     fn leaf_at(tree: &NonSymmetricTree, id: usize) -> NonSymmetricNodeJson {
-        let leaf_id = tree.node_id_to_leaf_id.get(id).map_or(0usize, |&l| l as usize);
+        let leaf_id = tree
+            .node_id_to_leaf_id
+            .get(id)
+            .map_or(0usize, |&l| l as usize);
         NonSymmetricNodeJson {
             split: None,
             left: None,
@@ -486,8 +487,18 @@ fn all_splits(model: &Model) -> impl Iterator<Item = &ModelSplit> {
         .oblivious_trees
         .iter()
         .flat_map(|t| t.splits.iter())
-        .chain(model.non_symmetric_trees.iter().flat_map(|t| t.tree_splits.iter()))
-        .chain(model.region_trees.iter().flat_map(|t| t.levels.iter().map(|l| &l.split)))
+        .chain(
+            model
+                .non_symmetric_trees
+                .iter()
+                .flat_map(|t| t.tree_splits.iter()),
+        )
+        .chain(
+            model
+                .region_trees
+                .iter()
+                .flat_map(|t| t.levels.iter().map(|l| &l.split)),
+        )
 }
 
 /// The human-readable kind name of the first CATEGORICAL split in `model` —
@@ -760,7 +771,11 @@ fn from_doc(doc: &ModelJsonDoc) -> Result<Model, ModelError> {
             let leaf_values = transpose_leaf_major_to_dim_major(&t.leaf_values, dim);
             // Zero-fill weights if a fixture predates leaf_weights (one weight per
             // leaf == `leaf_values.len() / dim`); keep SHAP/fstr shape-consistent.
-            let n_leaves = if dim == 0 { t.leaf_values.len() } else { t.leaf_values.len() / dim };
+            let n_leaves = if dim == 0 {
+                t.leaf_values.len()
+            } else {
+                t.leaf_values.len() / dim
+            };
             let leaf_weights = if t.leaf_weights.len() == n_leaves {
                 t.leaf_weights.clone()
             } else {
@@ -814,7 +829,11 @@ fn from_doc(doc: &ModelJsonDoc) -> Result<Model, ModelError> {
                 })
                 .collect::<Result<Vec<_>, ModelError>>()?;
             let leaf_values = transpose_leaf_major_to_dim_major(&t.leaf_values, dim);
-            let n_leaves = if dim == 0 { t.leaf_values.len() } else { t.leaf_values.len() / dim };
+            let n_leaves = if dim == 0 {
+                t.leaf_values.len()
+            } else {
+                t.leaf_values.len() / dim
+            };
             // WR-04: only zero-fill when `leaf_weights` was legitimately ABSENT
             // from the wire form (empty). A NON-EMPTY but length-mismatched
             // `leaf_weights` signals a corrupt/desynced model (see WR-03); silently
@@ -880,9 +899,7 @@ fn read_bias(scale_and_bias: &serde_json::Value) -> Result<f64, ModelError> {
         .and_then(|bias_vec| bias_vec.get(0))
         .and_then(serde_json::Value::as_f64)
         .ok_or_else(|| {
-            ModelError::Deserialize(
-                "scale_and_bias[1][0] (bias) missing or non-numeric".to_owned(),
-            )
+            ModelError::Deserialize("scale_and_bias[1][0] (bias) missing or non-numeric".to_owned())
         })
 }
 

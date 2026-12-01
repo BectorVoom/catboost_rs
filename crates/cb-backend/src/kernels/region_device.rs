@@ -82,7 +82,9 @@ pub(crate) fn grow_region_tree(
         ));
     }
     let cindex_stride = n_features.checked_mul(n).ok_or_else(|| {
-        CbError::OutOfRange(format!("n_features ({n_features}) * n ({n}) overflows usize"))
+        CbError::OutOfRange(format!(
+            "n_features ({n_features}) * n ({n}) overflows usize"
+        ))
     })?;
     if cindex.len() != cindex_stride {
         return Err(CbError::LengthMismatch {
@@ -106,8 +108,16 @@ pub(crate) fn grow_region_tree(
         // so a beneficial split is required to extend the path — the root splits only when a
         // beneficial candidate exists; a degenerate root errors below).
         let Some(bs) = device_best_split_for_node(
-            &frontier, score_der1, score_weight, cindex, n, n_bins, n_features,
-            min_data_in_leaf, scaled_l2, score_fn,
+            &frontier,
+            score_der1,
+            score_weight,
+            cindex,
+            n,
+            n_bins,
+            n_features,
+            min_data_in_leaf,
+            scaled_l2,
+            score_fn,
         )?
         else {
             break;
@@ -118,13 +128,29 @@ pub(crate) fn grow_region_tree(
         // non-splittable child scores `NEG_INFINITY`. Ties prefer the passes (right) child
         // (`>=`), deterministic — the SAME rule as `region_grower`.
         let right_gain = device_best_split_for_node(
-            &bs.right_docs, score_der1, score_weight, cindex, n, n_bins, n_features,
-            min_data_in_leaf, scaled_l2, score_fn,
+            &bs.right_docs,
+            score_der1,
+            score_weight,
+            cindex,
+            n,
+            n_bins,
+            n_features,
+            min_data_in_leaf,
+            scaled_l2,
+            score_fn,
         )?
         .map_or(f64::NEG_INFINITY, |b| b.gain);
         let left_gain = device_best_split_for_node(
-            &bs.left_docs, score_der1, score_weight, cindex, n, n_bins, n_features,
-            min_data_in_leaf, scaled_l2, score_fn,
+            &bs.left_docs,
+            score_der1,
+            score_weight,
+            cindex,
+            n,
+            n_bins,
+            n_features,
+            min_data_in_leaf,
+            scaled_l2,
+            score_fn,
         )?
         .map_or(f64::NEG_INFINITY, |b| b.gain);
 
@@ -175,8 +201,14 @@ pub(crate) fn grow_region_tree(
     // depth]` then the surviving `frontier`.
     let mut leaf_values: Vec<f64> = Vec::with_capacity(depth + 1);
     for docs in terminal_docs.iter().chain(std::iter::once(&frontier)) {
-        let der_sub: Vec<f64> = docs.iter().map(|&i| der1.get(i).copied().unwrap_or(0.0)).collect();
-        let w_sub: Vec<f64> = docs.iter().map(|&i| weight.get(i).copied().unwrap_or(0.0)).collect();
+        let der_sub: Vec<f64> = docs
+            .iter()
+            .map(|&i| der1.get(i).copied().unwrap_or(0.0))
+            .collect();
+        let w_sub: Vec<f64> = docs
+            .iter()
+            .map(|&i| weight.get(i).copied().unwrap_or(0.0))
+            .collect();
         leaf_values.push(calc_average(sum_f64(&der_sub), sum_f64(&w_sub), scaled_l2));
     }
 
@@ -187,7 +219,10 @@ pub(crate) fn grow_region_tree(
         // SPEC-OH-24: Region is OUT OF SCOPE for one-hot training, so the kind carried here
         // is the byte-unchanged `false`. (`region_path`'s own 4th element remains the
         // authoritative per-level one-hot flag for the Region fold arm.)
-        splits: region_path.iter().map(|&(f, b, _, _)| (f, b, false)).collect(),
+        splits: region_path
+            .iter()
+            .map(|&(f, b, _, _)| (f, b, false))
+            .collect(),
         leaf_values,
         // Scalar Region emission: one value per leaf ⇒ approx_dim == 1
         // (byte-unchanged block collapse, D-04).

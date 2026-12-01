@@ -14,7 +14,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the other cb-model oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -103,7 +108,11 @@ fn staged_predict_matches_upstream_partial_start() {
 
     let expected: Array2<f64> = read_npy(fixture("staged_predict/staged_start2_period3.npy"))
         .expect("partial-start expected matrix loads");
-    assert_eq!(expected.nrows(), 3, "partial-start fixture has 3 stages ({{5,8,10}})");
+    assert_eq!(
+        expected.nrows(),
+        3,
+        "partial-start fixture has 3 stages ({{5,8,10}})"
+    );
 
     // ntree_start=2, ntree_end=0 (all), eval_period=3.
     let staged = predict_raw_staged(&model, &cols, 2, 0, 3);

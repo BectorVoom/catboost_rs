@@ -52,16 +52,34 @@ fn assert_exact(residuals: &[f32], weights: &[f64], alpha: f64, delta: f64, labe
 #[test]
 fn exact_quantile_median_unit_weights_matches_cpu() {
     // MAE / Quantile{0.5}: unit weights, odd count → the median residual.
-    assert_exact(&[2.0, -3.0, -1.0], &[1.0, 1.0, 1.0], 0.5, 1e-6, "median odd");
+    assert_exact(
+        &[2.0, -3.0, -1.0],
+        &[1.0, 1.0, 1.0],
+        0.5,
+        1e-6,
+        "median odd",
+    );
     // Even count → the linear-search first-crossing (upstream picks the crossing element).
-    assert_exact(&[4.0, -2.0, 1.0, -5.0], &[1.0, 1.0, 1.0, 1.0], 0.5, 1e-6, "median even");
+    assert_exact(
+        &[4.0, -2.0, 1.0, -5.0],
+        &[1.0, 1.0, 1.0, 1.0],
+        0.5,
+        1e-6,
+        "median even",
+    );
 }
 
 #[test]
 fn exact_quantile_weighted_matches_cpu() {
     // Weighted quantile: the heavy element pulls the median toward it.
     assert_exact(&[5.0, 0.0], &[1.0, 3.0], 0.5, 1e-6, "weighted 2-elem");
-    assert_exact(&[10.0, -4.0, 2.0, 7.0], &[0.5, 2.0, 1.0, 3.0], 0.5, 1e-6, "weighted 4-elem");
+    assert_exact(
+        &[10.0, -4.0, 2.0, 7.0],
+        &[0.5, 2.0, 1.0, 3.0],
+        0.5,
+        1e-6,
+        "weighted 4-elem",
+    );
 }
 
 #[test]
@@ -85,7 +103,10 @@ fn exact_quantile_mape_weights_with_targets_matches_cpu() {
         .zip(approx.iter())
         .map(|(&t, &a)| (t - a) as f32)
         .collect();
-    let weights: Vec<f64> = targets.iter().map(|&t| 1.0 / f64::max(1.0, t.abs())).collect();
+    let weights: Vec<f64> = targets
+        .iter()
+        .map(|&t| 1.0 / f64::max(1.0, t.abs()))
+        .collect();
     assert_exact(&residuals, &weights, 0.5, 1e-6, "mape weighted median");
 }
 
@@ -96,16 +117,31 @@ fn exact_quantile_edge_cases_match_cpu() {
     let empty_w: [f64; 0] = [];
     let dev = device_exact_leaf_delta(&empty, &empty_w, 0.5, 1e-6).unwrap();
     assert_eq!(dev, 0.0, "empty leaf must be 0.0");
-    assert_eq!(dev, cb_compute::exact_leaf_delta(&empty, &empty_w, 0.5, 1e-6));
+    assert_eq!(
+        dev,
+        cb_compute::exact_leaf_delta(&empty, &empty_w, 0.5, 1e-6)
+    );
 
     // alpha <= 0 → the min residual (CalcSampleQuantile:113-115).
-    assert_exact(&[5.0, -2.0, 3.0], &[1.0, 1.0, 1.0], 0.0, 1e-6, "alpha zero -> min");
+    assert_exact(
+        &[5.0, -2.0, 3.0],
+        &[1.0, 1.0, 1.0],
+        0.0,
+        1e-6,
+        "alpha zero -> min",
+    );
 
     // Single element → that element (± delta adjustment matching the CPU ref).
     assert_exact(&[7.5], &[1.0], 0.5, 1e-6, "single element");
 
     // Duplicate residuals (equal-weight ties exercise the less/equal delta test).
-    assert_exact(&[2.0, 2.0, 2.0, 5.0], &[1.0, 1.0, 1.0, 1.0], 0.5, 1e-6, "duplicate residuals");
+    assert_exact(
+        &[2.0, 2.0, 2.0, 5.0],
+        &[1.0, 1.0, 1.0, 1.0],
+        0.5,
+        1e-6,
+        "duplicate residuals",
+    );
 }
 
 #[test]

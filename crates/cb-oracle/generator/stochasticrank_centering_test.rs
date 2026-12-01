@@ -55,7 +55,10 @@ fn centering_matches_sum_f64_order_for_more_than_four_docs_non_zero_mu() {
     // The shift mean is genuinely non-zero here (sanity: this input would mask
     // nothing — it actually exercises the centering subtraction).
     let mean = sum_f64(&shifted) / shifted.len() as f64;
-    assert!(mean.abs() > 1e-3, "test input must have a non-zero shift mean, got {mean}");
+    assert!(
+        mean.abs() > 1e-3,
+        "test input must have a non-zero shift mean, got {mean}"
+    );
 
     // The Rust StochasticRank centering (ranking_der.rs:726-727) and the WR-03-fixed
     // generator BOTH center via the sum_f64 fold; they must agree to ≤ 1e-5.
@@ -80,7 +83,10 @@ fn centering_matches_sum_f64_order_for_more_than_four_docs_non_zero_mu() {
 
     // The centered values must themselves sum to ~0 (the centering invariant).
     let s = sum_f64(&centered);
-    assert!(s.abs() < 1e-9, "centered shifted[] must be zero-mean, sum={s}");
+    assert!(
+        s.abs() < 1e-9,
+        "centered shifted[] must be zero-mean, sum={s}"
+    );
 }
 
 #[test]

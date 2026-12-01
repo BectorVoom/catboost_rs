@@ -72,9 +72,11 @@ fn mismatched_label_length_is_typed_error() {
 /// typed error, not an out-of-bounds index.
 #[test]
 fn mismatched_float_feature_length_is_typed_error() {
-    let result =
-        OwnedColumns::new(vec![vec![1.0, 2.0, 3.0], vec![10.0, 20.0]], vec![0.0, 1.0, 0.0])
-            .into_pool();
+    let result = OwnedColumns::new(
+        vec![vec![1.0, 2.0, 3.0], vec![10.0, 20.0]],
+        vec![0.0, 1.0, 0.0],
+    )
+    .into_pool();
 
     assert!(matches!(result, Err(CbError::LengthMismatch { .. })));
 }
@@ -97,7 +99,10 @@ fn mismatched_weights_length_is_typed_error() {
 /// bounds (`id < n_rows`, WR-02) rather than by column length.
 #[test]
 fn pairs_are_carried_through() {
-    let pairs = vec![Pair { winner_id: 0, loser_id: 1 }];
+    let pairs = vec![Pair {
+        winner_id: 0,
+        loser_id: 1,
+    }];
     let pool = OwnedColumns::new(vec![vec![1.0, 2.0]], vec![0.0, 1.0])
         .with_pairs(pairs.clone())
         .into_pool()

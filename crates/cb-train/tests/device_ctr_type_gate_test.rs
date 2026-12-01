@@ -106,7 +106,13 @@
 //! `.planning/plans/device-ctr-full-coverage/notes/T21.md`.
 //!
 //! T22 owns `device_ctr_combo_types_diff_test.rs` and does not touch this file.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, CounterCalcMethod, EBootstrapType, EOverfittingDetectorType};
@@ -190,8 +196,8 @@ fn ctr_params(counter_calc_method: CounterCalcMethod) -> BoostParams {
 mod device {
     // Atomics, not `Cell`: `cb_train::train` requires `R: Runtime + Sync` so the
     // fit can run inside a `thread_count`-sized rayon pool.
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::{ctr_params, EVAL_HALF_START, TRUNCATED_BORDER_COUNT};
     use cb_backend::GpuBackend;
@@ -245,8 +251,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -257,7 +274,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -298,8 +317,9 @@ mod device {
     fn load_split() -> Split {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let cat: Array1<i32> = read_npy(fixture("X_cat.npy")).expect("X_cat.npy");
         let target = cb_oracle::load_f64_vec(&fixture("y.npy")).unwrap();
         let n = target.len();
@@ -309,17 +329,25 @@ mod device {
              n={n}, EVAL_HALF_START={EVAL_HALF_START}"
         );
 
-        let learn_columns: Vec<Vec<f32>> =
-            (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
+        let learn_columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let eval_columns: Vec<Vec<f32>> = (0..x.ncols())
             .map(|fi| x.column(fi).iter().skip(EVAL_HALF_START).copied().collect())
             .collect();
-        let cat_strings: Vec<String> =
-            cat.iter().map(|&c| stringify_int_category(i64::from(c))).collect();
-        let eval_cat =
-            vec![cat_strings.iter().skip(EVAL_HALF_START).cloned().collect::<Vec<_>>()];
+        let cat_strings: Vec<String> = cat
+            .iter()
+            .map(|&c| stringify_int_category(i64::from(c)))
+            .collect();
+        let eval_cat = vec![cat_strings
+            .iter()
+            .skip(EVAL_HALF_START)
+            .cloned()
+            .collect::<Vec<_>>()];
         let learn_cat = vec![cat_strings];
-        let eval_target = target.iter().skip(EVAL_HALF_START).copied().collect::<Vec<_>>();
+        let eval_target = target
+            .iter()
+            .skip(EVAL_HALF_START)
+            .copied()
+            .collect::<Vec<_>>();
         let learn_target = target;
 
         Split {
@@ -348,12 +376,7 @@ mod device {
     /// the SAME learn set, with the SAME params except `counter_calc_method`, so
     /// the only two things that vary across the four cells are the two factors
     /// under test.
-    pub fn assert_route(
-        tag: &str,
-        method: CounterCalcMethod,
-        with_eval_set: bool,
-        expect: Route,
-    ) {
+    pub fn assert_route(tag: &str, method: CounterCalcMethod, with_eval_set: bool, expect: Route) {
         let split = load_split();
         let params = ctr_params(method);
         assert_eq!(
@@ -401,15 +424,17 @@ mod device {
         if with_eval_set {
             assert_eq!(eval_sets[0].target.len(), split.eval_target.len());
             assert!(
-                !eval_sets[0].cat_columns.is_empty()
-                    && !eval_sets[0].cat_columns[0].is_empty(),
+                !eval_sets[0].cat_columns.is_empty() && !eval_sets[0].cat_columns[0].is_empty(),
                 "the eval set must carry the categorical column `counter_calc_method = Full` \
                  would widen the Counter tally with — an eval set without it could not \
                  exercise the P3 behaviour this boundary defers"
             );
         }
 
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         let (trained, _baked) = train_cat_with_eval_sets(
             &gpu,
             &split.learn_columns,
@@ -435,8 +460,11 @@ mod device {
             params.iterations
         );
         assert!(trained.non_symmetric_trees.is_empty() && trained.region_trees.is_empty());
-        let n_ctr_splits: usize =
-            trained.oblivious_trees.iter().map(|t| t.ctr_splits.len()).sum();
+        let n_ctr_splits: usize = trained
+            .oblivious_trees
+            .iter()
+            .map(|t| t.ctr_splits.len())
+            .sum();
         assert!(
             n_ctr_splits >= 1,
             "[{tag}] the trained model must contain ≥1 CTR split — without one this cell \
@@ -537,7 +565,10 @@ mod device {
             );
         }
 
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         let (trained, _baked) = train_cat_with_eval_sets(
             &gpu,
             &float_columns,
@@ -557,8 +588,11 @@ mod device {
         // guard is the assertion that fires. Fail-fast ordering hides exactly the
         // evidence the completion criteria ask for — do not "fix" this ordering.
         let grown = gpu.grown.load(Ordering::Relaxed);
-        let n_ctr_splits: usize =
-            trained.oblivious_trees.iter().map(|t| t.ctr_splits.len()).sum();
+        let n_ctr_splits: usize = trained
+            .oblivious_trees
+            .iter()
+            .map(|t| t.ctr_splits.len())
+            .sum();
         println!(
             "[device-ctr-type-gate] {tag}: n_float={} borders={:?} trees={} \
              ctr_splits={n_ctr_splits} grown={grown}/{}",
@@ -761,7 +795,10 @@ fn non_15_border_count_ctr_pool_declines_to_device() {
     device::non_15_border_count_ctr_pool_declines_to_device();
     #[cfg(not(any(feature = "rocm", feature = "cuda")))]
     {
-        let _ = (ctr_params(CounterCalcMethod::SkipTest), TRUNCATED_BORDER_COUNT);
+        let _ = (
+            ctr_params(CounterCalcMethod::SkipTest),
+            TRUNCATED_BORDER_COUNT,
+        );
         eprintln!("SKIP non_15_border_count_ctr_pool_declines_to_device: needs rocm/cuda");
     }
 }

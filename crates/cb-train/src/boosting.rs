@@ -27,24 +27,24 @@
 use cb_compute::{
     collect_leaf_residuals, exact_leaf_delta, gradient_leaf_delta, is_pairwise_scoring,
     logcosh_exact_leaf_delta, newton_leaf_delta, reduce_leaf_der2, reduce_leaf_stats, scale_l2_reg,
-    simple_leaf_delta, solve_symmetric_newton, DeviceBootstrapType, Derivatives,
-    DeviceGrowPolicy, DeviceTrainConfig, GroupSpan, LeafMethod, Loss, Runtime, RankingCompetitor,
-    QUANTILE_ALPHA, QUANTILE_DELTA,
+    simple_leaf_delta, solve_symmetric_newton, Derivatives, DeviceBootstrapType, DeviceGrowPolicy,
+    DeviceTrainConfig, GroupSpan, LeafMethod, Loss, RankingCompetitor, Runtime, QUANTILE_ALPHA,
+    QUANTILE_DELTA,
 };
 use cb_core::{sum_f64, CbError, CbResult, TFastRng64};
 use cb_data::Pair;
 use rayon::prelude::*;
 
 use crate::autolr::{self, TargetType};
-use crate::query_info::{build_query_info, QueryInfo};
 use crate::bootstrap::{bootstrap, last_iter_mean_leaf_value, EBootstrapType};
+use crate::candidates::tensor_ctr_candidates;
 use crate::ctr::bake::{bake_ctr_table, BakedCtrData};
-use crate::device_draw_replay::{replay_grow_draws, ReplayPolicy};
 use crate::ctr::{CounterCalcMethod, ECtrType};
+use crate::device_draw_replay::{replay_grow_draws, ReplayPolicy};
 use crate::fold::Fold;
 use crate::metrics::{EvalMetric, EvalMetricHistory};
 use crate::overfit::{BestModelTracker, EOverfittingDetectorType, OverfittingDetector};
-use crate::candidates::tensor_ctr_candidates;
+use crate::query_info::{build_query_info, QueryInfo};
 use crate::tree::{
     check_depth, greedy_tensor_search_oblivious_ordered, greedy_tensor_search_oblivious_pairwise,
     greedy_tensor_search_oblivious_perturbed, greedy_tensor_search_oblivious_with_ctr, leaf_index,
@@ -2287,8 +2287,7 @@ fn validate_grow_policy(grow_policy: EGrowPolicy, monotone_constraints: &[i8]) -
     // CPU as a `TRegionModel`-style path (`region_grower`). The monotone guard below
     // STILL rejects Region + monotone_constraints (upstream rejects monotone
     // constraints for every non-symmetric grow policy, region included).
-    let non_symmetric_policy =
-        grow_policy.is_non_symmetric() || grow_policy == EGrowPolicy::Region;
+    let non_symmetric_policy = grow_policy.is_non_symmetric() || grow_policy == EGrowPolicy::Region;
     if non_symmetric_policy && !monotone_constraints.is_empty() {
         return Err(CbError::OutOfRange(format!(
             "monotone_constraints are unsupported for non-symmetric / region trees \
@@ -2496,8 +2495,7 @@ fn compute_leaf_deltas(
             // `if/else if` at approx_calcer.cpp:768); `Simple` and `Exact` get none.
             if let Some(lv) = langevin {
                 let sum_weights: Vec<f64> = stats.iter().map(|s| s.sum_weight).collect();
-                let mut sum_der: Vec<f64> =
-                    stats.iter().map(|s| s.sum_weighted_delta).collect();
+                let mut sum_der: Vec<f64> = stats.iter().map(|s| s.sum_weighted_delta).collect();
                 crate::add_noise_to_leaf_der_sums(
                     &mut sum_der,
                     &sum_weights,
@@ -2538,8 +2536,7 @@ fn compute_leaf_deltas(
                 // WEIGHT — so the skip predicate and the scale read different
                 // quantities. Keeping both is what makes the draw stream match.
                 let sum_weights: Vec<f64> = stats.iter().map(|s| s.sum_weight).collect();
-                let mut sum_der: Vec<f64> =
-                    stats.iter().map(|s| s.sum_weighted_delta).collect();
+                let mut sum_der: Vec<f64> = stats.iter().map(|s| s.sum_weighted_delta).collect();
                 crate::add_noise_to_leaf_newton_sums(
                     &mut sum_der,
                     &sum_der2,
@@ -2588,9 +2585,10 @@ fn compute_leaf_deltas(
                 // MultiQuantile: thread THIS dimension's alpha (alpha[dim_index]) and
                 // the shared delta into the SAME Exact weighted-quantile leaf. A
                 // missing index (defensive) falls back to the median anchor.
-                Loss::MultiQuantile { alpha, delta } => {
-                    (alpha.get(dim_index).copied().unwrap_or(QUANTILE_ALPHA), *delta)
-                }
+                Loss::MultiQuantile { alpha, delta } => (
+                    alpha.get(dim_index).copied().unwrap_or(QUANTILE_ALPHA),
+                    *delta,
+                ),
                 _ => (QUANTILE_ALPHA, QUANTILE_DELTA),
             };
             members
@@ -2645,10 +2643,8 @@ fn compute_softmax_leaf_deltas(
     // Per-leaf gather of the per-dimension der1 and the per-element packed der2,
     // each member contribution pushed in ascending object order so the
     // `cb_core::sum_f64` reduction order matches upstream's thread_count==1 pass.
-    let mut der1_members: Vec<Vec<Vec<f64>>> =
-        vec![vec![Vec::new(); k]; n_leaves];
-    let mut der2_members: Vec<Vec<Vec<f64>>> =
-        vec![vec![Vec::new(); pk]; n_leaves];
+    let mut der1_members: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); k]; n_leaves];
+    let mut der2_members: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); pk]; n_leaves];
     for (i, &leaf) in leaf_of.iter().enumerate() {
         if leaf >= n_leaves {
             continue;
@@ -2738,7 +2734,11 @@ fn device_leaf_of_nonsym(
             .get(split.feature)
             .and_then(|col| col.get(obj))
             .is_some_and(|&v| f64::from(v) > split.border);
-        let diff: i64 = if passes { i64::from(right_diff) } else { i64::from(left_diff) };
+        let diff: i64 = if passes {
+            i64::from(right_diff)
+        } else {
+            i64::from(left_diff)
+        };
         index = index.checked_add(diff)?;
         if diff == 0 {
             let leaf_id = *node_id_to_leaf_id.get(idx)?;
@@ -2797,8 +2797,15 @@ fn accumulate_leaf_weights(leaf_of: &[usize], weights: &[f64], n_leaves: usize) 
         .map(|c| {
             let start = c * CHUNK;
             let mut buckets: Vec<Vec<f64>> = vec![Vec::new(); n_leaves];
-            for (off, &leaf) in leaf_of.get(start..).unwrap_or(&[]).iter().take(CHUNK).enumerate() {
-                if let (Some(bucket), Some(&w)) = (buckets.get_mut(leaf), weights.get(start + off)) {
+            for (off, &leaf) in leaf_of
+                .get(start..)
+                .unwrap_or(&[])
+                .iter()
+                .take(CHUNK)
+                .enumerate()
+            {
+                if let (Some(bucket), Some(&w)) = (buckets.get_mut(leaf), weights.get(start + off))
+                {
                     bucket.push(w);
                 }
             }
@@ -3017,7 +3024,10 @@ fn ctr_config_for(
         combinations_priors,
         is_simple,
     );
-    (ctr_type, priors.first().copied().unwrap_or(DEFAULT_CTR_PRIOR))
+    (
+        ctr_type,
+        priors.first().copied().unwrap_or(DEFAULT_CTR_PRIOR),
+    )
 }
 
 /// The prior a candidate falls back to when its configured prior list is EMPTY.
@@ -3520,8 +3530,8 @@ fn ctr_types_are_device_covered(cols: &[crate::ctr::CtrFeatureColumn]) -> bool {
 /// two agree by construction.
 #[must_use]
 fn device_exact_leaf_config(leaf_method: LeafMethod, loss: &Loss) -> (bool, f64, f64) {
-    let admitted =
-        matches!(leaf_method, LeafMethod::Exact) && matches!(loss, Loss::Mae | Loss::Quantile { .. });
+    let admitted = matches!(leaf_method, LeafMethod::Exact)
+        && matches!(loss, Loss::Mae | Loss::Quantile { .. });
     if !admitted {
         return (false, QUANTILE_ALPHA, QUANTILE_DELTA);
     }
@@ -3790,11 +3800,7 @@ fn tree_eval_contribution(tree: &ObliviousTree, matrix: &FeatureMatrix, obj: usi
 /// [`device_leaf_of_nonsym`] transcription and return that leaf's value. A
 /// malformed / cyclic graph contributes `0` (defensive; the grower supplies
 /// valid graphs), mirroring the oblivious arm's out-of-range convention.
-fn nonsym_eval_contribution(
-    tree: &NonSymmetricTree,
-    matrix: &FeatureMatrix,
-    obj: usize,
-) -> f64 {
+fn nonsym_eval_contribution(tree: &NonSymmetricTree, matrix: &FeatureMatrix, obj: usize) -> f64 {
     device_leaf_of_nonsym(
         obj,
         &tree.splits,
@@ -3949,7 +3955,9 @@ pub fn train_with_eval<R: Runtime + Sync>(
             }]
         })
         .unwrap_or_default();
-    let mut history = eval_loss_out.as_ref().map(|_| EvalMetricHistory::new(sets.len()));
+    let mut history = eval_loss_out
+        .as_ref()
+        .map(|_| EvalMetricHistory::new(sets.len()));
     let model = train_with_eval_sets(
         runtime,
         feature_values,
@@ -4277,36 +4285,34 @@ fn quantize_feature_major(
     // `filter(|b| v > b).count()` — the `v > b` predicate is monotone
     // (true-prefix) over an ascending border list, including the NaN case
     // (all-false -> 0). Byte-identical bins, O(log borders) per value.
-    bins.par_chunks_mut(n)
-        .enumerate()
-        .for_each(|(f, stripe)| {
-            let borders = feature_borders.get(f).map_or(&[][..], Vec::as_slice);
-            debug_assert!(
-                borders.windows(2).all(|w| match w {
-                    [a, b] => a <= b,
-                    _ => true,
-                }),
-                "quantize_feature_major: feature_borders[{f}] must be ascending-sorted \
+    bins.par_chunks_mut(n).enumerate().for_each(|(f, stripe)| {
+        let borders = feature_borders.get(f).map_or(&[][..], Vec::as_slice);
+        debug_assert!(
+            borders.windows(2).all(|w| match w {
+                [a, b] => a <= b,
+                _ => true,
+            }),
+            "quantize_feature_major: feature_borders[{f}] must be ascending-sorted \
                  for partition_point to be correct (see function doc precondition)",
-            );
-            let col = feature_values.get(f).map_or(&[][..], Vec::as_slice);
-            // `nan_mode=Max` APPENDS an `f32::MAX` sentinel border (upstream
-            // encodes the NaN treatment in the border list itself; see
-            // `cb_model::apply::nan_is_above_all_borders`). A NaN must then land
-            // in the TOP bin, but IEEE makes every `NaN > b` false, which would
-            // bin it to 0 — the `nan_mode=Min` answer. Under `Min` (the catboost
-            // default) and for NaN-free columns this flag is false and the loop
-            // is byte-identical to before.
-            let nan_to_top_bin = borders.last().is_some_and(|&b| b == f64::from(f32::MAX));
-            for (i, slot) in stripe.iter_mut().enumerate() {
-                let v = col.get(i).copied().map_or(0.0_f64, f64::from);
-                *slot = if nan_to_top_bin && v.is_nan() {
-                    borders.len() as u32
-                } else {
-                    borders.partition_point(|&b| v > b) as u32
-                };
-            }
-        });
+        );
+        let col = feature_values.get(f).map_or(&[][..], Vec::as_slice);
+        // `nan_mode=Max` APPENDS an `f32::MAX` sentinel border (upstream
+        // encodes the NaN treatment in the border list itself; see
+        // `cb_model::apply::nan_is_above_all_borders`). A NaN must then land
+        // in the TOP bin, but IEEE makes every `NaN > b` false, which would
+        // bin it to 0 — the `nan_mode=Min` answer. Under `Min` (the catboost
+        // default) and for NaN-free columns this flag is false and the loop
+        // is byte-identical to before.
+        let nan_to_top_bin = borders.last().is_some_and(|&b| b == f64::from(f32::MAX));
+        for (i, slot) in stripe.iter_mut().enumerate() {
+            let v = col.get(i).copied().map_or(0.0_f64, f64::from);
+            *slot = if nan_to_top_bin && v.is_nan() {
+                borders.len() as u32
+            } else {
+                borders.partition_point(|&b| v > b) as u32
+            };
+        }
+    });
     (bins, n_bins)
 }
 
@@ -4849,10 +4855,7 @@ fn train_inner_impl<R: Runtime>(
     // the feature columns instead; the label-set WIDTH (approx_dimension) is then
     // `target.len() / n` (`approx_dimension.cpp:22-23` IsMultiTargetObjective ->
     // targetDimension). For every other loss `n == target.len()` (per-object).
-    let is_multilabel = matches!(
-        params.loss,
-        Loss::MultiLogloss | Loss::MultiCrossEntropy
-    );
+    let is_multilabel = matches!(params.loss, Loss::MultiLogloss | Loss::MultiCrossEntropy);
     let n = if is_multilabel {
         let n_obj = feature_values.first().map_or(0, Vec::len);
         if n_obj == 0 {
@@ -4998,8 +5001,14 @@ fn train_inner_impl<R: Runtime>(
         Loss::YetiRank { .. } | Loss::YetiRankPairwise { .. }
     );
     let (yetirank_permutations, yetirank_decay) = match params.loss {
-        Loss::YetiRank { permutations, decay }
-        | Loss::YetiRankPairwise { permutations, decay } => (permutations, decay),
+        Loss::YetiRank {
+            permutations,
+            decay,
+        }
+        | Loss::YetiRankPairwise {
+            permutations,
+            decay,
+        } => (permutations, decay),
         _ => (0, 0.0),
     };
     // Per-query inner seeds (group order) + each group's [begin, end) + weight +
@@ -5150,10 +5159,7 @@ fn train_inner_impl<R: Runtime>(
     // original labels at predict time. For the scalar / binary losses
     // `class_to_label` stays empty and `effective_target` is the raw target
     // (byte-identical).
-    let is_multiclass = matches!(
-        params.loss,
-        Loss::MultiClass | Loss::MultiClassOneVsAll
-    );
+    let is_multiclass = matches!(params.loss, Loss::MultiClass | Loss::MultiClassOneVsAll);
     let class_to_label: Vec<f64> = if is_multiclass {
         // Reject a non-finite (NaN/Inf) class label up front (WR-06): NaN makes
         // `partial_cmp` return None (treated as Equal -> a non-total sort order) and
@@ -5216,7 +5222,11 @@ fn train_inner_impl<R: Runtime>(
     // (`approx`). `learn_approx` mirrors the learning-fold approx, updated each tree
     // by the learning-fold leaf-value recalc (`UpdateLearningFold`). For every
     // NON-YetiRank loss this buffer is unused (the single `approx` is correct).
-    let mut learn_approx: Vec<f64> = if is_yetirank { approx.clone() } else { Vec::new() };
+    let mut learn_approx: Vec<f64> = if is_yetirank {
+        approx.clone()
+    } else {
+        Vec::new()
+    };
 
     // Boosting type (ORD-02): the Plain path below estimates every document's
     // leaf delta on the whole fold (single body/tail span). The ORDERED path
@@ -5268,8 +5278,11 @@ fn train_inner_impl<R: Runtime>(
             // `create_folds`) directly, i.e. it behaved as though the learn set were
             // never shuffled. That is the `has_time = true` behaviour, and it is why
             // this path matched upstream ONLY when `has_time` was set.
-            if need_shuffle(/* has_cat_features = */ false, params.boosting_type, params.has_time)
-            {
+            if need_shuffle(
+                /* has_cat_features = */ false,
+                params.boosting_type,
+                params.has_time,
+            ) {
                 Some(crate::create_shuffled_indices(n, params.random_seed))
             } else {
                 Some(perm)
@@ -5462,8 +5475,7 @@ fn train_inner_impl<R: Runtime>(
     // matching `cat_columns`' absolute layout; EMPTY under `SkipTest` (the
     // default) or with no eval cat columns — byte-identical to the pre-E22
     // behavior.
-    let counter_calc_skip_test =
-        matches!(params.counter_calc_method, CounterCalcMethod::SkipTest);
+    let counter_calc_skip_test = matches!(params.counter_calc_method, CounterCalcMethod::SkipTest);
     let counter_full_eval_columns: Vec<Vec<String>> = if counter_calc_skip_test {
         Vec::new()
     } else {
@@ -5524,67 +5536,64 @@ fn train_inner_impl<R: Runtime>(
     // `structure_fold_columns[fold]` is the per-candidate structure CTR column set
     // for learning fold `fold` (index 0..learning_folds). Built once (the fold
     // permutations are fixed for the run); the per-iteration loop selects among them.
-    let structure_fold_columns: Vec<Vec<crate::ctr::CtrFeatureColumn>> = if cat_learn_permutation
-        .is_some()
-    {
-        let stream = if need_shuffle {
-            crate::permutations(
-                n,
-                learning_folds_for_cycle.saturating_add(1),
-                params.random_seed,
-            )
+    let structure_fold_columns: Vec<Vec<crate::ctr::CtrFeatureColumn>> =
+        if cat_learn_permutation.is_some() {
+            let stream = if need_shuffle {
+                crate::permutations(
+                    n,
+                    learning_folds_for_cycle.saturating_add(1),
+                    params.random_seed,
+                )
+            } else {
+                Vec::new()
+            };
+            let s = if need_shuffle {
+                crate::create_shuffled_indices(n, params.random_seed)
+            } else {
+                (0..n as i32).collect()
+            };
+            let mut per_fold = Vec::with_capacity(learning_folds_for_cycle);
+            for fold in 0..learning_folds_for_cycle {
+                // fold 0: identity over the S-SHUFFLED data (`shuffle = foldIdx != 0`,
+                // learn_context.cpp:526-529, on the ShuffleLearnDataIfNeeded output)
+                // ⇒ ORIGINAL-object order = S itself.
+                // fold j>0: original-object order = [S[p] for p in stream[j]].
+                let perm: Vec<i32> = if !need_shuffle {
+                    (0..n as i32).collect()
+                } else if fold == 0 {
+                    s.clone()
+                } else {
+                    stream
+                        .get(fold)
+                        .map(|p_fold| {
+                            p_fold
+                                .iter()
+                                .enumerate()
+                                .map(|(k, &p)| s.get(p as usize).copied().unwrap_or(k as i32))
+                                .collect()
+                        })
+                        .unwrap_or_else(|| (0..n as i32).collect())
+                };
+                per_fold.push(materialize_ctr_columns_for_perm(
+                    cat_columns,
+                    &absolute_projections,
+                    &ctr_candidates,
+                    params,
+                    &perm,
+                    &target_class,
+                    ctr_border_count,
+                    &counter_full_eval_columns,
+                )?);
+            }
+            per_fold
         } else {
             Vec::new()
         };
-        let s = if need_shuffle {
-            crate::create_shuffled_indices(n, params.random_seed)
-        } else {
-            (0..n as i32).collect()
-        };
-        let mut per_fold = Vec::with_capacity(learning_folds_for_cycle);
-        for fold in 0..learning_folds_for_cycle {
-            // fold 0: identity over the S-SHUFFLED data (`shuffle = foldIdx != 0`,
-            // learn_context.cpp:526-529, on the ShuffleLearnDataIfNeeded output)
-            // ⇒ ORIGINAL-object order = S itself.
-            // fold j>0: original-object order = [S[p] for p in stream[j]].
-            let perm: Vec<i32> = if !need_shuffle {
-                (0..n as i32).collect()
-            } else if fold == 0 {
-                s.clone()
-            } else {
-                stream
-                    .get(fold)
-                    .map(|p_fold| {
-                        p_fold
-                            .iter()
-                            .enumerate()
-                            .map(|(k, &p)| s.get(p as usize).copied().unwrap_or(k as i32))
-                            .collect()
-                    })
-                    .unwrap_or_else(|| (0..n as i32).collect())
-            };
-            per_fold.push(materialize_ctr_columns_for_perm(
-                cat_columns,
-                &absolute_projections,
-                &ctr_candidates,
-                params,
-                &perm,
-                &target_class,
-                ctr_border_count,
-                &counter_full_eval_columns,
-            )?);
-        }
-        per_fold
-    } else {
-        Vec::new()
-    };
     // The iteration-0 structure columns (fold 0 = identity), kept as the default
     // `materialized_ctr_features` so the `has_ctr` gate and any non-cycling read
     // sees the same shape as before (byte-identical for learning_folds == 1).
-    let materialized_ctr_features: Vec<crate::ctr::CtrFeatureColumn> = structure_fold_columns
-        .first()
-        .cloned()
-        .unwrap_or_default();
+    let materialized_ctr_features: Vec<crate::ctr::CtrFeatureColumn> =
+        structure_fold_columns.first().cloned().unwrap_or_default();
 
     // Materialize the SECOND (LEAF-VALUE) combined-projection online CTR feature
     // column PER candidate under the AVERAGING-fold's SHUFFLED permutation
@@ -5763,8 +5772,11 @@ fn train_inner_impl<R: Runtime>(
     // production default it is the instrument-derived `[0,2,0,2,2]`. Only consulted
     // on the CTR path (where `structure_fold_columns` is non-empty); the
     // numeric/one-hot/ordered paths ignore it.
-    let struct_fold_cycle =
-        structure_fold_cycle(params.permutation_count, params.iterations, params.random_seed);
+    let struct_fold_cycle = structure_fold_cycle(
+        params.permutation_count,
+        params.iterations,
+        params.random_seed,
+    );
 
     // ---------------------------------------------------------------------------
     // GPUT-01 DEVICE GROW SEAM — per-fit all-or-nothing decision (D-10-01). Decide
@@ -6333,8 +6345,7 @@ fn train_inner_impl<R: Runtime>(
     // Poisson is drawn device-resident from its own persistent seed buffer, so the host runs
     // no per-tree sampler and consumes no draws for it — unlike every other bootstrap type,
     // whose host draw order is load-bearing for upstream parity.
-    let device_poisson =
-        device_active && matches!(params.bootstrap_type, EBootstrapType::Poisson);
+    let device_poisson = device_active && matches!(params.bootstrap_type, EBootstrapType::Poisson);
 
     // One approx per LEARNING fold (Plain CTR path — `TFold`/`UpdateLearningFold`,
     // `train.cpp:585`). Upstream's structure search does NOT read the averaging
@@ -6374,14 +6385,20 @@ fn train_inner_impl<R: Runtime>(
     // approx (`approx`, upstream's `AvrgApprox`) STAYS linear and exact — only
     // derivative computation reads the exp-domain buffers.
     let exp_ctr = !structure_fold_columns.is_empty()
-        && matches!(params.loss, cb_compute::Loss::Logloss | cb_compute::Loss::CrossEntropy)
+        && matches!(
+            params.loss,
+            cb_compute::Loss::Logloss | cb_compute::Loss::CrossEntropy
+        )
         && approx_dimension == 1;
     // The averaging fold's exp approx (`AveragingFold.BodyTailArr[0].Approx`) —
     // feeds the LEAF-VALUE derivatives. Initialized like upstream's
     // `InitApproxes` + `ExpApproxIf` (the fmath batch exp of the starting
     // approx; `fmath_expd(0) == 1` for the un-biased binclf start).
     let mut avg_exp_approx: Vec<f64> = if exp_ctr {
-        approx.iter().map(|&a| crate::fast_approx::fmath_expd(a)).collect()
+        approx
+            .iter()
+            .map(|&a| crate::fast_approx::fmath_expd(a))
+            .collect()
     } else {
         Vec::new()
     };
@@ -6489,7 +6506,11 @@ fn train_inner_impl<R: Runtime>(
                 )));
             }
 
-            trees = stored.trees.iter().map(crate::snapshot::tree_from_dto).collect();
+            trees = stored
+                .trees
+                .iter()
+                .map(crate::snapshot::tree_from_dto)
+                .collect();
             approx = stored.approx;
             rng = cb_core::TFastRng64::from_raw_state(stored.rng_raw_state, stored.rng_call_count);
             resume_from = stored.completed_iters;
@@ -6622,8 +6643,12 @@ fn train_inner_impl<R: Runtime>(
                 // At `approx_dimension == 1` with the unit weights the gate requires, the
                 // CPU's `der_obj[i] = sqrt(Σ_d weighted_der1²)` collapses to `|der1[i]|`.
                 let der_obj: Vec<f64> = if matches!(params.bootstrap_type, EBootstrapType::Mvs) {
-                    let ders =
-                        runtime.compute_gradients(&params.loss, &approx, target, approx_dimension)?;
+                    let ders = runtime.compute_gradients(
+                        &params.loss,
+                        &approx,
+                        target,
+                        approx_dimension,
+                    )?;
                     (0..n)
                         .map(|i| ders.der1.get(i).copied().unwrap_or(0.0).abs())
                         .collect()
@@ -6839,14 +6864,13 @@ fn train_inner_impl<R: Runtime>(
                         // CTR tail column `f - device_n_features` (the session
                         // appends the structure CTR columns after `float|one-hot`).
                         let col = f - device_n_features;
-                        let column =
-                            materialized_ctr_features.get(col).ok_or_else(|| {
-                                CbError::OutOfRange(format!(
-                                    "device CTR split names tail column {col}, but only {} \
+                        let column = materialized_ctr_features.get(col).ok_or_else(|| {
+                            CbError::OutOfRange(format!(
+                                "device CTR split names tail column {col}, but only {} \
                                      CTR column(s) are materialized",
-                                    materialized_ctr_features.len()
-                                ))
-                            })?;
+                                materialized_ctr_features.len()
+                            ))
+                        })?;
                         device_level_kinds.push(crate::tree::LevelKind::Ctr {
                             ctr_idx: device_ctr_splits.len(),
                             // BIN space — the training-only border
@@ -6883,9 +6907,8 @@ fn train_inner_impl<R: Runtime>(
                                 one_hot_absolute.len()
                             ))
                         })?;
-                        device_level_kinds.push(crate::tree::LevelKind::OneHot(
-                            device_one_hot_splits.len(),
-                        ));
+                        device_level_kinds
+                            .push(crate::tree::LevelKind::OneHot(device_one_hot_splits.len()));
                         device_one_hot_splits.push(crate::tree::OneHotSplit {
                             feature: absolute,
                             value: bin_id,
@@ -6905,8 +6928,7 @@ fn train_inner_impl<R: Runtime>(
                             ))
                         })?;
                     if device_mixed_kinds {
-                        device_level_kinds
-                            .push(crate::tree::LevelKind::Float(device_splits.len()));
+                        device_level_kinds.push(crate::tree::LevelKind::Float(device_splits.len()));
                     }
                     device_splits.push(Split { feature: f, border });
                 }
@@ -7083,7 +7105,12 @@ fn train_inner_impl<R: Runtime>(
                             region_directions: Vec::new(),
                             region_one_hot: Vec::new(),
                         };
-                        assign_leaf_over_ctr_columns(&matrix, &averaging_ctr_features, &grown_like, n)
+                        assign_leaf_over_ctr_columns(
+                            &matrix,
+                            &averaging_ctr_features,
+                            &grown_like,
+                            n,
+                        )
                     } else {
                         // Pure per-object walk (reads only resolved split columns) —
                         // parallel over objects, deterministic per index (this walk runs
@@ -7094,9 +7121,9 @@ fn train_inner_impl<R: Runtime>(
                                 let mut leaf = 0usize;
                                 for (l, col) in level_cols.iter().enumerate() {
                                     let passes = match col {
-                                        DeviceLevelCol::Float(values, border) => values
-                                            .get(obj)
-                                            .is_some_and(|&v| f64::from(v) > *border),
+                                        DeviceLevelCol::Float(values, border) => {
+                                            values.get(obj).is_some_and(|&v| f64::from(v) > *border)
+                                        }
                                         DeviceLevelCol::OneHot(bins, value) => {
                                             bins.get(obj).is_some_and(|&b| b == *value)
                                         }
@@ -7182,7 +7209,10 @@ fn train_inner_impl<R: Runtime>(
                         .map_or(true, |&(ld, rd)| ld == 0 && rd == 0);
                     if is_leaf {
                         // Inert placeholder split for a terminal node (never routes).
-                        device_splits.push(Split { feature: 0, border: 0.0 });
+                        device_splits.push(Split {
+                            feature: 0,
+                            border: 0.0,
+                        });
                         continue;
                     }
                     let f = feature as usize;
@@ -7325,7 +7355,9 @@ fn train_inner_impl<R: Runtime>(
         //    per-tree main-RNG consumption (structure draw + split-search Rsm/normal
         //    draws + the two recalc seeds) draw-for-draw, so the sampled competitors
         //    match the catboost fixture from tree 0 onward.
-        let yetirank_tree_seeds = yetirank_seeder.as_mut().map(crate::YetiRankTreeSeeder::next_tree);
+        let yetirank_tree_seeds = yetirank_seeder
+            .as_mut()
+            .map(crate::YetiRankTreeSeeder::next_tree);
 
         // StochasticRank per-tree recalc seeds (D-07, 06.3-18). Advance the persistent
         // context RNG once for THIS tree (the SAME draw sequence as YetiRank), then
@@ -7334,8 +7366,9 @@ fn train_inner_impl<R: Runtime>(
         // gradient + split scoring), `recalc_seeds[2]` is the LEAF-VALUE recalc base
         // (drives the AveragingFold leaf-value re-estimation). The grouped der applies
         // the `+ group_index` per-group offset internally (`error_functions.h:1257`).
-        let stochasticrank_tree_seeds =
-            stochasticrank_seeder.as_mut().map(crate::YetiRankTreeSeeder::next_tree);
+        let stochasticrank_tree_seeds = stochasticrank_seeder
+            .as_mut()
+            .map(crate::YetiRankTreeSeeder::next_tree);
         let stochasticrank_deriv_seed = stochasticrank_tree_seeds
             .as_ref()
             .map_or(params.random_seed, |s| s.recalc_seeds[0]);
@@ -7344,8 +7377,7 @@ fn train_inner_impl<R: Runtime>(
             .map_or(params.random_seed, |s| s.recalc_seeds[2]);
 
         if is_yetirank {
-            if let (Some(spans), Some(seeds)) =
-                (group_spans.as_mut(), yetirank_tree_seeds.as_ref())
+            if let (Some(spans), Some(seeds)) = (group_spans.as_mut(), yetirank_tree_seeds.as_ref())
             {
                 for (gi, span) in spans.iter_mut().enumerate() {
                     if let Some((begin, end, weight, relevs)) = yetirank_groups.get(gi) {
@@ -7411,8 +7443,14 @@ fn train_inner_impl<R: Runtime>(
             // just re-sampled above; every other grouped loss uses the single
             // `approx` (byte-identical, `is_yetirank` false).
             let grad_approx: &[f64] = if is_yetirank { &learn_approx } else { &approx };
-            let per_group =
-                runtime.compute_gradients_grouped(&params.loss, grad_approx, target, &weights, spans, stochasticrank_deriv_seed)?;
+            let per_group = runtime.compute_gradients_grouped(
+                &params.loss,
+                grad_approx,
+                target,
+                &weights,
+                spans,
+                stochasticrank_deriv_seed,
+            )?;
             let mut der1 = Vec::with_capacity(n);
             let mut der2 = Vec::with_capacity(n);
             for g in &per_group {
@@ -7531,8 +7569,9 @@ fn train_inner_impl<R: Runtime>(
                 })
                 .collect()
         });
-        let search_weighted_der1: &[f64] =
-            search_weighted_der1_owned.as_deref().unwrap_or(&weighted_der1);
+        let search_weighted_der1: &[f64] = search_weighted_der1_owned
+            .as_deref()
+            .unwrap_or(&weighted_der1);
 
         // ORD-APPROX: each body/tail segment's split-scoring derivatives, taken from
         // ITS OWN ordered approximant (upstream `bt.WeightedDerivatives`). At
@@ -7544,8 +7583,12 @@ fn train_inner_impl<R: Runtime>(
         } else {
             let mut per_seg = Vec::with_capacity(ordered_segments.len());
             for seg_approx in &ordered_seg_approx {
-                let ders =
-                    runtime.compute_gradients(&params.loss, seg_approx, target, approx_dimension)?;
+                let ders = runtime.compute_gradients(
+                    &params.loss,
+                    seg_approx,
+                    target,
+                    approx_dimension,
+                )?;
                 per_seg.push(
                     ders.der1
                         .iter()
@@ -7873,128 +7916,130 @@ fn train_inner_impl<R: Runtime>(
             // SymmetricTree: the literal existing oblivious grower chain, UNCHANGED
             // (Region now has its own arm above — GPUT-18).
             EGrowPolicy::SymmetricTree => {
-            if is_pairwise_scoring(&params.loss) {
-            // PAIRWISE SPLIT-SCORING (LOSS-04, Plan 06.3-16): `*Pairwise` losses
-            // (`IsPairwiseScoring`) score candidate splits through upstream's
-            // dedicated `TPairwiseScoreCalcer` / `CalculatePairwiseScore`
-            // (`greedy_tensor_search.cpp:680-690`), NOT the pointwise L2/Cosine
-            // der histogram. Wire the Plan 06.3-15 cb-compute scorer into the
-            // greedy oblivious level search over the CURRENT leaf assignment + the
-            // per-tree global competitor pairs (`group_spans`). `*Pairwise` forces
-            // `boosting_type = Plain` + the corpus is float-only, so this is
-            // mutually exclusive with the CTR / Ordered paths (no perturbation /
-            // bootstrap draws). The der1 fed here is `weighted_der1` — for a
-            // pairwise loss `group_spans.is_some()` so `weighted_der1 == ders.der1`
-            // (the grouped der1 with the pair weight already folded), the SAME
-            // buffer the pairwise LEAF path consumes (`pairwise_leaves.rs`).
-            //
-            // `l2_diag_reg = params.l2_leaf_reg` is the RAW l2 (NOT the
-            // sumAllWeights-scaled `scaled_l2`): `scoring.cpp:809,844` passes
-            // `ObliviousTreeOptions->L2Reg` UNSCALED to `CalculatePairwiseScore`,
-            // matching the pairwise leaf path. `pairwise_bucket_weight_prior_reg =
-            // PairwiseNonDiagReg` (`bayesian_matrix_reg`, default 0.1).
-            let spans = group_spans.as_deref().unwrap_or(&[]);
-            greedy_tensor_search_oblivious_pairwise(
-                &matrix,
-                &weighted_der1,
-                spans,
-                params.l2_leaf_reg,
-                PAIRWISE_NON_DIAG_REG_DEFAULT,
-                params.depth,
-                n,
-            )?
-        } else if has_ctr {
-            // ORD-05 STRUCTURE: score the SELECTED-fold CTR columns into the
-            // oblivious search alongside float candidates (shared score, strict
-            // first-wins, forward-bit leaf index). At random_strength=0 +
-            // bootstrap_type=No there are no perturbation/bootstrap draws, so the
-            // FULL (un-masked) `weighted_der1` / `weights` drive scoring. The
-            // returned `grown.leaf_of` is the STRUCTURE partition; the leaf VALUES
-            // are reassigned over the averaging-fold columns below.
-            greedy_tensor_search_oblivious_with_ctr(
-                &matrix,
-                iter_ctr_features,
-                ctr_border_count,
-                // FOLD-APPROX SEMANTICS: the structure search consumes the TAKEN
-                // learning fold's derivatives (`search_weighted_der1`), sampled/
-                // masked exactly like the float arm (`score_weighted_der1` is
-                // built FROM the search der above). At bootstrap_type=No +
-                // random_strength=0 — every committed CTR fixture — the mask is
-                // an element-wise no-op, so this equals the fold der verbatim.
-                &score_weighted_der1,
-                &score_weights,
-                scaled_l2,
-                params.depth,
-                n,
-                // model_size_reg cat-feature weight (GetCatFeatureWeight): the
-                // default 0.5 down-weights high-cardinality (combination) CTR
-                // candidates so a new {0,1} combination does not out-score a second
-                // border on an already-used {0} simple CTR on a thin margin.
-                //
-                // Reads the PARAM now; this used to be pinned to the default, which
-                // made `model_size_reg` implemented-but-unreachable.
-                params.extra.model_size_reg,
-                params.score_function,
-                &cat_eligible_buckets,
-                &used_ctr_splits,
-            )?
-        } else {
-            match ordered_learning_perm.as_deref() {
-                // ORDERED (ORD-02): grow the tree STRUCTURE via the 05-08 ordered
-                // per-segment split-scoring subsystem over the learning fold's
-                // BodyTailArr. At random_strength=0 + bootstrap_type=No there are no
-                // perturbation/bootstrap draws, so the ordered split score consumes
-                // the FULL (un-masked) `weighted_der1` / `weights` in learning-fold
-                // object order; the function derives the body/tail segments +
-                // per-segment body sum-weights internally from `fold_len_multiplier`
-                // (fold.rs, 05-03). `leaf_of` is object-order (Plain-identical) so
-                // the SAME averaging-fold leaf-value path below applies.
-                Some(learning_perm) => greedy_tensor_search_oblivious_ordered(
-                    &matrix,
-                    &ordered_seg_weighted_der1,
-                    &weights,
-                    learning_perm,
-                    params.l2_leaf_reg,
-                    params.fold_len_multiplier,
-                    params.depth,
-                    n,
-                )?,
-                // PLAIN: the perturbed whole-fold search over the
-                // sampled/sample-weighted histogram. FEAT-04 penalties are threaded
-                // in via the `FeaturePenalties` context — multiplicative
-                // `feature_weights` on the candidate gain + subtractive
-                // `first_feature_use_penalties` / `per_object_feature_penalties`
-                // (× `penalties_coefficient`) while a feature is globally unused
-                // (RESEARCH Pitfall 6; the per-object term uses the whole-fold doc
-                // count `n`). With all penalty vectors empty the context is `None`
-                // and the search is byte-identical to the pre-6.6 path (D-6.6-05).
-                None => {
-                    let pen = if penalties_active {
-                        Some(crate::tree::FeaturePenalties {
-                            feature_weights: &params.feature_weights,
-                            first_feature_use_penalties: &params.first_feature_use_penalties,
-                            per_object_feature_penalties: &params.per_object_feature_penalties,
-                            penalties_coefficient: params.penalties_coefficient,
-                            used_features: &used_features,
-                            doc_count: n,
-                        })
-                    } else {
-                        None
-                    };
-                    greedy_tensor_search_oblivious_perturbed(
+                if is_pairwise_scoring(&params.loss) {
+                    // PAIRWISE SPLIT-SCORING (LOSS-04, Plan 06.3-16): `*Pairwise` losses
+                    // (`IsPairwiseScoring`) score candidate splits through upstream's
+                    // dedicated `TPairwiseScoreCalcer` / `CalculatePairwiseScore`
+                    // (`greedy_tensor_search.cpp:680-690`), NOT the pointwise L2/Cosine
+                    // der histogram. Wire the Plan 06.3-15 cb-compute scorer into the
+                    // greedy oblivious level search over the CURRENT leaf assignment + the
+                    // per-tree global competitor pairs (`group_spans`). `*Pairwise` forces
+                    // `boosting_type = Plain` + the corpus is float-only, so this is
+                    // mutually exclusive with the CTR / Ordered paths (no perturbation /
+                    // bootstrap draws). The der1 fed here is `weighted_der1` — for a
+                    // pairwise loss `group_spans.is_some()` so `weighted_der1 == ders.der1`
+                    // (the grouped der1 with the pair weight already folded), the SAME
+                    // buffer the pairwise LEAF path consumes (`pairwise_leaves.rs`).
+                    //
+                    // `l2_diag_reg = params.l2_leaf_reg` is the RAW l2 (NOT the
+                    // sumAllWeights-scaled `scaled_l2`): `scoring.cpp:809,844` passes
+                    // `ObliviousTreeOptions->L2Reg` UNSCALED to `CalculatePairwiseScore`,
+                    // matching the pairwise leaf path. `pairwise_bucket_weight_prior_reg =
+                    // PairwiseNonDiagReg` (`bayesian_matrix_reg`, default 0.1).
+                    let spans = group_spans.as_deref().unwrap_or(&[]);
+                    greedy_tensor_search_oblivious_pairwise(
                         &matrix,
+                        &weighted_der1,
+                        spans,
+                        params.l2_leaf_reg,
+                        PAIRWISE_NON_DIAG_REG_DEFAULT,
+                        params.depth,
+                        n,
+                    )?
+                } else if has_ctr {
+                    // ORD-05 STRUCTURE: score the SELECTED-fold CTR columns into the
+                    // oblivious search alongside float candidates (shared score, strict
+                    // first-wins, forward-bit leaf index). At random_strength=0 +
+                    // bootstrap_type=No there are no perturbation/bootstrap draws, so the
+                    // FULL (un-masked) `weighted_der1` / `weights` drive scoring. The
+                    // returned `grown.leaf_of` is the STRUCTURE partition; the leaf VALUES
+                    // are reassigned over the averaging-fold columns below.
+                    greedy_tensor_search_oblivious_with_ctr(
+                        &matrix,
+                        iter_ctr_features,
+                        ctr_border_count,
+                        // FOLD-APPROX SEMANTICS: the structure search consumes the TAKEN
+                        // learning fold's derivatives (`search_weighted_der1`), sampled/
+                        // masked exactly like the float arm (`score_weighted_der1` is
+                        // built FROM the search der above). At bootstrap_type=No +
+                        // random_strength=0 — every committed CTR fixture — the mask is
+                        // an element-wise no-op, so this equals the fold der verbatim.
                         &score_weighted_der1,
                         &score_weights,
                         scaled_l2,
                         params.depth,
                         n,
-                        perturb,
+                        // model_size_reg cat-feature weight (GetCatFeatureWeight): the
+                        // default 0.5 down-weights high-cardinality (combination) CTR
+                        // candidates so a new {0,1} combination does not out-score a second
+                        // border on an already-used {0} simple CTR on a thin margin.
+                        //
+                        // Reads the PARAM now; this used to be pinned to the default, which
+                        // made `model_size_reg` implemented-but-unreachable.
+                        params.extra.model_size_reg,
                         params.score_function,
-                        pen.as_ref(),
+                        &cat_eligible_buckets,
+                        &used_ctr_splits,
                     )?
+                } else {
+                    match ordered_learning_perm.as_deref() {
+                        // ORDERED (ORD-02): grow the tree STRUCTURE via the 05-08 ordered
+                        // per-segment split-scoring subsystem over the learning fold's
+                        // BodyTailArr. At random_strength=0 + bootstrap_type=No there are no
+                        // perturbation/bootstrap draws, so the ordered split score consumes
+                        // the FULL (un-masked) `weighted_der1` / `weights` in learning-fold
+                        // object order; the function derives the body/tail segments +
+                        // per-segment body sum-weights internally from `fold_len_multiplier`
+                        // (fold.rs, 05-03). `leaf_of` is object-order (Plain-identical) so
+                        // the SAME averaging-fold leaf-value path below applies.
+                        Some(learning_perm) => greedy_tensor_search_oblivious_ordered(
+                            &matrix,
+                            &ordered_seg_weighted_der1,
+                            &weights,
+                            learning_perm,
+                            params.l2_leaf_reg,
+                            params.fold_len_multiplier,
+                            params.depth,
+                            n,
+                        )?,
+                        // PLAIN: the perturbed whole-fold search over the
+                        // sampled/sample-weighted histogram. FEAT-04 penalties are threaded
+                        // in via the `FeaturePenalties` context — multiplicative
+                        // `feature_weights` on the candidate gain + subtractive
+                        // `first_feature_use_penalties` / `per_object_feature_penalties`
+                        // (× `penalties_coefficient`) while a feature is globally unused
+                        // (RESEARCH Pitfall 6; the per-object term uses the whole-fold doc
+                        // count `n`). With all penalty vectors empty the context is `None`
+                        // and the search is byte-identical to the pre-6.6 path (D-6.6-05).
+                        None => {
+                            let pen = if penalties_active {
+                                Some(crate::tree::FeaturePenalties {
+                                    feature_weights: &params.feature_weights,
+                                    first_feature_use_penalties: &params
+                                        .first_feature_use_penalties,
+                                    per_object_feature_penalties: &params
+                                        .per_object_feature_penalties,
+                                    penalties_coefficient: params.penalties_coefficient,
+                                    used_features: &used_features,
+                                    doc_count: n,
+                                })
+                            } else {
+                                None
+                            };
+                            greedy_tensor_search_oblivious_perturbed(
+                                &matrix,
+                                &score_weighted_der1,
+                                &score_weights,
+                                scaled_l2,
+                                params.depth,
+                                n,
+                                perturb,
+                                params.score_function,
+                                pen.as_ref(),
+                            )?
+                        }
+                    }
                 }
-            }
-            }
             }
         };
 
@@ -8191,7 +8236,11 @@ fn train_inner_impl<R: Runtime>(
         } else {
             &ders.der2
         };
-        let lv_eff_weights: &[f64] = if is_yetirank { &lv_eff_weights } else { &eff_weights };
+        let lv_eff_weights: &[f64] = if is_yetirank {
+            &lv_eff_weights
+        } else {
+            &eff_weights
+        };
 
         // LEAF-VALUE leaf_of (research Q1/Q3 #3, train.cpp:130
         // BuildIndices(AveragingFold)). On the CTR path, the per-object leaf indices
@@ -8281,7 +8330,11 @@ fn train_inner_impl<R: Runtime>(
             // folded); the `spans[*].competitors` were re-sampled with the leaf-value
             // seeds above. PairLogit{,Pairwise} (non-YetiRank) reuse `ders.der1`
             // (byte-identical — `is_yetirank` is false, D-04).
-            let pairwise_der1: &[f64] = if is_yetirank { lv_weighted_der1 } else { &ders.der1 };
+            let pairwise_der1: &[f64] = if is_yetirank {
+                lv_weighted_der1
+            } else {
+                &ders.der1
+            };
             let deltas = crate::pairwise_leaves::compute_pairwise_leaf_deltas(
                 spans,
                 &leaf_value_leaf_of,
@@ -8491,10 +8544,8 @@ fn train_inner_impl<R: Runtime>(
                 let leaf_deltas = if params.monotone_constraints.is_empty() {
                     leaf_deltas
                 } else {
-                    let tree_monotone = tree_monotone_constraints(
-                        &grown.splits,
-                        &params.monotone_constraints,
-                    );
+                    let tree_monotone =
+                        tree_monotone_constraints(&grown.splits, &params.monotone_constraints);
                     if tree_monotone.iter().all(|&c| c == 0) {
                         leaf_deltas
                     } else {
@@ -8589,7 +8640,8 @@ fn train_inner_impl<R: Runtime>(
         // is why the Plain path and every leaf-value oracle are untouched.
         if !ordered_segments.is_empty() {
             if let Some(learning_perm) = ordered_learning_perm.as_deref() {
-                let seg_bsw = crate::fold::body_sum_weights(n, params.fold_len_multiplier, &weights);
+                let seg_bsw =
+                    crate::fold::body_sum_weights(n, params.fold_len_multiplier, &weights);
                 for (idx, &(body_finish, tail_finish)) in ordered_segments.iter().enumerate() {
                     let bsw = seg_bsw.get(idx).copied().unwrap_or(0.0);
                     let scaled_l2 = cb_compute::scale_l2_reg(params.l2_leaf_reg, bsw, body_finish);
@@ -8701,7 +8753,8 @@ fn train_inner_impl<R: Runtime>(
                     })
                     .collect();
                 let fold_leaf_weights = accumulate_leaf_weights(&fold_leaf_of, &weights, n_leaves);
-                let mut fold_leaf_values: Vec<f64> = Vec::with_capacity(approx_dimension * n_leaves);
+                let mut fold_leaf_values: Vec<f64> =
+                    Vec::with_capacity(approx_dimension * n_leaves);
                 for d in 0..approx_dimension {
                     let der1_d = fold_weighted_der1.get(d * n..(d + 1) * n).unwrap_or(&[]);
                     let der2_d = fold_ders.der2.get(d * n..(d + 1) * n).unwrap_or(&[]);
@@ -8792,8 +8845,7 @@ fn train_inner_impl<R: Runtime>(
         // Done AFTER the averaging-fold `approx` update so the staged/model output is
         // unaffected; only the next tree's gradient reads `learn_approx`.
         if is_yetirank {
-            if let (Some(spans), Some(seeds)) =
-                (group_spans.as_mut(), yetirank_tree_seeds.as_ref())
+            if let (Some(spans), Some(seeds)) = (group_spans.as_mut(), yetirank_tree_seeds.as_ref())
             {
                 for (gi, span) in spans.iter_mut().enumerate() {
                     if let Some((begin, end, weight, relevs)) = yetirank_groups.get(gi) {

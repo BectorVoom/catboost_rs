@@ -34,7 +34,12 @@
 //! tree-prediction parity follow-up (Phase 4/5, with the model predict path).
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -59,7 +64,8 @@ fn fixture(rel: &str) -> PathBuf {
 
 /// Load a 2-D `.npy` matrix as per-feature `f32` SoA columns.
 fn load_columns(rel: &str) -> Vec<Vec<f32>> {
-    let x: Array2<f64> = read_npy(fixture(rel)).unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
+    let x: Array2<f64> =
+        read_npy(fixture(rel)).unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
     (0..x.ncols())
         .map(|fi| x.column(fi).iter().map(|&v| v as f32).collect())
         .collect()
@@ -94,9 +100,13 @@ fn load_overfit_config(scenario: &str) -> OverfitConfig {
         od_type,
         od_pval: json["od_pval"].as_f64().expect("od_pval f64"),
         od_wait: json["od_wait"].as_u64().expect("od_wait u64") as usize,
-        use_best_model: json["use_best_model"].as_bool().expect("use_best_model bool"),
+        use_best_model: json["use_best_model"]
+            .as_bool()
+            .expect("use_best_model bool"),
         tree_count: json["tree_count_"].as_u64().expect("tree_count_ u64") as usize,
-        best_iteration: json["best_iteration_"].as_u64().expect("best_iteration_ u64") as usize,
+        best_iteration: json["best_iteration_"]
+            .as_u64()
+            .expect("best_iteration_ u64") as usize,
     }
 }
 

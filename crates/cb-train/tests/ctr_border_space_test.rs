@@ -28,7 +28,12 @@
 //! The eleven existing CTR oracles are green by DATA-DEPENDENT COINCIDENCE: none
 //! of their documents happens to land exactly on a chosen border. They are a
 //! non-regression gate only and cannot prove this defect fixed.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::EScoreFunction;
 use cb_data::stringify_int_category;
@@ -113,7 +118,9 @@ fn materialize_and_grow() -> (cb_train::CtrFeatureColumn, Vec<f64>, f64, f64) {
 
     let (values, borders) = uninformative_float_matrix(n);
     let matrix = FeatureMatrix::new(&values, &borders);
-    let der1: Vec<f64> = (0..n).map(|i| if i % 2 == 0 { 1.0 } else { -1.0 }).collect();
+    let der1: Vec<f64> = (0..n)
+        .map(|i| if i % 2 == 0 { 1.0 } else { -1.0 })
+        .collect();
     let weight = vec![1.0_f64; n];
 
     let grown = greedy_tensor_search_oblivious_with_ctr(

@@ -19,7 +19,12 @@
 //! `#[test]` / `.unwrap()` / indexing lives here.
 
 #![cfg(not(feature = "wgpu"))]
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use crate::gpu_runtime::der_seams::{launch_der_param_resident, DerParamKernel};
 use crate::gpu_runtime::{read_part_stats_f64, upload_channel_floats};
@@ -148,7 +153,11 @@ fn resident_quantile_der_empty_input_is_a_zero_length_handle() {
     // production empty path short-circuits before any read for the same reason, so the
     // observable contract here is "returns Ok without launching", which is what is
     // asserted. The handle's own size is the second half of that contract.
-    assert_eq!(out.size(), 0, "an empty input must yield a zero-length handle");
+    assert_eq!(
+        out.size(),
+        0,
+        "an empty input must yield a zero-length handle"
+    );
 }
 
 /// A malformed `params` slice is a typed error, never a silently defaulted parameter — a

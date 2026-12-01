@@ -17,7 +17,12 @@
 //! parity) lives in `cb-compute/tests/custom_objective_test.rs`; this test owns
 //! the END-TO-END training dispatch (which needs the `cb-backend` train loop that
 //! `cb-compute` cannot depend on, D-03).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -193,7 +198,9 @@ fn custom_objective_reproduces_cross_entropy_oracle() {
         &model_json.split_borders(),
         &model.split_borders(),
     )
-    .unwrap_or_else(|e| panic!("custom-objective splits diverged from cross_entropy oracle: {e:?}"));
+    .unwrap_or_else(|e| {
+        panic!("custom-objective splits diverged from cross_entropy oracle: {e:?}")
+    });
 
     compare_stage(
         Stage::LeafValues,
@@ -204,8 +211,7 @@ fn custom_objective_reproduces_cross_entropy_oracle() {
         panic!("custom-objective leaf values diverged from cross_entropy oracle: {e:?}")
     });
 
-    let expected_staged =
-        load_f64_vec(&fixture("loss_extra/cross_entropy/staged.npy")).unwrap();
+    let expected_staged = load_f64_vec(&fixture("loss_extra/cross_entropy/staged.npy")).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged).unwrap_or_else(|e| {
         panic!("custom-objective staged approx diverged from cross_entropy oracle: {e:?}")
     });
@@ -228,6 +234,7 @@ fn custom_objective_matches_builtin_cross_entropy() {
         &custom_model.leaf_values(),
     )
     .unwrap_or_else(|e| panic!("custom vs built-in CrossEntropy leaf values diverged: {e:?}"));
-    compare_stage(Stage::StagedApprox, &builtin_staged, &custom_staged)
-        .unwrap_or_else(|e| panic!("custom vs built-in CrossEntropy staged approx diverged: {e:?}"));
+    compare_stage(Stage::StagedApprox, &builtin_staged, &custom_staged).unwrap_or_else(|e| {
+        panic!("custom vs built-in CrossEntropy staged approx diverged: {e:?}")
+    });
 }

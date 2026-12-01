@@ -17,8 +17,8 @@ use crate::estimator::{
     r2_score, resolve_cat_features, scoring_data_to_pool, EstimatorBase,
 };
 use crate::params::{
-    validate_no_classifier_only_params,
-    make_builder, validate_eval_set_only_params, validate_params, EVAL_SET_REMEDY_FIT,
+    make_builder, validate_eval_set_only_params, validate_no_classifier_only_params,
+    validate_params, EVAL_SET_REMEDY_FIT,
 };
 
 /// CatBoost-mirror regressor (sklearn-compatible). Plan 08-01 implements the
@@ -222,11 +222,7 @@ impl CatBoostRegressor {
     /// # Errors
     /// Propagates any failure building the params dict.
     #[pyo3(signature = (deep = None))]
-    fn get_params<'py>(
-        &self,
-        py: Python<'py>,
-        deep: Option<bool>,
-    ) -> PyResult<Bound<'py, PyDict>> {
+    fn get_params<'py>(&self, py: Python<'py>, deep: Option<bool>) -> PyResult<Bound<'py, PyDict>> {
         self.base.get_params(py, deep)
     }
 
@@ -332,8 +328,8 @@ pub(crate) fn sum_models(
             })
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let merged = catboost_rs::Model::sum_models(&inner_models, weights.as_deref())
-        .map_err(PyCbError)?;
+    let merged =
+        catboost_rs::Model::sum_models(&inner_models, weights.as_deref()).map_err(PyCbError)?;
     Ok(CatBoostRegressor {
         base: EstimatorBase::from_model(merged),
     })
@@ -346,7 +342,9 @@ pub(crate) fn sum_models(
 /// [`CatBoostValueError`] if `y` is not a C-contiguous 1-D float32 array.
 pub(crate) fn y_to_vec(y: &Bound<'_, PyAny>) -> PyResult<Vec<f64>> {
     let arr: PyReadonlyArray1<f32> = y.extract().map_err(|_| {
-        CatBoostValueError::new_err("y must be a 1-D float32 NumPy array; pass `y.astype(np.float32)`")
+        CatBoostValueError::new_err(
+            "y must be a 1-D float32 NumPy array; pass `y.astype(np.float32)`",
+        )
     })?;
     Ok(arr.as_array().iter().map(|&v| f64::from(v)).collect())
 }

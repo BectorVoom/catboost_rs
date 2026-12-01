@@ -67,7 +67,16 @@ fn counter_missing_bucket_uses_denominator_empty_path() {
 
 #[test]
 fn calc_inference_guards_zero_denominator() {
-    let v = calc_inference(0.0, 0.0, Prior { num: 0.0, denom: 0.0 }, 0.0, 1.0);
+    let v = calc_inference(
+        0.0,
+        0.0,
+        Prior {
+            num: 0.0,
+            denom: 0.0,
+        },
+        0.0,
+        1.0,
+    );
     assert!(v.is_finite() && (v - 0.0).abs() < 1e-12);
 }
 
@@ -223,8 +232,14 @@ fn encode_ctr_model_parts_round_trips_a_mean_table() {
         !t.mean.is_empty(),
         "anti-vacuity: an empty mean vector would round-trip trivially"
     );
-    assert_eq!(t.mean, original_mean, "the (f32, i64) pairs must survive exactly");
-    assert!(t.int_counts.is_empty(), "a mean table carries no int_counts");
+    assert_eq!(
+        t.mean, original_mean,
+        "the (f32, i64) pairs must survive exactly"
+    );
+    assert!(
+        t.int_counts.is_empty(),
+        "a mean table carries no int_counts"
+    );
 }
 
 #[test]

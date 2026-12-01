@@ -136,7 +136,9 @@ fn float_and_one_hot_candidates_tie_breaks_to_float() {
         },
     ];
     assert_eq!(
-        select_best(&candidates).expect("a winner exists").to_split(),
+        select_best(&candidates)
+            .expect("a winner exists")
+            .to_split(),
         AnySplit::OneHot(OneHotSplit {
             feature: 0,
             value: 3
@@ -158,7 +160,9 @@ fn float_and_one_hot_candidates_tie_breaks_to_float() {
         },
     ];
     assert_eq!(
-        select_best(&candidates).expect("a winner exists").to_split(),
+        select_best(&candidates)
+            .expect("a winner exists")
+            .to_split(),
         AnySplit::OneHot(OneHotSplit {
             feature: 0,
             value: 1

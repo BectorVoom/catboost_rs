@@ -109,7 +109,8 @@ pub fn bag_of_words_compute(text: &TText, active_feature_ids: &[u32]) -> CbResul
         // (`bow.cpp:13-19`). Present iff the cursor sits on a token equal to the
         // active id (the `< active` ones were skipped above; a `> active` token —
         // or running off the end — means the active token is absent).
-        let present = matches!(pairs.get(text_cursor), Some(pair) if pair.token == active_feature_id);
+        let present =
+            matches!(pairs.get(text_cursor), Some(pair) if pair.token == active_feature_id);
         out.push(if present { 1.0 } else { 0.0 });
     }
 
@@ -347,7 +348,11 @@ pub fn naive_bayes_compute(state: &NaiveBayesState, text: &TText) -> CbResult<Ve
             ));
         };
         log_probs.push(naive_bayes_log_prob(
-            state, freq, docs as f64, tokens as f64, text,
+            state,
+            freq,
+            docs as f64,
+            tokens as f64,
+            text,
         ));
     }
 
@@ -548,7 +553,11 @@ pub fn bm25_compute(state: &Bm25State, text: &TText) -> CbResult<Vec<f64>> {
             .unwrap_or_else(|| {
                 // Defensive: recompute if the precomputed table is short (never in
                 // practice — it is sized numClasses+1). Keeps the library panic-free.
-                calc_truncated_inv_class_freq(state.num_classes, non_zero_count, state.truncate_border)
+                calc_truncated_inv_class_freq(
+                    state.num_classes,
+                    non_zero_count,
+                    state.truncate_border,
+                )
             });
         for clazz in 0..state.num_classes {
             let tf = term_freq_in_class.get(clazz).copied().unwrap_or(0) as f64;

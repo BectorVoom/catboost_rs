@@ -109,7 +109,9 @@ fn max_divergence(device: &[f64], baseline: &[f64]) -> (f64, f64) {
 fn read_best_splits(h: cubecl::server::Handle) -> Vec<BestSplit> {
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let bytes = client.read_one(h).expect("best-split handle read-back failed");
+    let bytes = client
+        .read_one(h)
+        .expect("best-split handle read-back failed");
     bytemuck::cast_slice::<u8, BestSplit>(&bytes).to_vec()
 }
 
@@ -220,7 +222,11 @@ fn host_reference_scores(
 /// so the device lowest-index tie-break must agree. Returns the winning `(feature, bin)`
 /// pair, or `None` if there are no candidates. `MINIMAL_SCORE` is `f64::NEG_INFINITY`
 /// (the `tree.rs` sentinel any finite score beats).
-fn reference_best_split(scores: &[f64], n_bins: usize, n_features: usize) -> Option<(usize, usize)> {
+fn reference_best_split(
+    scores: &[f64],
+    n_bins: usize,
+    n_features: usize,
+) -> Option<(usize, usize)> {
     let mut best_score = f64::NEG_INFINITY;
     let mut winner: Option<(usize, usize)> = None;
     for feature in 0..n_features {
@@ -246,7 +252,10 @@ fn reference_best_split(scores: &[f64], n_bins: usize, n_features: usize) -> Opt
     winner
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn score_l2_matches_cpu_oracle() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -268,12 +277,25 @@ fn score_l2_matches_cpu_oracle() {
         let (der1, weight, cindex, indices) = make_score_fixture(0, n_features, n_bins);
         let scaled_l2 = scale_l2_reg(l2, 0.0, 0);
         let res = launch_find_optimal_split_pointwise(
-            &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2, SCORE_FN_L2,
+            &der1,
+            &weight,
+            &cindex,
+            &indices,
+            n_bins,
+            n_features,
+            scaled_l2,
+            SCORE_FN_L2,
         );
-        assert!(res.is_ok(), "empty score/split must construct without faulting");
+        assert!(
+            res.is_ok(),
+            "empty score/split must construct without faulting"
+        );
         let (best, dev_scores) = res.unwrap();
         assert!(best.is_none(), "empty input must yield no best split");
-        assert!(dev_scores.is_empty(), "empty input must yield no per-candidate scores");
+        assert!(
+            dev_scores.is_empty(),
+            "empty input must yield no per-candidate scores"
+        );
     }
 
     for &n in &[1usize, 37usize, 10_000usize] {
@@ -284,7 +306,14 @@ fn score_l2_matches_cpu_oracle() {
         let total_w: f64 = sum_f64(&weight);
         let scaled_l2 = scale_l2_reg(l2, total_w, n);
         let (_best, dev_scores) = launch_find_optimal_split_pointwise(
-            &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2, SCORE_FN_L2,
+            &der1,
+            &weight,
+            &cindex,
+            &indices,
+            n_bins,
+            n_features,
+            scaled_l2,
+            SCORE_FN_L2,
         )
         .unwrap();
         let baseline = host_reference_scores(
@@ -306,7 +335,10 @@ fn score_l2_matches_cpu_oracle() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn argmin_clear_margin_matches_select_best_candidate() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -324,7 +356,14 @@ fn argmin_clear_margin_matches_select_best_candidate() {
         let total_w: f64 = sum_f64(&weight);
         let scaled_l2 = scale_l2_reg(l2, total_w, n);
         let (best, dev_scores) = launch_find_optimal_split_pointwise(
-            &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2, SCORE_FN_L2,
+            &der1,
+            &weight,
+            &cindex,
+            &indices,
+            n_bins,
+            n_features,
+            scaled_l2,
+            SCORE_FN_L2,
         )
         .unwrap();
         let baseline_scores = host_reference_scores(
@@ -353,7 +392,10 @@ fn argmin_clear_margin_matches_select_best_candidate() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn argmin_lowest_index_tie_break_matches_select_best_candidate() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -386,11 +428,19 @@ fn argmin_lowest_index_tie_break_matches_select_best_candidate() {
     let scaled_l2 = scale_l2_reg(l2, total_w, n);
 
     let (best, dev_scores) = launch_find_optimal_split_pointwise(
-        &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2, SCORE_FN_L2,
+        &der1,
+        &weight,
+        &cindex,
+        &indices,
+        n_bins,
+        n_features,
+        scaled_l2,
+        SCORE_FN_L2,
     )
     .unwrap();
-    let baseline_scores =
-        host_reference_scores(&der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2);
+    let baseline_scores = host_reference_scores(
+        &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2,
+    );
     let cpu_winner = reference_best_split(&baseline_scores, n_bins, n_features);
     let dev_winner_via_cpu_argmin = reference_best_split(&dev_scores, n_bins, n_features);
 
@@ -404,7 +454,10 @@ fn argmin_lowest_index_tie_break_matches_select_best_candidate() {
         "device argmin tie-break must equal select_best_candidate over the SAME device scores"
     );
     if let Some((f, _)) = dev {
-        assert_eq!(f, 0, "the lowest-(feature,bin)-index tie-break must keep feature 0 on an exact tie");
+        assert_eq!(
+            f, 0,
+            "the lowest-(feature,bin)-index tie-break must keep feature 0 on an exact tie"
+        );
     } else {
         panic!("a non-empty tie fixture must yield a best split");
     }
@@ -459,11 +512,7 @@ mod scan {
     /// layout the FROZEN handle uses. This GENERALIZES the cumulative reduction in the
     /// `cb-backend` test file WITHOUT modifying any frozen `cb-compute`/`cb-core`
     /// baseline (SC-4).
-    fn host_reference_cumulative(
-        binsums: &[f64],
-        n_bins: usize,
-        n_features: usize,
-    ) -> Vec<f64> {
+    fn host_reference_cumulative(binsums: &[f64], n_bins: usize, n_features: usize) -> Vec<f64> {
         let mut cumulative = vec![0.0_f64; n_features * n_bins * 2];
         for feature in 0..n_features {
             for channel in 0..2usize {
@@ -514,7 +563,10 @@ mod scan {
         binsums
     }
 
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn cumulative_matches_host_ordered_reference() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -537,10 +589,12 @@ mod scan {
             let n_bins = 32usize;
             let (der1, weight, cindex, indices) = make_score_fixture(0, n_features, n_bins);
             let _ = l2;
-            let res = launch_scan_update_pointwise(
-                &der1, &weight, &cindex, &indices, n_bins, n_features,
+            let res =
+                launch_scan_update_pointwise(&der1, &weight, &cindex, &indices, n_bins, n_features);
+            assert!(
+                res.is_ok(),
+                "empty scan/update must construct without faulting"
             );
-            assert!(res.is_ok(), "empty scan/update must construct without faulting");
             let cumulative = res.unwrap();
             assert!(
                 cumulative.is_empty(),
@@ -555,8 +609,7 @@ mod scan {
         for &n_bins in &[2usize, 16usize, 32usize] {
             for &n_features in &[1usize, 3usize] {
                 for &n in &[1usize, 37usize, 1000usize] {
-                    let (der1, weight, cindex, indices) =
-                        make_score_fixture(n, n_features, n_bins);
+                    let (der1, weight, cindex, indices) = make_score_fixture(n, n_features, n_bins);
 
                     let cumulative = launch_scan_update_pointwise(
                         &der1, &weight, &cindex, &indices, n_bins, n_features,
@@ -706,11 +759,7 @@ mod variants {
     /// the SAME (feature, bin) as the CPU reference over the SAME fn (the strict STRUCTURE
     /// bar). `score_fn_sel` is the kernel comptime selector; `oracle_fn` is its
     /// `cb-compute` reference.
-    fn assert_arm_matches_oracle(
-        label: &str,
-        score_fn_sel: u32,
-        oracle_fn: EScoreFunction,
-    ) {
+    fn assert_arm_matches_oracle(label: &str, score_fn_sel: u32, oracle_fn: EScoreFunction) {
         let n_features = 3usize;
         let n_bins = 32usize;
         let l2 = 3.0_f64;
@@ -721,7 +770,14 @@ mod variants {
             let scaled_l2 = scale_l2_reg(l2, total_w, n);
 
             let (best, dev_scores) = launch_find_optimal_split_pointwise(
-                &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2, score_fn_sel,
+                &der1,
+                &weight,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                scaled_l2,
+                score_fn_sel,
             )
             .unwrap();
 
@@ -775,7 +831,10 @@ mod variants {
         }
     }
 
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn cosine_matches_cpu_oracle() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -784,7 +843,10 @@ mod variants {
         assert_arm_matches_oracle("cosine", SCORE_FN_COSINE, EScoreFunction::Cosine);
     }
 
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn solar_matches_cpu_oracle() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -792,7 +854,10 @@ mod variants {
         assert_arm_matches_oracle("solar", SCORE_FN_SOLAR_L2, EScoreFunction::SolarL2);
     }
 
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn loo_matches_cpu_oracle() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -800,7 +865,10 @@ mod variants {
         assert_arm_matches_oracle("loo", SCORE_FN_LOO_L2, EScoreFunction::LOOL2);
     }
 
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn sat_matches_cpu_oracle() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -808,7 +876,10 @@ mod variants {
         assert_arm_matches_oracle("sat", SCORE_FN_SAT_L2, EScoreFunction::SatL2);
     }
 
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn degenerate_leaf_guards_yield_finite_not_nan() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -997,17 +1068,20 @@ mod pairwise {
             let bucket_of: Vec<usize> = (0..n_objects)
                 .map(|obj| cindex[feature * n_objects + obj] as usize)
                 .collect();
-            let der_sums = cb_compute::compute_der_sums(
-                der1, leaf_count, bucket_count, &leaf_of, &bucket_of,
+            let der_sums =
+                cb_compute::compute_der_sums(der1, leaf_count, bucket_count, &leaf_of, &bucket_of)
+                    .expect("compute_der_sums must succeed on the in-range fixture");
+            let pws = compute_pair_weight_statistics(
+                &pairs,
+                leaf_count,
+                bucket_count,
+                &leaf_of,
+                &bucket_of,
             )
-            .expect("compute_der_sums must succeed on the in-range fixture");
-            let pws =
-                compute_pair_weight_statistics(&pairs, leaf_count, bucket_count, &leaf_of, &bucket_of)
-                    .expect("compute_pair_weight_statistics must succeed");
-            let feat_scores = calculate_pairwise_score(
-                &der_sums, &pws, bucket_count, l2_diag_reg, prior_reg,
-            )
-            .expect("calculate_pairwise_score must succeed");
+            .expect("compute_pair_weight_statistics must succeed");
+            let feat_scores =
+                calculate_pairwise_score(&der_sums, &pws, bucket_count, l2_diag_reg, prior_reg)
+                    .expect("calculate_pairwise_score must succeed");
             for border in 0..n_splits {
                 scores[feature * n_splits + border] = feat_scores[border];
             }
@@ -1026,7 +1100,10 @@ mod pairwise {
         let mut best_score = f64::NEG_INFINITY;
         for feature in 0..n_features {
             for border in 0..n_splits {
-                let s = scores.get(feature * n_splits + border).copied().unwrap_or(f64::NEG_INFINITY);
+                let s = scores
+                    .get(feature * n_splits + border)
+                    .copied()
+                    .unwrap_or(f64::NEG_INFINITY);
                 if s > best_score {
                     best_score = s;
                     best = Some((feature, border));
@@ -1042,7 +1119,10 @@ mod pairwise {
     /// REPORTED tolerance, AND the device argmax must pick the SAME (feature, border) as
     /// the CPU pairwise reference EXACTLY (the strict STRUCTURE bar, SC-3). The device
     /// der-sum descriptor must match `compute_der_sums` (the bounded device scatter).
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn score_matches_cpu_oracle() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -1055,7 +1135,16 @@ mod pairwise {
         {
             let (der1, pi, pj, pw, cindex, indices) = make_pairwise_fixture(0, n_features, n_bins);
             let out = launch_pairwise_split_score(
-                &der1, &pi, &pj, &pw, &cindex, &indices, n_bins, n_features, l2_diag_reg, prior_reg,
+                &der1,
+                &pi,
+                &pj,
+                &pw,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                l2_diag_reg,
+                prior_reg,
                 false,
             )
             .expect("empty pairwise score must short-circuit, not panic");
@@ -1064,12 +1153,20 @@ mod pairwise {
         }
 
         for &n in &[8usize, 37usize, 200usize] {
-            let (der1, pi, pj, pw, cindex, indices) =
-                make_pairwise_fixture(n, n_features, n_bins);
+            let (der1, pi, pj, pw, cindex, indices) = make_pairwise_fixture(n, n_features, n_bins);
 
             let out = launch_pairwise_split_score(
-                &der1, &pi, &pj, &pw, &cindex, &indices, n_bins, n_features, l2_diag_reg,
-                prior_reg, false,
+                &der1,
+                &pi,
+                &pj,
+                &pw,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                l2_diag_reg,
+                prior_reg,
+                false,
             )
             .expect("pairwise split score must succeed on the in-range fixture");
 
@@ -1082,7 +1179,11 @@ mod pairwise {
                 let cpu_der = cb_compute::compute_der_sums(&der1, 1, n_bins, &leaf_of, &bucket_of)
                     .expect("compute_der_sums must succeed");
                 for bucket in 0..n_bins {
-                    let dev = out.der_sums.get(feature * n_bins + bucket).copied().unwrap_or(0.0);
+                    let dev = out
+                        .der_sums
+                        .get(feature * n_bins + bucket)
+                        .copied()
+                        .unwrap_or(0.0);
                     let cpu = cpu_der[0][bucket];
                     let abs = (dev - cpu).abs();
                     assert!(
@@ -1096,7 +1197,16 @@ mod pairwise {
             // (B) SCORE — device per-candidate score == host calculate_pairwise_score
             //     within the REPORTED tolerance.
             let baseline = host_reference_pairwise_scores(
-                &der1, &pi, &pj, &pw, &cindex, n, n_bins, n_features, l2_diag_reg, prior_reg,
+                &der1,
+                &pi,
+                &pj,
+                &pw,
+                &cindex,
+                n,
+                n_bins,
+                n_features,
+                l2_diag_reg,
+                prior_reg,
             );
             assert_eq!(
                 out.scores.len(),
@@ -1142,7 +1252,10 @@ mod pairwise {
     /// host ordered cumulative 4-channel reference within the REPORTED tolerance, AND
     /// `n_bins > CUBE_DIM` must surface the typed cross-cube-carry follow-up error (NOT a
     /// silent truncated prefix).
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn scan_matches_reference() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -1152,10 +1265,9 @@ mod pairwise {
         // Empty short-circuit.
         {
             let (_der1, pi, pj, pw, cindex, _idx) = make_pairwise_fixture(0, n_features, 32);
-            let cumulative = launch_scan_update_pairwise(
-                &pi, &pj, &pw, &cindex, 0, 32, n_features, 5, false,
-            )
-            .expect("empty pairwise scan must short-circuit");
+            let cumulative =
+                launch_scan_update_pairwise(&pi, &pj, &pw, &cindex, 0, 32, n_features, 5, false)
+                    .expect("empty pairwise scan must short-circuit");
             assert!(cumulative.is_empty(), "empty fixture -> empty cumulative");
         }
 

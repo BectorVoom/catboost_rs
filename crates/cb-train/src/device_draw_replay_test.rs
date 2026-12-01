@@ -303,11 +303,31 @@ fn non_oblivious_cpu_growers_consume_zero_draws() {
     let before_state = rng.raw_state();
     let before_calls = rng.call_count();
 
-    region_grower(&matrix, &der1, &weight, 1.0, 3, 1, n, EScoreFunction::Cosine)
-        .expect("region grow must succeed");
+    region_grower(
+        &matrix,
+        &der1,
+        &weight,
+        1.0,
+        3,
+        1,
+        n,
+        EScoreFunction::Cosine,
+    )
+    .expect("region grow must succeed");
     for policy in [LeafWisePolicy::Depthwise, LeafWisePolicy::Lossguide] {
-        leaf_wise_grower(policy, &matrix, &der1, &weight, 1.0, 3, 8, 1, n, EScoreFunction::Cosine)
-            .expect("leaf-wise grow must succeed");
+        leaf_wise_grower(
+            policy,
+            &matrix,
+            &der1,
+            &weight,
+            1.0,
+            3,
+            8,
+            1,
+            n,
+            EScoreFunction::Cosine,
+        )
+        .expect("leaf-wise grow must succeed");
     }
 
     assert_eq!(

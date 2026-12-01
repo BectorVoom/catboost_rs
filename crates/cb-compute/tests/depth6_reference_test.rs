@@ -25,7 +25,12 @@
 
 // Test-only: the workspace restriction lints (unwrap/expect/panic/indexing) are
 // denied in production but exempted in test code (matches custom_objective_test.rs).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::{
     calc_average, newton_leaf_delta, reduce_leaf_der2, reduce_leaf_stats, scale_l2_reg,
@@ -154,7 +159,11 @@ fn check_arm(arm: &Value, newton: bool) {
         }
     } else {
         for leaf in 0..n_leaves {
-            let got = calc_average(stats[leaf].sum_weighted_delta, stats[leaf].sum_weight, scaled_l2);
+            let got = calc_average(
+                stats[leaf].sum_weighted_delta,
+                stats[leaf].sum_weight,
+                scaled_l2,
+            );
             let want = leaf_values[leaf];
             assert!(
                 (got - want).abs() <= TOL,

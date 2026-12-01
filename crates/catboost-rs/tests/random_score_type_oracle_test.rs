@@ -15,7 +15,12 @@
 //! The two also consume different amounts of RNG per candidate (the normal draw
 //! is rejection sampling over PAIRS of uniforms, Gumbel takes one), which shifts
 //! the whole downstream draw stream.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

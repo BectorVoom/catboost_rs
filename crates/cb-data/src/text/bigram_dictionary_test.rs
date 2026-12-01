@@ -59,12 +59,21 @@ fn bigram_dictionary_has_25_entries() {
 fn bigram_dictionary_orders_by_count_then_ngram() {
     let (_dict, entries) = build_bigram_dictionary(&corpus(), &opts());
     // id 0,1: the two count-3 bigrams, ngram ASC.
-    assert_eq!((entries[0].first.as_str(), entries[0].second.as_str()), ("awful", "bad"));
+    assert_eq!(
+        (entries[0].first.as_str(), entries[0].second.as_str()),
+        ("awful", "bad")
+    );
     assert_eq!(entries[0].count, 3);
-    assert_eq!((entries[1].first.as_str(), entries[1].second.as_str()), ("good", "great"));
+    assert_eq!(
+        (entries[1].first.as_str(), entries[1].second.as_str()),
+        ("good", "great")
+    );
     assert_eq!(entries[1].count, 3);
     // id 2: first of the count-2 group, ngram ASC -> (bad, awful).
-    assert_eq!((entries[2].first.as_str(), entries[2].second.as_str()), ("bad", "awful"));
+    assert_eq!(
+        (entries[2].first.as_str(), entries[2].second.as_str()),
+        ("bad", "awful")
+    );
     assert_eq!(entries[2].count, 2);
 }
 
@@ -85,7 +94,10 @@ fn bigram_apply_matches_frozen_ttext_doc0() {
 #[test]
 fn bigram_apply_matches_frozen_ttext_doc10() {
     let (dict, _entries) = build_bigram_dictionary(&corpus(), &opts());
-    let doc10: Vec<String> = "good movie great film".split(' ').map(str::to_string).collect();
+    let doc10: Vec<String> = "good movie great film"
+        .split(' ')
+        .map(str::to_string)
+        .collect();
     let mut ids = dict.apply(&doc10, UnknownTokenPolicy::Skip);
     ids.sort_unstable();
     assert_eq!(ids, vec![16, 17, 22]);

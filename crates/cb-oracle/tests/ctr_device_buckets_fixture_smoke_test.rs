@@ -11,7 +11,12 @@
 //! by weakening the guard.
 //!
 //! One smoke file per fixture is the shipped convention (PLAN C-15).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -56,7 +61,11 @@ fn ctr_device_buckets_fixture_loads_with_both_target_borders() {
 
     let borders: Array2<f64> = read_npy(fixture(&format!("{SCENARIO}/borders.npy")))
         .unwrap_or_else(|e| panic!("{SCENARIO}/borders.npy must load as f64 [F,15]: {e:?}"));
-    assert_eq!(borders.nrows(), 2, "{SCENARIO}: one border row per float feature");
+    assert_eq!(
+        borders.nrows(),
+        2,
+        "{SCENARIO}: one border row per float feature"
+    );
     for (fi, row) in borders.rows().into_iter().enumerate() {
         assert_eq!(
             row.len(),

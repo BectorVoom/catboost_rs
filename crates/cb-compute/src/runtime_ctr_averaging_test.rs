@@ -2,7 +2,12 @@
 //! column set (`DeviceCtrAveraging`) as a plain host type — `None` by default
 //! (byte-unchanged non-CTR / legacy shape), populated only by a covered
 //! two-permutation CTR fit (GDC-11).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use crate::runtime::{DeviceCtrAveraging, DeviceCtrColumn, DeviceCtrConfig};
 

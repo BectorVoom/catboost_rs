@@ -8,7 +8,13 @@
 //! a fit against real upstream output can show the two compose to the parity bar. The
 //! fixture's generator asserts bias-on vs bias-off differ by 1.42, so a device that
 //! ignored the bias would miss by ~5 orders of magnitude, not by rounding.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -58,7 +64,6 @@ fn bias_params(grow_policy: EGrowPolicy) -> BoostParams {
     }
 }
 
-
 #[cfg(any(feature = "rocm", feature = "cuda"))]
 mod device {
     use std::path::PathBuf;
@@ -84,8 +89,9 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let target = load_f64_vec(&fixture("y.npy")).unwrap();
         let expected = load_f64_vec(&fixture("predictions.npy")).unwrap();
 

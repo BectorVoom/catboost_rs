@@ -117,8 +117,8 @@ mod device {
     use super::{fixture, params_with};
     use cb_backend::GpuBackend;
     use cb_compute::{
-        FamilyTreeArgs,
-        DeviceGrownTree, DeviceTrainConfig, Derivatives, EScoreFunction, Loss, Runtime,
+        Derivatives, DeviceGrownTree, DeviceTrainConfig, EScoreFunction, FamilyTreeArgs, Loss,
+        Runtime,
     };
     use cb_core::CbResult;
     use cb_model::Model as CbModel;
@@ -155,7 +155,8 @@ mod device {
             target: &[f64],
             approx_dimension: usize,
         ) -> CbResult<Derivatives> {
-            self.inner.compute_gradients(loss, approx, target, approx_dimension)
+            self.inner
+                .compute_gradients(loss, approx, target, approx_dimension)
         }
 
         #[allow(clippy::too_many_arguments)]
@@ -201,10 +202,12 @@ mod device {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
             self.last_sample_len.store(sample.len(), Ordering::Relaxed);
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -227,7 +230,11 @@ mod device {
         let gpu = CountingGpu::new();
         let model = train(&gpu, &columns, &borders, &target, &[], params, None)
             .unwrap_or_else(|e| panic!("[{label}] device train failed: {e:?}"));
-        assert_eq!(gpu.begun.load(Ordering::Relaxed), 1, "[{label}] the device session must be accepted");
+        assert_eq!(
+            gpu.begun.load(Ordering::Relaxed),
+            1,
+            "[{label}] the device session must be accepted"
+        );
         assert_eq!(
             gpu.grown.load(Ordering::Relaxed),
             params.iterations,
@@ -244,11 +251,18 @@ mod device {
     }
 
     fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
-        a.iter().zip(b).map(|(&x, &y)| (x - y).abs()).fold(0.0, f64::max)
+        a.iter()
+            .zip(b)
+            .map(|(&x, &y)| (x - y).abs())
+            .fold(0.0, f64::max)
     }
 
     fn rmse(pred: &[f64], target: &[f64]) -> f64 {
-        (pred.iter().zip(target).map(|(&p, &t)| (p - t) * (p - t)).sum::<f64>()
+        (pred
+            .iter()
+            .zip(target)
+            .map(|(&p, &t)| (p - t) * (p - t))
+            .sum::<f64>()
             / pred.len() as f64)
             .sqrt()
     }
@@ -257,7 +271,10 @@ mod device {
     /// unsampled fit on identical data must differ materially. If the weights were
     /// drawn and then dropped, these two would be bit-identical.
     pub fn poisson_sampling_changes_the_model() {
-        let sampled = fit("poisson", &params_with(EBootstrapType::Poisson, 0.8, ITERS, 42));
+        let sampled = fit(
+            "poisson",
+            &params_with(EBootstrapType::Poisson, 0.8, ITERS, 42),
+        );
         let plain = fit("no", &params_with(EBootstrapType::No, 1.0, ITERS, 42));
         let delta = max_abs_diff(&sampled, &plain);
         assert!(
@@ -272,8 +289,14 @@ mod device {
     /// `subsample` must yield a different draw and a different model. A kernel that
     /// ignored λ (or hard-coded Poisson(1)) would produce identical models here.
     pub fn subsample_changes_the_poisson_draw() {
-        let a = fit("poisson-0.5", &params_with(EBootstrapType::Poisson, 0.5, ITERS, 42));
-        let b = fit("poisson-0.9", &params_with(EBootstrapType::Poisson, 0.9, ITERS, 42));
+        let a = fit(
+            "poisson-0.5",
+            &params_with(EBootstrapType::Poisson, 0.5, ITERS, 42),
+        );
+        let b = fit(
+            "poisson-0.9",
+            &params_with(EBootstrapType::Poisson, 0.9, ITERS, 42),
+        );
         let delta = max_abs_diff(&a, &b);
         assert!(
             delta > 1e-3,
@@ -286,8 +309,14 @@ mod device {
     /// The seed is a LIVE parameter too: a different `random_seed` seeds a different
     /// device seed buffer and must move the model.
     pub fn seed_changes_the_poisson_draw() {
-        let a = fit("poisson-seed1", &params_with(EBootstrapType::Poisson, 0.8, ITERS, 1));
-        let b = fit("poisson-seed2", &params_with(EBootstrapType::Poisson, 0.8, ITERS, 2));
+        let a = fit(
+            "poisson-seed1",
+            &params_with(EBootstrapType::Poisson, 0.8, ITERS, 1),
+        );
+        let b = fit(
+            "poisson-seed2",
+            &params_with(EBootstrapType::Poisson, 0.8, ITERS, 2),
+        );
         let delta = max_abs_diff(&a, &b);
         assert!(
             delta > 1e-4,
@@ -305,7 +334,10 @@ mod device {
         let params = params_with(EBootstrapType::Poisson, 0.8, ITERS, 7);
         let a = fit("poisson-run1", &params);
         let b = fit("poisson-run2", &params);
-        assert_eq!(a, b, "Poisson device fit is not bit-reproducible across runs");
+        assert_eq!(
+            a, b,
+            "Poisson device fit is not bit-reproducible across runs"
+        );
         println!("[poisson e2e] run-to-run max|dpred| = 0 (bit-identical)");
     }
 
@@ -314,7 +346,10 @@ mod device {
     /// produce a flat model that trivially differs from the unsampled one.
     pub fn poisson_model_still_learns() {
         let (_columns, _borders, target) = fixture(N, NF);
-        let pred = fit("poisson-quality", &params_with(EBootstrapType::Poisson, 0.8, ITERS, 42));
+        let pred = fit(
+            "poisson-quality",
+            &params_with(EBootstrapType::Poisson, 0.8, ITERS, 42),
+        );
         let mean = target.iter().sum::<f64>() / target.len() as f64;
         let baseline: Vec<f64> = vec![mean; target.len()];
         let sampled_rmse = rmse(&pred, &target);
@@ -327,7 +362,10 @@ mod device {
         // A flat model would have zero prediction spread.
         let spread = pred.iter().cloned().fold(f64::MIN, f64::max)
             - pred.iter().cloned().fold(f64::MAX, f64::min);
-        assert!(spread > 0.1, "Poisson model predictions are nearly constant (spread {spread:.3e})");
+        assert!(
+            spread > 0.1,
+            "Poisson model predictions are nearly constant (spread {spread:.3e})"
+        );
         println!(
             "[poisson e2e] rmse {sampled_rmse:.4} vs constant-predictor {baseline_rmse:.4} \
              (spread {spread:.3})"
@@ -339,8 +377,16 @@ mod device {
     pub fn poisson_rejects_degenerate_subsample() {
         let (columns, borders, target) = fixture(1024, 4);
         let params = params_with(EBootstrapType::Poisson, 1.0, 3, 42);
-        let err = train(&CountingGpu::new(), &columns, &borders, &target, &[], &params, None)
-            .expect_err("subsample = 1.0 with Poisson must be rejected, not trained on zeros");
+        let err = train(
+            &CountingGpu::new(),
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .expect_err("subsample = 1.0 with Poisson must be rejected, not trained on zeros");
         let msg = err.to_string();
         assert!(msg.contains("subsample"), "unexpected error text: {msg}");
         println!("[poisson e2e] degenerate subsample rejected: {msg}");

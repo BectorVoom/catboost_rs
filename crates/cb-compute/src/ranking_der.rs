@@ -33,9 +33,7 @@
 
 use cb_core::{std_normal, sum_f64, CbError, CbResult, TFastRng64};
 
-use crate::loss::{
-    lambdamart_pair_grad, pairlogit_pair_prob, queryrmse_der, querysoftmax_der,
-};
+use crate::loss::{lambdamart_pair_grad, pairlogit_pair_prob, queryrmse_der, querysoftmax_der};
 use crate::runtime::{Derivatives, LambdaMartMetric, Loss, StochasticRankMetric};
 
 /// Whether `loss` uses the PAIRWISE leaf-value / split-scoring path
@@ -47,7 +45,10 @@ use crate::runtime::{Derivatives, LambdaMartMetric, Loss, StochasticRankMetric};
 /// (`YetiRankPairwise` lands in Plan 04; `QueryCrossEntropy` is out of scope).
 #[must_use]
 pub fn is_pairwise_scoring(loss: &Loss) -> bool {
-    matches!(loss, Loss::PairLogitPairwise | Loss::YetiRankPairwise { .. })
+    matches!(
+        loss,
+        Loss::PairLogitPairwise | Loss::YetiRankPairwise { .. }
+    )
 }
 
 /// Whether `loss` forces `boosting_type = Plain` (`IsPlainOnlyModeLoss`,
@@ -56,7 +57,10 @@ pub fn is_pairwise_scoring(loss: &Loss) -> bool {
 /// [`Loss::PairLogitPairwise`] qualifies (`YetiRankPairwise` in Plan 04).
 #[must_use]
 pub fn is_plain_only(loss: &Loss) -> bool {
-    matches!(loss, Loss::PairLogitPairwise | Loss::YetiRankPairwise { .. })
+    matches!(
+        loss,
+        Loss::PairLogitPairwise | Loss::YetiRankPairwise { .. }
+    )
 }
 
 /// A competitor edge inside a group: the group-local loser index plus the pair
@@ -296,14 +300,8 @@ pub fn calc_ders_for_queries(
                         if w > 0.0 && sum_exp > 0.0 {
                             let p = weighted_exp.get(i).copied().unwrap_or(0.0) / sum_exp;
                             let t = target_slice.get(i).copied().unwrap_or(0.0);
-                            let (d1, d2) = querysoftmax_der(
-                                p,
-                                sum_weighted_targets,
-                                w,
-                                t,
-                                *beta,
-                                *lambda,
-                            );
+                            let (d1, d2) =
+                                querysoftmax_der(p, sum_weighted_targets, w, t, *beta, *lambda);
                             der1.push(d1);
                             der2.push(d2);
                         } else {
@@ -656,11 +654,7 @@ fn normal_density_diff(x1: f64, x2: f64, mean: f64, sigma: f64) -> f64 {
 /// LogPosition default, `error_functions.h:1575-1577`), `CalcNumerator(t) = t`
 /// (the Base default). For NDCG, divide by the ideal DCG of the target-sorted
 /// order when it exceeds `f64::EPSILON` (`error_functions.cpp:1531`).
-fn compute_dcg_pos_weights(
-    targets: &[f64],
-    query_top_size: usize,
-    is_ndcg: bool,
-) -> Vec<f64> {
+fn compute_dcg_pos_weights(targets: &[f64], query_top_size: usize, is_ndcg: bool) -> Vec<f64> {
     let count = targets.len();
     let mut pos_weights = vec![0.0_f64; count];
     for (pos, w) in pos_weights.iter_mut().enumerate().take(query_top_size) {
@@ -814,7 +808,10 @@ fn stochastic_rank_group_der(
                 }
             }
         }
-        let last_low = cum_sum_low.get(count.saturating_sub(1)).copied().unwrap_or(0.0);
+        let last_low = cum_sum_low
+            .get(count.saturating_sub(1))
+            .copied()
+            .unwrap_or(0.0);
         if let Some(slot) = cum_sum_low.get_mut(count) {
             *slot = last_low;
         }
@@ -892,8 +889,8 @@ fn stochastic_rank_group_der(
             .collect();
         let sq: Vec<f64> = zero_mean.iter().map(|&z| z * z).collect();
         // approxesNormSqr = (sqrt(Σ z²) + Nu)² (error_functions.cpp:1095).
-        let approxes_norm_sqr = (sum_f64(&sq).sqrt() + crate::runtime::STOCHASTIC_RANK_NU_DEFAULT)
-            .powi(2);
+        let approxes_norm_sqr =
+            (sum_f64(&sq).sqrt() + crate::runtime::STOCHASTIC_RANK_NU_DEFAULT).powi(2);
         // Bounds-checked dot + projection (CLAUDE.md unchecked-index ban;
         // T-06.3-11). der1 and zero_mean are both length count — the zip is
         // bit-identical to the indexed loop, in canonical doc-ascending order (D-08).

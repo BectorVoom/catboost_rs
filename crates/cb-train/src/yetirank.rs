@@ -40,8 +40,8 @@
 //! competitor-weight normalisation divides by `permutation_count` (validated
 //! `>= 1` by `cb_compute::Loss::validate`, so never by zero).
 
-use cb_core::{std_normal, sum_f64, TFastRng64};
 use cb_compute::RankingCompetitor as Competitor;
+use cb_core::{std_normal, sum_f64, TFastRng64};
 
 /// The Classic-weight magic constant `0.15` ("Like in GPU",
 /// `yetirank_helpers.cpp:198`).

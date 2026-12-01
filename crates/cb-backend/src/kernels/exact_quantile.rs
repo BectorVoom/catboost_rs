@@ -92,13 +92,21 @@ fn run_radix_sort_device(keys: &[u32], values: &[u32]) -> CbResult<(Vec<u32>, Ve
 
     let device = <SelectedRuntime as Runtime>::Device::default();
     let client = <SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim { x: cube_dim() as u32, y: 1, z: 1 };
+    let dim32 = CubeDim {
+        x: cube_dim() as u32,
+        y: 1,
+        z: 1,
+    };
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 
     // Number of LSD passes = bit-width of the largest key (0 keys ⇒ already sorted).
     let max_key = keys.iter().copied().max().unwrap_or(0);
-    let num_bits = if max_key == 0 { 0 } else { 32 - max_key.leading_zeros() };
+    let num_bits = if max_key == 0 {
+        0
+    } else {
+        32 - max_key.leading_zeros()
+    };
 
     let mut cur_keys = client.create(cubecl::bytes::Bytes::from_elems(keys.to_vec()));
     let mut cur_vals = client.create(cubecl::bytes::Bytes::from_elems(values.to_vec()));
@@ -201,9 +209,10 @@ pub(crate) fn segmented_radix_sort(
             let (sk, sv) = run_radix_sort_device(seg_keys, seg_vals)?;
             // Stitch the per-segment sorted result back at its original positions.
             for (off, (&k, &v)) in sk.iter().zip(sv.iter()).enumerate() {
-                if let (Some(dk), Some(dv)) =
-                    (out_keys.get_mut(seg_start + off), out_vals.get_mut(seg_start + off))
-                {
+                if let (Some(dk), Some(dv)) = (
+                    out_keys.get_mut(seg_start + off),
+                    out_vals.get_mut(seg_start + off),
+                ) {
                     *dk = k;
                     *dv = v;
                 }

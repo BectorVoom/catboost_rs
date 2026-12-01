@@ -55,7 +55,10 @@ fn online_matches_plain_ctr_fixture_anchors() {
 fn inference_uses_prior_denom_not_plus_one() {
     // Inference: (cic + PriorNum) / (tot + PriorDenom); (ctr + Shift) * Scale.
     // With a NON-unit denom (PriorDenom=2) it diverges from the online +1 form.
-    let prior = Prior { num: 0.5, denom: 2.0 };
+    let prior = Prior {
+        num: 0.5,
+        denom: 2.0,
+    };
     // (3 + 0.5) / (3 + 2) = 0.7, then (0.7 + 0) * 1 = 0.7.
     let v = calc_ctr_inference(3.0, 3.0, prior, 0.0, 1.0);
     assert!((v - 0.7).abs() < 1e-9, "got {v}");
@@ -134,7 +137,10 @@ fn degenerate_norm_returns_zero_not_nan() {
 #[test]
 fn inference_zero_denominator_is_guarded() {
     // total + PriorDenom == 0 -> ctr defaults to 0 (no div-by-zero/NaN).
-    let prior = Prior { num: 0.0, denom: 0.0 };
+    let prior = Prior {
+        num: 0.0,
+        denom: 0.0,
+    };
     let v = calc_ctr_inference(0.0, 0.0, prior, 0.0, 1.0);
     assert!(v.is_finite());
     assert!((v - 0.0).abs() < 1e-12);

@@ -186,8 +186,7 @@ pub fn bake_ctr_table(
     // Counter-and-Full-only widening. Every other type ignores the eval
     // columns entirely.
     let mut accumulated_docs = n;
-    if ctr_type == ECtrType::Counter && !counter_calc_skip_test && !extra_cat_columns.is_empty()
-    {
+    if ctr_type == ECtrType::Counter && !counter_calc_skip_test && !extra_cat_columns.is_empty() {
         let m = extra_cat_columns.iter().map(Vec::len).max().unwrap_or(0);
         let extra_count = extra_cat_columns.len();
         for i in 0..m {

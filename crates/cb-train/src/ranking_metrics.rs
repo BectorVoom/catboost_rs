@@ -68,7 +68,12 @@ pub enum AucType {
 /// `CompareDocs(approxL, targetL, approxR, targetR) = approxL != approxR ?
 /// approxL > approxR : targetL < targetR`.
 #[must_use]
-pub fn compare_docs(approx_left: f64, target_left: f64, approx_right: f64, target_right: f64) -> bool {
+pub fn compare_docs(
+    approx_left: f64,
+    target_left: f64,
+    approx_right: f64,
+    target_right: f64,
+) -> bool {
     if approx_left != approx_right {
         approx_left > approx_right
     } else {
@@ -84,8 +89,14 @@ fn sorted_indices(approx: &[f64], target: &[f64]) -> Vec<usize> {
     let n = approx.len().min(target.len());
     let mut idx: Vec<usize> = (0..n).collect();
     idx.sort_by(|&l, &r| {
-        let (al, tl) = (approx.get(l).copied().unwrap_or(0.0), target.get(l).copied().unwrap_or(0.0));
-        let (ar, tr) = (approx.get(r).copied().unwrap_or(0.0), target.get(r).copied().unwrap_or(0.0));
+        let (al, tl) = (
+            approx.get(l).copied().unwrap_or(0.0),
+            target.get(l).copied().unwrap_or(0.0),
+        );
+        let (ar, tr) = (
+            approx.get(r).copied().unwrap_or(0.0),
+            target.get(r).copied().unwrap_or(0.0),
+        );
         if compare_docs(al, tl, ar, tr) {
             std::cmp::Ordering::Less
         } else if compare_docs(ar, tr, al, tl) {
@@ -161,7 +172,10 @@ fn top_sorted_targets_ideal(target: &[f64], top_size: usize) -> Vec<f64> {
     let n = target.len();
     let mut idx: Vec<usize> = (0..n).collect();
     idx.sort_by(|&l, &r| {
-        let (tl, tr) = (target.get(l).copied().unwrap_or(0.0), target.get(r).copied().unwrap_or(0.0));
+        let (tl, tr) = (
+            target.get(l).copied().unwrap_or(0.0),
+            target.get(r).copied().unwrap_or(0.0),
+        );
         if tl > tr {
             std::cmp::Ordering::Less
         } else if tr > tl {
@@ -203,7 +217,11 @@ pub fn ndcg_group(
 ) -> f64 {
     let size = approx.len().min(target.len());
     let k = clamp_top(top, size);
-    let dcg = dcg_sorted(&top_sorted_targets_by_approx(approx, target, k), dcg_type, denominator);
+    let dcg = dcg_sorted(
+        &top_sorted_targets_by_approx(approx, target, k),
+        dcg_type,
+        denominator,
+    );
     let idcg = dcg_sorted(&top_sorted_targets_ideal(target, k), dcg_type, denominator);
     if idcg > 0.0 {
         dcg / idcg
@@ -219,7 +237,11 @@ pub fn ndcg_group(
 pub fn pfound_group(approx: &[f64], target: &[f64], top: i64, decay: f64) -> f64 {
     let size = approx.len().min(target.len());
     let order = sorted_indices(approx, target);
-    let depth = if top < 0 { size } else { size.min(top as usize) };
+    let depth = if top < 0 {
+        size
+    } else {
+        size.min(top as usize)
+    };
     let mut p_look = 1.0f64;
     let mut p_found = 0.0f64;
     for &doc in order.iter().take(depth) {
@@ -238,7 +260,11 @@ pub fn pfound_group(approx: &[f64], target: &[f64], top: i64, decay: f64) -> f64
 pub fn err_group(approx: &[f64], target: &[f64], top: i64) -> f64 {
     let size = approx.len().min(target.len());
     let order = sorted_indices(approx, target);
-    let depth = if top == -1 { size } else { size.min(top.max(0) as usize) };
+    let depth = if top == -1 {
+        size
+    } else {
+        size.min(top.max(0) as usize)
+    };
     let mut p_look = 1.0f64;
     let mut query_rr = 0.0f64;
     for (pos, &doc) in order.iter().take(depth).enumerate() {
@@ -272,7 +298,11 @@ pub fn mrr_group(approx: &[f64], target: &[f64], top: i64, border: f64) -> f64 {
     if !found_relevant {
         return 0.0;
     }
-    let max_pos: i64 = if top == -1 { size as i64 } else { (size as i64).min(top) };
+    let max_pos: i64 = if top == -1 {
+        size as i64
+    } else {
+        (size as i64).min(top)
+    };
     let mut pos: i64 = 1;
     let mut i = 0usize;
     while (i as i64) < size as i64 && pos <= max_pos {

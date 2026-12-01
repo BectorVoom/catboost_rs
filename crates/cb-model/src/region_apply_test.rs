@@ -108,7 +108,11 @@ fn region_malformed_short_leaf_values_contributes_zero_no_panic() {
     tree.leaf_values = Vec::new(); // no leaves at all — every bin reads None → 0.0
     let model = region_model(tree);
     let preds = predict_raw(&model, &probe_columns());
-    assert_eq!(preds, vec![0.0, 0.0, 0.0, 0.0], "malformed region → 0.0, no panic");
+    assert_eq!(
+        preds,
+        vec![0.0, 0.0, 0.0, 0.0],
+        "malformed region → 0.0, no panic"
+    );
 }
 
 /// save → load → apply is bit-identical (the region json round-trip).
@@ -129,7 +133,10 @@ fn region_json_round_trip_is_identical() {
     // The region tree survived the round-trip (structure + leaves).
     assert_eq!(loaded.region_trees.len(), 1);
     assert_eq!(loaded.region_trees[0].levels.len(), 3);
-    assert_eq!(loaded.region_trees[0].leaf_values, vec![10.0, 20.0, 30.0, 40.0]);
+    assert_eq!(
+        loaded.region_trees[0].leaf_values,
+        vec![10.0, 20.0, 30.0, 40.0]
+    );
     // Oblivious / non-symmetric paths stay empty (a model is all-region here).
     assert!(loaded.oblivious_trees.is_empty());
     assert!(loaded.non_symmetric_trees.is_empty());

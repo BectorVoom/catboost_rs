@@ -19,7 +19,12 @@
 //!       typed error (no degenerate gradient).
 //!
 //! Integration test (under `tests/`). NO `#[ignore]`, NO weakened tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_backend::CpuBackend;
 use cb_compute::{derivatives_std_dev_from_zero, EScoreFunction, LeafMethod, Loss, Runtime};
@@ -188,7 +193,10 @@ fn std_dev_dim1_reduces_to_scalar_rms() {
     let n = wd.len();
     let got = derivatives_std_dev_from_zero(&wd, n);
     let expected = (wd.iter().map(|&v| v * v).sum::<f64>() / n as f64).sqrt();
-    assert!((got - expected).abs() < 1e-13, "dim=1 dsdz must be the scalar RMS");
+    assert!(
+        (got - expected).abs() < 1e-13,
+        "dim=1 dsdz must be the scalar RMS"
+    );
 }
 
 /// (c) WR-05: the multi-output softmax / one-vs-all gradient producer rejects an
@@ -202,7 +210,9 @@ fn multiclass_gradient_producer_rejects_out_of_range_class() {
     let n = 4usize;
     let k = 3usize;
     // dim-major approx (length k*n).
-    let approx = [0.1_f64, 0.2, -0.3, 0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0, 1.1, -1.2];
+    let approx = [
+        0.1_f64, 0.2, -0.3, 0.4, 0.5, -0.6, 0.7, -0.8, 0.9, -1.0, 1.1, -1.2,
+    ];
     assert_eq!(approx.len(), k * n);
 
     // A valid per-object class target trains a well-formed gradient.

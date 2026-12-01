@@ -17,11 +17,18 @@
 //!     structure legitimately COINCIDES with Plain (upstream-faithful, not dead-code).
 //!     ORD-02 structural authority is delegated to `ordered_boost_e2e_oracle_test`
 //!     (2/2 ≤1e-5 vs catboost 1.2.10). See `05-DEFERRED.md` for the full rationale.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss};
-use cb_train::{train, BoostParams, EBootstrapType, EBoostingType, EOverfittingDetectorType, Model};
+use cb_train::{
+    train, BoostParams, EBoostingType, EBootstrapType, EOverfittingDetectorType, Model,
+};
 
 /// A small deterministic numeric dataset (N=30, 2 float features, RMSE target)
 /// with ascending integer-derived borders, mirroring the isolating ordered_boost
@@ -31,7 +38,9 @@ fn dataset() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>) {
     let n = 30usize;
     let f0: Vec<f32> = (0..n).map(|i| (i % 7) as f32).collect();
     let f1: Vec<f32> = (0..n).map(|i| ((i * 3) % 11) as f32).collect();
-    let target: Vec<f64> = (0..n).map(|i| (i % 5) as f64 + 0.5 * (i % 3) as f64).collect();
+    let target: Vec<f64> = (0..n)
+        .map(|i| (i % 5) as f64 + 0.5 * (i % 3) as f64)
+        .collect();
     // Ascending candidate borders spanning each feature's range.
     let b0: Vec<f64> = vec![1.5, 3.5, 5.5];
     let b1: Vec<f64> = vec![2.5, 5.5, 8.5];
@@ -111,13 +120,23 @@ fn ordered_training_grows_a_full_finite_model() {
     for (ti, tree) in model.oblivious_trees.iter().enumerate() {
         assert_eq!(tree.splits.len(), 2, "depth=2 → 2 splits in tree {ti}");
         assert_eq!(tree.leaf_values.len(), 4, "depth=2 → 4 leaves in tree {ti}");
-        assert_eq!(tree.leaf_weights.len(), 4, "depth=2 → 4 leaf weights in tree {ti}");
+        assert_eq!(
+            tree.leaf_weights.len(),
+            4,
+            "depth=2 → 4 leaf weights in tree {ti}"
+        );
         for (li, &lv) in tree.leaf_values.iter().enumerate() {
-            assert!(lv.is_finite(), "leaf value tree {ti} leaf {li} = {lv} must be finite");
+            assert!(
+                lv.is_finite(),
+                "leaf value tree {ti} leaf {li} = {lv} must be finite"
+            );
         }
         // Leaf weights sum to N (unweighted ⇒ document count, A4).
         let total: f64 = tree.leaf_weights.iter().sum();
-        assert!((total - 30.0).abs() < 1e-9, "leaf weights tree {ti} must sum to N=30");
+        assert!(
+            (total - 30.0).abs() < 1e-9,
+            "leaf weights tree {ti} must sum to N=30"
+        );
     }
     assert_eq!(staged.len(), 5 * 30, "staged is iterations × N, flat");
     for (i, &v) in staged.iter().enumerate() {
@@ -166,7 +185,11 @@ fn ordered_branch_alive_structural_authority_is_e2e_oracle() {
     // is the dedicated aliveness gate; this sub-test additionally pins the Plain
     // shape parity).
     for (label, model) in [("ordered", &ordered), ("plain", &plain)] {
-        assert_eq!(model.oblivious_trees.len(), 5, "{label}: 5 iterations → 5 trees");
+        assert_eq!(
+            model.oblivious_trees.len(),
+            5,
+            "{label}: 5 iterations → 5 trees"
+        );
         assert!(model.bias.is_finite(), "{label}: bias must be finite");
         for tree in &model.oblivious_trees {
             assert_eq!(tree.splits.len(), 2, "{label}: depth=2 → 2 splits");

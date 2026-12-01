@@ -107,8 +107,7 @@ impl IngestSource for PolarsColumns {
     fn into_pool(self) -> CbResult<Pool> {
         let n_rows = self.frame.height();
 
-        let mut float_columns: Vec<Vec<f64>> =
-            Vec::with_capacity(self.float_feature_names.len());
+        let mut float_columns: Vec<Vec<f64>> = Vec::with_capacity(self.float_feature_names.len());
         for (index, name) in self.float_feature_names.iter().enumerate() {
             let arrow_column = column_to_arrow(&self.frame, name)?;
             let categorical = self

@@ -16,20 +16,30 @@
 //! returns only after `fit` materializes the model, so the lazy device queue is
 //! drained inside the timed region; best-of-BREPS is reported.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use catboost_rs::{CatBoostBuilder, EBootstrapType, IngestSource, Loss, OwnedColumns, Pool};
 use std::time::Instant;
 
 fn envn(k: &str, d: usize) -> usize {
-    std::env::var(k).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(d)
+    std::env::var(k)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(d)
 }
 
 /// Deterministic LCG columns (values spread across the bin range) + a smooth target.
 fn gen(n: usize, nf: usize) -> (Vec<Vec<f64>>, Vec<f64>) {
     let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
     let mut next = || {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        s = s
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((s >> 33) as f64) / ((1u64 << 31) as f64)
     };
     let cols: Vec<Vec<f64>> = (0..nf)
@@ -83,10 +93,16 @@ fn tmp_full_fit_bench() {
         let t = Instant::now();
         let model = b.fit(&pool).unwrap();
         let dt = t.elapsed().as_secs_f64();
-        eprintln!("[fit_full_bench] rep {rep}: n={n} nf={nf} iters={iters} depth={depth} fit={dt:.3}s");
+        eprintln!(
+            "[fit_full_bench] rep {rep}: n={n} nf={nf} iters={iters} depth={depth} fit={dt:.3}s"
+        );
         // Sanity: the fitted model scores (cheap — the small warm pool, not the 1M one).
         let preds = model.predict(&wpool).unwrap();
-        assert_eq!(preds.len(), wpool.n_rows(), "fit produced a non-scoring model");
+        assert_eq!(
+            preds.len(),
+            wpool.n_rows(),
+            "fit produced a non-scoring model"
+        );
         best = best.min(dt);
     }
     eprintln!("[fit_full_bench] BEST fit={best:.3}s (n={n} nf={nf} iters={iters} depth={depth})");

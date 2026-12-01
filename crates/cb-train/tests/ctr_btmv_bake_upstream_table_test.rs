@@ -7,8 +7,12 @@
 //!
 //! The gate is at TABLE level, not prediction level, so a divisor error reports
 //! a ratio rather than "predictions differ".
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
-
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -144,7 +148,10 @@ fn upstream_btmv_buckets() -> Vec<UpstreamBucket> {
         .find(|(k, _)| k.contains("\"type\":\"BinarizedTargetMeanValue\""))
         .expect("the committed model.json must carry a BinarizedTargetMeanValue ctr_data entry");
 
-    assert_eq!(table.hash_stride, 3, "a mean CTR table is (hash, Sum, Count)");
+    assert_eq!(
+        table.hash_stride, 3,
+        "a mean CTR table is (hash, Sum, Count)"
+    );
 
     table
         .hash_map
@@ -222,7 +229,9 @@ fn baked_btmv_table_matches_upstream_ctr_data_bucket_for_bucket() {
 
     // ANTI-VACUITY: a degenerate corpus would satisfy the comparison trivially.
     assert!(
-        upstream.iter().any(|b| b.sum != b.count as f64 && b.sum != 0.0),
+        upstream
+            .iter()
+            .any(|b| b.sum != b.count as f64 && b.sum != 0.0),
         "no upstream bucket has Sum != Count and Sum != 0 — a degenerate corpus \
          would satisfy this comparison trivially"
     );
@@ -262,7 +271,10 @@ fn baked_btmv_table_matches_upstream_ctr_data_bucket_for_bucket() {
 fn upstream_btmv_sums_are_integers_which_pins_the_divisor_at_one() {
     // Fixture-side evidence for the divisor, INDEPENDENT of our implementation.
     let upstream = upstream_btmv_buckets();
-    assert!(!upstream.is_empty(), "no upstream buckets — gate would be vacuous");
+    assert!(
+        !upstream.is_empty(),
+        "no upstream buckets — gate would be vacuous"
+    );
     for b in &upstream {
         assert_eq!(
             b.sum,

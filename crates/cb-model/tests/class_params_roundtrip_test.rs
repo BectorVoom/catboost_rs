@@ -9,7 +9,12 @@
 //!   3. a SCALAR model (empty `class_to_label`) round-trips with the labels still
 //!      empty AND the serialized bytes stay byte-identical (no `model_info` /
 //!      InfoMap emitted) — the D-04 invariant.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -24,14 +29,14 @@ use cb_model::{
 fn multiclass_model() -> Model {
     Model::new(
         vec![ObliviousTree {
-                splits: vec![ModelSplit::Float(Split {
-                    feature: 0,
-                    border: 0.5,
-                })],
-                // d0:[1,2] d1:[3,4] d2:[5,6]
-                leaf_values: vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
-                leaf_weights: vec![0.0, 0.0],
-            }],
+            splits: vec![ModelSplit::Float(Split {
+                feature: 0,
+                border: 0.5,
+            })],
+            // d0:[1,2] d1:[3,4] d2:[5,6]
+            leaf_values: vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            leaf_weights: vec![0.0, 0.0],
+        }],
         0.0,
         vec![vec![0.5]],
     )
@@ -43,13 +48,13 @@ fn multiclass_model() -> Model {
 fn scalar_model() -> Model {
     Model::new(
         vec![ObliviousTree {
-                splits: vec![ModelSplit::Float(Split {
-                    feature: 0,
-                    border: 0.5,
-                })],
-                leaf_values: vec![-1.0, 2.0],
-                leaf_weights: vec![0.0, 0.0],
-            }],
+            splits: vec![ModelSplit::Float(Split {
+                feature: 0,
+                border: 0.5,
+            })],
+            leaf_values: vec![-1.0, 2.0],
+            leaf_weights: vec![0.0, 0.0],
+        }],
         0.25,
         vec![vec![0.5]],
     )

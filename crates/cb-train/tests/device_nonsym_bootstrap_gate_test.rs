@@ -13,7 +13,13 @@
 //! Observed the anti-false-pass way: a counting wrapper around the real `GpuBackend`
 //! records one `grow_tree_on_device` `Some` per iteration, so a silent CPU fallback
 //! records zero. The ≤1e-5 numerical consequence is `device_nonsym_bootstrap_test`'s job.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -30,7 +36,6 @@ fn fixture() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>) {
     let target: Vec<f64> = (0..n).map(|i| if i <= 15 { 1.0 } else { -1.0 }).collect();
     (vec![f0, f1], vec![borders0, borders1], target)
 }
-
 
 /// A device-eligible SAMPLED config: one of the three host-sampled bootstrap types
 /// over an arbitrary grow policy. Everything else is the covered regime.
@@ -77,7 +82,6 @@ fn sampled_params(grow_policy: EGrowPolicy, bootstrap_type: EBootstrapType) -> B
         extra: Default::default(),
     }
 }
-
 
 #[cfg(any(feature = "rocm", feature = "cuda"))]
 mod device {
@@ -129,8 +133,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -141,7 +156,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -153,14 +170,21 @@ mod device {
         }
     }
 
-
     /// Train a sampled fit expected to REFUSE, returning the error text.
     pub fn train_err(grow_policy: EGrowPolicy, bootstrap_type: EBootstrapType) -> String {
         let (columns, borders, target) = fixture();
         let params = sampled_params(grow_policy, bootstrap_type);
         let w = vec![1.0_f64; target.len()];
-        let err = train(&GpuBackend::default(), &columns, &borders, &target, &w, &params, None)
-            .expect_err("this configuration must refuse, not train");
+        let err = train(
+            &GpuBackend::default(),
+            &columns,
+            &borders,
+            &target,
+            &w,
+            &params,
+            None,
+        )
+        .expect_err("this configuration must refuse, not train");
         format!("{err}")
     }
 
@@ -173,7 +197,10 @@ mod device {
         let (columns, borders, target) = fixture();
         let params = sampled_params(grow_policy, bootstrap_type);
         let w = vec![1.0_f64; target.len()];
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &columns, &borders, &target, &w, &params, None)
             .unwrap_or_else(|e| panic!("[{label}] sampled train failed: {e:?}"));
         let grown = gpu.grown.load(Ordering::Relaxed);
@@ -188,7 +215,11 @@ mod device {
 fn host_sampled_types_commit_on_every_covered_grow_policy() {
     #[cfg(any(feature = "rocm", feature = "cuda"))]
     {
-        for policy in [EGrowPolicy::Depthwise, EGrowPolicy::Lossguide, EGrowPolicy::Region] {
+        for policy in [
+            EGrowPolicy::Depthwise,
+            EGrowPolicy::Lossguide,
+            EGrowPolicy::Region,
+        ] {
             for bootstrap in [
                 EBootstrapType::Bayesian,
                 EBootstrapType::Bernoulli,
@@ -225,7 +256,10 @@ fn host_sampled_symmetric_still_commits() {
             let label = format!("SymmetricTree-{bootstrap:?}");
             let (grown, iterations) =
                 device::device_grows(EGrowPolicy::SymmetricTree, bootstrap, &label);
-            assert_eq!(grown, iterations, "[{label}] the pre-existing cell must stay covered");
+            assert_eq!(
+                grown, iterations,
+                "[{label}] the pre-existing cell must stay covered"
+            );
         }
     }
     #[cfg(not(any(feature = "rocm", feature = "cuda")))]
@@ -237,9 +271,15 @@ fn host_sampled_symmetric_still_commits() {
 fn poisson_stays_symmetric_only() {
     #[cfg(any(feature = "rocm", feature = "cuda"))]
     {
-        let (grown, iterations) =
-            device::device_grows(EGrowPolicy::SymmetricTree, EBootstrapType::Poisson, "poisson-sym");
-        assert_eq!(grown, iterations, "Poisson on SymmetricTree must still commit");
+        let (grown, iterations) = device::device_grows(
+            EGrowPolicy::SymmetricTree,
+            EBootstrapType::Poisson,
+            "poisson-sym",
+        );
+        assert_eq!(
+            grown, iterations,
+            "Poisson on SymmetricTree must still commit"
+        );
 
         // …and must NOT be trainable anywhere else. Poisson is DEVICE-resident and only
         // the oblivious arm opens the resident sampler, so off SymmetricTree there is no
@@ -247,7 +287,11 @@ fn poisson_stays_symmetric_only() {
         // Poisson on the CPU task type outright). The fit therefore REFUSES with a typed
         // error, which is stronger than a CPU fallback: falling back would silently train
         // an unsampled model under a config that asked for sampling.
-        for policy in [EGrowPolicy::Depthwise, EGrowPolicy::Lossguide, EGrowPolicy::Region] {
+        for policy in [
+            EGrowPolicy::Depthwise,
+            EGrowPolicy::Lossguide,
+            EGrowPolicy::Region,
+        ] {
             let label = format!("poisson-{policy:?}");
             let err = device::train_err(policy, EBootstrapType::Poisson);
             assert!(

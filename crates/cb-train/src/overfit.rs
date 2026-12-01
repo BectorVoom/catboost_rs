@@ -140,9 +140,11 @@ impl OverfittingDetector {
             // Iter == IncToDec with threshold forced to 1.0
             // (overfitting_detector.cpp:195-198). The forced 1.0 is NOT gated on
             // hasTest (upstream passes the literal 1.0 through).
-            EOverfittingDetectorType::Iter => {
-                (DetectorState::IncToDec(IncToDecState::default()), 1.0, false)
-            }
+            EOverfittingDetectorType::Iter => (
+                DetectorState::IncToDec(IncToDecState::default()),
+                1.0,
+                false,
+            ),
             EOverfittingDetectorType::Wilcoxon => {
                 // CB_ENSURE(hasTest || threshold == 0) (overfitting_detector.cpp:85).
                 if !has_test && threshold != 0.0 {

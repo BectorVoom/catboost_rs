@@ -229,11 +229,8 @@ pub fn select_features<R: Runtime + Sync>(
     let mut retained = vec![true; n_features];
 
     let n_to_eliminate_total = features_for_select.len() - num_features_to_select;
-    let schedule = calc_num_to_eliminate_by_steps(
-        features_for_select.len(),
-        num_features_to_select,
-        steps,
-    );
+    let schedule =
+        calc_num_to_eliminate_by_steps(features_for_select.len(), num_features_to_select, steps);
 
     let mut eliminated_features: Vec<usize> = Vec::with_capacity(n_to_eliminate_total);
 
@@ -241,15 +238,16 @@ pub fn select_features<R: Runtime + Sync>(
         if eliminated_features.len() >= n_to_eliminate_total {
             break;
         }
-        let num_to_eliminate = (num_to_eliminate as usize)
-            .min(n_to_eliminate_total - eliminated_features.len());
+        let num_to_eliminate =
+            (num_to_eliminate as usize).min(n_to_eliminate_total - eliminated_features.len());
         if num_to_eliminate == 0 {
             continue;
         }
 
         // ---- Build the candidate sub-matrix (retained columns, re-indexed) ----
-        let local_to_global: Vec<usize> =
-            (0..n_features).filter(|&g| retained.get(g).copied().unwrap_or(false)).collect();
+        let local_to_global: Vec<usize> = (0..n_features)
+            .filter(|&g| retained.get(g).copied().unwrap_or(false))
+            .collect();
         let sub_values: Vec<Vec<f32>> = local_to_global
             .iter()
             .filter_map(|&g| feature_values.get(g).cloned())
@@ -335,8 +333,9 @@ pub fn select_features<R: Runtime + Sync>(
     // Final-model retrain on the survivors (model discarded — only the partition
     // is reported — but run to mirror the upstream control flow when requested).
     if train_final_model {
-        let local_to_global: Vec<usize> =
-            (0..n_features).filter(|&g| retained.get(g).copied().unwrap_or(false)).collect();
+        let local_to_global: Vec<usize> = (0..n_features)
+            .filter(|&g| retained.get(g).copied().unwrap_or(false))
+            .collect();
         let sub_values: Vec<Vec<f32>> = local_to_global
             .iter()
             .filter_map(|&g| feature_values.get(g).cloned())

@@ -15,13 +15,13 @@ use crate::{CatBoostError, Model, OwnedColumns};
 fn tiny_model(bias: f64, leaf_values: [f64; 2]) -> cb_model::Model {
     cb_model::Model::new(
         vec![cb_model::ObliviousTree {
-                splits: vec![cb_model::ModelSplit::Float(cb_model::Split {
-                    feature: 0,
-                    border: 0.5,
-                })],
-                leaf_values: leaf_values.to_vec(),
-                leaf_weights: vec![1.0, 1.0],
-            }],
+            splits: vec![cb_model::ModelSplit::Float(cb_model::Split {
+                feature: 0,
+                border: 0.5,
+            })],
+            leaf_values: leaf_values.to_vec(),
+            leaf_weights: vec![1.0, 1.0],
+        }],
         bias,
         vec![vec![0.5]],
     )
@@ -50,10 +50,13 @@ fn sum_models_facade_roundtrip() {
     let merged_pred = merged.predict(&pool).expect("merged predicts");
 
     for i in 0..merged_pred.len() {
-        let expected = a_pred.get(i).copied().unwrap_or(f64::NAN)
-            + b_pred.get(i).copied().unwrap_or(f64::NAN);
+        let expected =
+            a_pred.get(i).copied().unwrap_or(f64::NAN) + b_pred.get(i).copied().unwrap_or(f64::NAN);
         let actual = merged_pred.get(i).copied().unwrap_or(f64::NAN);
-        assert!((actual - expected).abs() <= 1e-9, "object {i}: {actual} vs {expected}");
+        assert!(
+            (actual - expected).abs() <= 1e-9,
+            "object {i}: {actual} vs {expected}"
+        );
     }
 }
 
@@ -66,5 +69,8 @@ fn sum_models_facade_maps_error() {
 
     let err = Model::sum_models(&[&a, &b], Some(&[1.0]))
         .expect_err("mismatched weight count must be rejected");
-    assert!(matches!(err, CatBoostError::Model(_)), "expected Model, got {err:?}");
+    assert!(
+        matches!(err, CatBoostError::Model(_)),
+        "expected Model, got {err:?}"
+    );
 }

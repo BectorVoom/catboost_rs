@@ -39,7 +39,12 @@
 //! `one_hot_train_fixture_is_present_and_wellformed` asserts that rather than
 //! assuming it.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -120,7 +125,9 @@ fn params_from_config(scenario: &str) -> BoostParams {
         learning_rate: f("learning_rate"),
         l2_leaf_reg: f("l2_leaf_reg"),
         random_strength: f("random_strength"),
-        boost_from_average: p["boost_from_average"].as_bool().expect("boost_from_average"),
+        boost_from_average: p["boost_from_average"]
+            .as_bool()
+            .expect("boost_from_average"),
         leaf_method: LeafMethod::Gradient,
         bootstrap_type: EBootstrapType::No,
         subsample: 1.0,
@@ -371,9 +378,17 @@ fn one_hot_plus_ctr_pool_is_typed_rejected_not_silently_dropped() {
     // cardinality 2 -> one-hot at one_hot_max_size = 2; cardinality 20 -> CTR.
     let cats = vec![
         (0..n)
-            .map(|i| if i % 2 == 0 { "a".to_owned() } else { "b".to_owned() })
+            .map(|i| {
+                if i % 2 == 0 {
+                    "a".to_owned()
+                } else {
+                    "b".to_owned()
+                }
+            })
             .collect::<Vec<String>>(),
-        (0..n).map(|i| format!("v{}", i % 20)).collect::<Vec<String>>(),
+        (0..n)
+            .map(|i| format!("v{}", i % 20))
+            .collect::<Vec<String>>(),
     ];
     let target: Vec<f64> = (0..n).map(|i| f64::from(i % 3 == 0)).collect();
 
@@ -381,7 +396,16 @@ fn one_hot_plus_ctr_pool_is_typed_rejected_not_silently_dropped() {
     params.one_hot_max_size = 2;
     params.max_ctr_complexity = 1;
 
-    match train_cat(&CpuBackend, &floats, &borders, &cats, &target, &[], &params, None) {
+    match train_cat(
+        &CpuBackend,
+        &floats,
+        &borders,
+        &cats,
+        &target,
+        &[],
+        &params,
+        None,
+    ) {
         Err(CbError::Unsupported(msg)) => {
             assert!(msg.contains("one-hot"), "must name one-hot: {msg}");
             assert!(msg.contains("CTR"), "must name CTR: {msg}");
@@ -438,9 +462,10 @@ fn one_hot_train_fixture_is_present_and_wellformed() {
             );
         }
 
-        let config: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join("config.json")).expect("config"))
-                .expect("config.json parses");
+        let config: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(dir.join("config.json")).expect("config"),
+        )
+        .expect("config.json parses");
         assert_eq!(
             config["catboost_version"], "1.2.10",
             "{scenario}: fixture must be pinned to the oracle catboost version"

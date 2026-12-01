@@ -17,7 +17,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors `slice_first_oracle_test.rs:9`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -63,7 +68,9 @@ fn load_binclf_target() -> Vec<f64> {
     } else {
         sorted[n / 2]
     };
-    y.iter().map(|&v| if v > median { 1.0 } else { 0.0 }).collect()
+    y.iter()
+        .map(|&v| if v > median { 1.0 } else { 0.0 })
+        .collect()
 }
 
 /// Train one leaf-method scenario and return the model plus staged approximants.
@@ -176,12 +183,7 @@ fn train_scenario(
 }
 
 /// Gate splits, leaf values, and staged approximants for one method scenario.
-fn check_scenario(
-    scenario: &str,
-    loss: Loss,
-    leaf_method: LeafMethod,
-    boost_from_average: bool,
-) {
+fn check_scenario(scenario: &str, loss: Loss, leaf_method: LeafMethod, boost_from_average: bool) {
     let (model, staged) = train_scenario(scenario, loss, leaf_method, boost_from_average);
     let model_json = load_model_json(&fixture(&format!("{scenario}/model.json"))).unwrap();
 
@@ -205,13 +207,23 @@ fn check_scenario(
 
 #[test]
 fn leaf_methods_oracle_gradient() {
-    check_scenario("leaf_methods/gradient", Loss::Rmse, LeafMethod::Gradient, true);
+    check_scenario(
+        "leaf_methods/gradient",
+        Loss::Rmse,
+        LeafMethod::Gradient,
+        true,
+    );
 }
 
 #[test]
 fn leaf_methods_oracle_newton() {
     // Logloss makes the Newton hessian (-p(1-p)) genuinely distinct from Gradient.
-    check_scenario("leaf_methods/newton", Loss::Logloss, LeafMethod::Newton, false);
+    check_scenario(
+        "leaf_methods/newton",
+        Loss::Logloss,
+        LeafMethod::Newton,
+        false,
+    );
 }
 
 #[test]

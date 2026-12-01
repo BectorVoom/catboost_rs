@@ -104,7 +104,12 @@ fn degenerate_candidate() -> CatBoostBuilder {
 /// at the LAST index (`DEGEN_INDEX == 3`).
 const DEGEN_INDEX: usize = 3;
 fn candidates_with_degenerate() -> Vec<CatBoostBuilder> {
-    vec![candidate(2), candidate(4), candidate(6), degenerate_candidate()]
+    vec![
+        candidate(2),
+        candidate(4),
+        candidate(6),
+        degenerate_candidate(),
+    ]
 }
 
 /// Best value over iterations of a `test-RMSE-mean` column (min; RMSE minimizes).
@@ -121,8 +126,19 @@ fn grid_search_self_consistency_and_argbest() {
     let cands = candidates();
     let folds = cv_folds();
 
-    let res = grid_search(&pool, &cands, &["RMSE"], 3, false, 0, false, Some(&folds), false, ErrorScore::Raise)
-        .expect("grid_search runs on the frozen fixture");
+    let res = grid_search(
+        &pool,
+        &cands,
+        &["RMSE"],
+        3,
+        false,
+        0,
+        false,
+        Some(&folds),
+        false,
+        ErrorScore::Raise,
+    )
+    .expect("grid_search runs on the frozen fixture");
 
     // SELF-CONSISTENCY: the returned cv_results equal a direct cv on the winner.
     let direct = cv(
@@ -145,19 +161,25 @@ fn grid_search_self_consistency_and_argbest() {
     // ARGBEST (independent): manual argmin of per-candidate best RMSE.
     let mut scores = Vec::with_capacity(cands.len());
     for c in &cands {
-        let r = cv(&pool, c, &["RMSE"], 3, false, 0, false, Some(&folds)).expect("per-candidate cv");
-        scores.push(best_rmse(r.columns.get("test-RMSE-mean").expect("column present")));
+        let r =
+            cv(&pool, c, &["RMSE"], 3, false, 0, false, Some(&folds)).expect("per-candidate cv");
+        scores.push(best_rmse(
+            r.columns.get("test-RMSE-mean").expect("column present"),
+        ));
     }
     let manual_argmin = scores
         .iter()
         .enumerate()
-        .fold((0usize, f64::MAX), |(bi, bv), (i, &v)| {
-            if v < bv {
-                (i, v)
-            } else {
-                (bi, bv)
-            }
-        })
+        .fold(
+            (0usize, f64::MAX),
+            |(bi, bv), (i, &v)| {
+                if v < bv {
+                    (i, v)
+                } else {
+                    (bi, bv)
+                }
+            },
+        )
         .0;
     println!(
         "grid_search argbest: per-candidate best RMSE = {scores:?}, argmin = {manual_argmin}, best_index = {}",
@@ -180,8 +202,19 @@ fn grid_search_refit_matches_direct_fit() {
     let cands = candidates();
     let folds = cv_folds();
 
-    let res = grid_search(&pool, &cands, &["RMSE"], 3, false, 0, false, Some(&folds), true, ErrorScore::Raise)
-        .expect("grid_search with refit runs");
+    let res = grid_search(
+        &pool,
+        &cands,
+        &["RMSE"],
+        3,
+        false,
+        0,
+        false,
+        Some(&folds),
+        true,
+        ErrorScore::Raise,
+    )
+    .expect("grid_search with refit runs");
     let model = res.best_model.as_ref().expect("refit=true ⇒ Some(model)");
 
     let direct = cands[res.best_index]
@@ -197,7 +230,10 @@ fn grid_search_refit_matches_direct_fit() {
         .map(|(a, b)| (a - b).abs())
         .fold(0.0_f64, f64::max);
     println!("grid_search refit: max|diff| = {mad:e}");
-    assert!(mad <= 1e-9, "refit predictions diverged: max|diff| = {mad:e}");
+    assert!(
+        mad <= 1e-9,
+        "refit predictions diverged: max|diff| = {mad:e}"
+    );
 }
 
 /// AT-S3b (errors): empty candidates / empty metrics are typed errors.
@@ -209,11 +245,35 @@ fn grid_search_empty_inputs_err() {
 
     let empty: [CatBoostBuilder; 0] = [];
     assert!(
-        grid_search(&pool, &empty, &["RMSE"], 3, false, 0, false, Some(&folds), false, ErrorScore::Raise).is_err(),
+        grid_search(
+            &pool,
+            &empty,
+            &["RMSE"],
+            3,
+            false,
+            0,
+            false,
+            Some(&folds),
+            false,
+            ErrorScore::Raise
+        )
+        .is_err(),
         "empty candidates must be a typed error"
     );
     assert!(
-        grid_search(&pool, &cands, &[], 3, false, 0, false, Some(&folds), false, ErrorScore::Raise).is_err(),
+        grid_search(
+            &pool,
+            &cands,
+            &[],
+            3,
+            false,
+            0,
+            false,
+            Some(&folds),
+            false,
+            ErrorScore::Raise
+        )
+        .is_err(),
         "empty metrics must be a typed error"
     );
 }
@@ -228,10 +288,34 @@ fn randomized_search_determinism_and_mapping() {
     let folds = cv_folds();
 
     // n_iter=2 over 3 candidates: same seed ⇒ identical best_index + cv_results.
-    let r1 = randomized_search(&pool, &cands, &["RMSE"], 2, 3, false, 0, false, Some(&folds), false, ErrorScore::Raise)
-        .expect("randomized_search runs");
-    let r2 = randomized_search(&pool, &cands, &["RMSE"], 2, 3, false, 0, false, Some(&folds), false, ErrorScore::Raise)
-        .expect("randomized_search runs again");
+    let r1 = randomized_search(
+        &pool,
+        &cands,
+        &["RMSE"],
+        2,
+        3,
+        false,
+        0,
+        false,
+        Some(&folds),
+        false,
+        ErrorScore::Raise,
+    )
+    .expect("randomized_search runs");
+    let r2 = randomized_search(
+        &pool,
+        &cands,
+        &["RMSE"],
+        2,
+        3,
+        false,
+        0,
+        false,
+        Some(&folds),
+        false,
+        ErrorScore::Raise,
+    )
+    .expect("randomized_search runs again");
     assert_eq!(r1.best_index, r2.best_index, "same seed ⇒ same best_index");
     assert_eq!(
         r1.cv_results.columns, r2.cv_results.columns,
@@ -242,16 +326,38 @@ fn randomized_search_determinism_and_mapping() {
         "best_index maps back into the ORIGINAL candidates slice"
     );
     assert_eq!(
-        r1.best_builder,
-        cands[r1.best_index],
+        r1.best_builder, cands[r1.best_index],
         "best_builder is the ORIGINAL winning candidate"
     );
 
     // n_iter >= M ⇒ evaluates all candidates ⇒ same winner as grid_search.
-    let full = randomized_search(&pool, &cands, &["RMSE"], 10, 3, false, 0, false, Some(&folds), false, ErrorScore::Raise)
-        .expect("randomized_search full runs");
-    let grid = grid_search(&pool, &cands, &["RMSE"], 3, false, 0, false, Some(&folds), false, ErrorScore::Raise)
-        .expect("grid_search runs");
+    let full = randomized_search(
+        &pool,
+        &cands,
+        &["RMSE"],
+        10,
+        3,
+        false,
+        0,
+        false,
+        Some(&folds),
+        false,
+        ErrorScore::Raise,
+    )
+    .expect("randomized_search full runs");
+    let grid = grid_search(
+        &pool,
+        &cands,
+        &["RMSE"],
+        3,
+        false,
+        0,
+        false,
+        Some(&folds),
+        false,
+        ErrorScore::Raise,
+    )
+    .expect("grid_search runs");
     assert_eq!(
         full.best_index, grid.best_index,
         "n_iter >= M is equivalent to grid_search"
@@ -259,14 +365,38 @@ fn randomized_search_determinism_and_mapping() {
 
     // Misuse: n_iter == 0 / empty candidates are typed errors.
     assert!(
-        randomized_search(&pool, &cands, &["RMSE"], 0, 3, false, 0, false, Some(&folds), false, ErrorScore::Raise)
-            .is_err(),
+        randomized_search(
+            &pool,
+            &cands,
+            &["RMSE"],
+            0,
+            3,
+            false,
+            0,
+            false,
+            Some(&folds),
+            false,
+            ErrorScore::Raise
+        )
+        .is_err(),
         "n_iter == 0 must be a typed error"
     );
     let empty: [CatBoostBuilder; 0] = [];
     assert!(
-        randomized_search(&pool, &empty, &["RMSE"], 2, 3, false, 0, false, Some(&folds), false, ErrorScore::Raise)
-            .is_err(),
+        randomized_search(
+            &pool,
+            &empty,
+            &["RMSE"],
+            2,
+            3,
+            false,
+            0,
+            false,
+            Some(&folds),
+            false,
+            ErrorScore::Raise
+        )
+        .is_err(),
         "empty candidates must be a typed error"
     );
 }

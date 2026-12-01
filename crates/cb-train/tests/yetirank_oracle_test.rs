@@ -57,7 +57,12 @@
 //! [`cb_train::derive_query_seeds`], which is the correct chain for THAT generator).
 //! The trainer fixture is OFFLINE/RUN-ONCE frozen (the 06.3-10 GO trainer); CI only
 //! reads it. NO `#[ignore]`, NO weakened tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -177,8 +182,8 @@ fn load_competitor_ground_truth(rel: &str) -> Vec<(usize, usize, f64)> {
 
 /// Parse the frozen `query_seed` event (the 2-level-derived per-query seed).
 fn load_query_seed_ground_truth(rel: &str) -> u64 {
-    let text = std::fs::read_to_string(fixture(rel))
-        .unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
+    let text =
+        std::fs::read_to_string(fixture(rel)).unwrap_or_else(|e| panic!("{rel} must load: {e:?}"));
     for line in text.lines() {
         if line.contains("\"event\":\"query_seed\"") {
             // Parse the seed as a u64 DIRECTLY (not through f64 — a 64-bit seed
@@ -199,7 +204,10 @@ fn json_f64(line: &str, key: &str) -> f64 {
 }
 fn json_raw(line: &str, key: &str) -> String {
     let pat = format!("\"{key}\":");
-    let start = line.find(&pat).unwrap_or_else(|| panic!("key {key} not in {line}")) + pat.len();
+    let start = line
+        .find(&pat)
+        .unwrap_or_else(|| panic!("key {key} not in {line}"))
+        + pat.len();
     let rest = &line[start..];
     let end = rest.find([',', '}']).unwrap_or(rest.len());
     rest[..end].trim().to_string()
@@ -247,8 +255,11 @@ fn yetirank_rng_draw_log_oracle() {
     for (w, l, weight) in load_competitor_ground_truth(gt_rel) {
         expected[w * n + l] = weight;
     }
-    compare_stage(Stage::LeafValues, &expected, &got)
-        .unwrap_or_else(|e| panic!("YetiRank: sampled competitor weights diverged from instrumented ground truth: {e:?}"));
+    compare_stage(Stage::LeafValues, &expected, &got).unwrap_or_else(|e| {
+        panic!(
+            "YetiRank: sampled competitor weights diverged from instrumented ground truth: {e:?}"
+        )
+    });
 }
 
 /// END-TO-END per-stage YetiRank oracle (D-07 closure, 06.3-14 ext): train a Plain
@@ -280,7 +291,10 @@ fn yetirank_end_to_end_per_stage() {
         subgroup_id: &subgroup_id,
         pairs: &pairs,
     };
-    let loss = Loss::YetiRank { permutations: 10, decay: 0.85 };
+    let loss = Loss::YetiRank {
+        permutations: 10,
+        decay: 0.85,
+    };
 
     let mut staged = Vec::new();
     let model = train_ranking(
@@ -295,10 +309,18 @@ fn yetirank_end_to_end_per_stage() {
     )
     .unwrap_or_else(|e| panic!("YetiRank training failed: {e:?}"));
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("YetiRank: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("YetiRank: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("YetiRank: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("YetiRank: leaf values diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)
@@ -307,7 +329,8 @@ fn yetirank_end_to_end_per_stage() {
     let cb_model = CbModel::from_trained(&model, borders.clone());
     let predictions = predict_raw(&cb_model, &columns);
     assert_eq!(predictions.len(), N_ROWS);
-    let expected_predictions = load_f64_vec(&fixture(&format!("{scenario}/predictions.npy"))).unwrap();
+    let expected_predictions =
+        load_f64_vec(&fixture(&format!("{scenario}/predictions.npy"))).unwrap();
     compare_stage(Stage::Predictions, &expected_predictions, &predictions)
         .unwrap_or_else(|e| panic!("YetiRank: raw predictions diverged: {e:?}"));
 }

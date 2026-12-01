@@ -138,7 +138,15 @@ fn session_depth_gt1_grows_and_matches_direct() {
             .collect();
         let indices: Vec<u32> = (0..n as u32).collect();
         let direct = grow_oblivious_tree(
-            &der1, &weight, &cindex, &indices, n_bins, n_features, depth, scaled_l2, SCORE_FN_COSINE,
+            &der1,
+            &weight,
+            &cindex,
+            &indices,
+            n_bins,
+            n_features,
+            depth,
+            scaled_l2,
+            SCORE_FN_COSINE,
         )
         .expect("direct depth-6 grow_oblivious_tree must succeed");
 
@@ -298,14 +306,28 @@ fn session_exact_leaf_gate_covers_quantile_family() {
 
     let open = |loss: &Loss, cfg: &DeviceTrainConfig| {
         GpuTrainSession::begin(
-            loss, 6, true, 1, EScoreFunction::Cosine, &cindex, &weight, n, n_features, n_bins, lr,
-            scaled_l2, cfg,
+            loss,
+            6,
+            true,
+            1,
+            EScoreFunction::Cosine,
+            &cindex,
+            &weight,
+            n,
+            n_features,
+            n_bins,
+            lr,
+            scaled_l2,
+            cfg,
         )
         .expect("begin must not error while classifying the exact-leaf arm")
         .is_some()
     };
 
-    let exact = DeviceTrainConfig { exact_leaf: true, ..DeviceTrainConfig::default() };
+    let exact = DeviceTrainConfig {
+        exact_leaf: true,
+        ..DeviceTrainConfig::default()
+    };
     let exact_q = DeviceTrainConfig {
         exact_leaf: true,
         quantile_alpha: 0.25,
@@ -314,15 +336,30 @@ fn session_exact_leaf_gate_covers_quantile_family() {
     };
 
     // COVERED: exact-leaf + the Quantile/MAE/MAPE family → Ok(Some).
-    assert!(open(&Loss::Mae, &exact), "exact-leaf + MAE must open a session (Plan 05)");
     assert!(
-        open(&Loss::Quantile { alpha: 0.25, delta: 1e-6 }, &exact_q),
+        open(&Loss::Mae, &exact),
+        "exact-leaf + MAE must open a session (Plan 05)"
+    );
+    assert!(
+        open(
+            &Loss::Quantile {
+                alpha: 0.25,
+                delta: 1e-6
+            },
+            &exact_q
+        ),
         "exact-leaf + Quantile must open a session (Plan 05)"
     );
-    assert!(open(&Loss::Mape, &exact), "exact-leaf + MAPE must open a session (Plan 05)");
+    assert!(
+        open(&Loss::Mape, &exact),
+        "exact-leaf + MAPE must open a session (Plan 05)"
+    );
 
     // NOT covered: exact-leaf + non-quantile loss → None.
-    assert!(!open(&Loss::Rmse, &exact), "exact-leaf + RMSE must decline (non-quantile)");
+    assert!(
+        !open(&Loss::Rmse, &exact),
+        "exact-leaf + RMSE must decline (non-quantile)"
+    );
 
     // NOT covered: exact-leaf PLUS another non-default family flag (e.g. bootstrap) → None
     // (D-10-01 all-or-nothing — only exact_leaf may differ).
@@ -339,8 +376,14 @@ fn session_exact_leaf_gate_covers_quantile_family() {
     // The Newton path (exact_leaf unset) is unchanged: MAE without exact_leaf still declines
     // (no device der arm), RMSE still opens.
     let def = DeviceTrainConfig::default();
-    assert!(!open(&Loss::Mae, &def), "MAE without exact_leaf keeps the Newton path (declines)");
-    assert!(open(&Loss::Rmse, &def), "RMSE (Newton) still opens — default path unchanged");
+    assert!(
+        !open(&Loss::Mae, &def),
+        "MAE without exact_leaf keeps the Newton path (declines)"
+    );
+    assert!(
+        open(&Loss::Rmse, &def),
+        "RMSE (Newton) still opens — default path unchanged"
+    );
 }
 
 /// (End-to-end wiring, Plan 05 GPUT-19) an exact-leaf Quantile session grows a real device tree
@@ -373,7 +416,10 @@ fn session_exact_leaf_grows_finite_quantile_leaves() {
         ..DeviceTrainConfig::default()
     };
     let mut session = GpuTrainSession::begin(
-        &Loss::Quantile { alpha: 0.5, delta: 1e-6 },
+        &Loss::Quantile {
+            alpha: 0.5,
+            delta: 1e-6,
+        },
         depth,
         true,
         1,
@@ -394,11 +440,22 @@ fn session_exact_leaf_grows_finite_quantile_leaves() {
         .grow_one(&vec![0.0_f64; n], &target, &[])
         .expect("exact-leaf grow_one must succeed");
 
-    assert_eq!(tree.splits.len(), depth, "exact-leaf tree must have {depth} splits");
+    assert_eq!(
+        tree.splits.len(),
+        depth,
+        "exact-leaf tree must have {depth} splits"
+    );
     assert_eq!(tree.leaf_of.len(), n, "leaf_of length must equal n");
-    assert_eq!(tree.leaf_values.len(), 1usize << depth, "2^depth leaf values");
+    assert_eq!(
+        tree.leaf_values.len(),
+        1usize << depth,
+        "2^depth leaf values"
+    );
     for (l, &v) in tree.leaf_values.iter().enumerate() {
-        assert!(v.is_finite(), "exact leaf value {l} must be finite, got {v}");
+        assert!(
+            v.is_finite(),
+            "exact leaf value {l} must be finite, got {v}"
+        );
     }
     // At least one leaf must carry a non-zero exact quantile (the target is a non-trivial ramp,
     // so the residual median per leaf is not identically zero).
@@ -425,8 +482,19 @@ fn session_bootstrap_gate_covers_bernoulli_bayesian_poisson() {
 
     let open = |cfg: &DeviceTrainConfig| {
         GpuTrainSession::begin(
-            &Loss::Rmse, 6, true, 1, EScoreFunction::Cosine, &cindex, &weight, n, n_features,
-            n_bins, 0.3, scaled_l2, cfg,
+            &Loss::Rmse,
+            6,
+            true,
+            1,
+            EScoreFunction::Cosine,
+            &cindex,
+            &weight,
+            n,
+            n_features,
+            n_bins,
+            0.3,
+            scaled_l2,
+            cfg,
         )
         .expect("begin must not error while classifying the bootstrap arm")
         .is_some()
@@ -448,9 +516,18 @@ fn session_bootstrap_gate_covers_bernoulli_bayesian_poisson() {
         rng_seed: 7,
         ..DeviceTrainConfig::default()
     };
-    assert!(open(&bern), "Bernoulli bootstrap must open a session (Plan 06)");
-    assert!(open(&bayes), "Bayesian bootstrap must open a session (Plan 06)");
-    assert!(open(&pois), "Poisson bootstrap must open a session (Plan 06)");
+    assert!(
+        open(&bern),
+        "Bernoulli bootstrap must open a session (Plan 06)"
+    );
+    assert!(
+        open(&bayes),
+        "Bayesian bootstrap must open a session (Plan 06)"
+    );
+    assert!(
+        open(&pois),
+        "Poisson bootstrap must open a session (Plan 06)"
+    );
 
     // MVS declines until Plan 07.
     let mvs = DeviceTrainConfig {
@@ -471,7 +548,10 @@ fn session_bootstrap_gate_covers_bernoulli_bayesian_poisson() {
     );
 
     // The default (No bootstrap) path is unchanged.
-    assert!(open(&DeviceTrainConfig::default()), "the No-bootstrap default still opens");
+    assert!(
+        open(&DeviceTrainConfig::default()),
+        "the No-bootstrap default still opens"
+    );
 }
 
 /// (Gate, Plan 08 GPUT-10) the CTR arm: a covered SINGLE-PERMUTATION CTR config opens a session
@@ -497,7 +577,11 @@ fn session_ctr_gate_covers_single_permutation() {
     let target_class: Vec<u32> = (0..n).map(|k| (k % 2) as u32).collect();
     let permutation: Vec<u32> = (0..n as u32).collect();
     let borders: Vec<f64> = (1..n_bins).map(|b| b as f64 / n_bins as f64).collect();
-    assert_eq!(borders.len() + 1, n_bins, "borders must yield exactly n_bins buckets");
+    assert_eq!(
+        borders.len() + 1,
+        n_bins,
+        "borders must yield exactly n_bins buckets"
+    );
     // T17 / DCTR-15: `projection_members` is stated explicitly rather than left to
     // `Default` (which yields an EMPTY list). One member ⇒ a SIMPLE projection, which is
     // what this fixture means and what the per-level combination-eligibility gate must see.
@@ -526,8 +610,19 @@ fn session_ctr_gate_covers_single_permutation() {
 
     let open = |folds: usize, cfg: &DeviceTrainConfig| {
         GpuTrainSession::begin(
-            &Loss::Rmse, 6, true, folds, EScoreFunction::Cosine, &cindex, &weight, n, n_features,
-            n_bins, 0.3, scaled_l2, cfg,
+            &Loss::Rmse,
+            6,
+            true,
+            folds,
+            EScoreFunction::Cosine,
+            &cindex,
+            &weight,
+            n,
+            n_features,
+            n_bins,
+            0.3,
+            scaled_l2,
+            cfg,
         )
         .expect("begin must not error while classifying / building the CTR arm")
         .is_some()
@@ -557,7 +652,7 @@ fn session_ctr_gate_covers_single_permutation() {
             columns: vec![DeviceCtrColumn {
                 member_bins: vec![cat.clone()],
                 prior: 0.5,
-                borders: vec![0.5_f64], // 2 buckets != n_bins
+                borders: vec![0.5_f64],      // 2 buckets != n_bins
                 projection_members: vec![0], // T17: SIMPLE, stated (see above)
                 ..DeviceCtrColumn::default()
             }],
@@ -601,7 +696,10 @@ fn session_ctr_gate_covers_single_permutation() {
     );
 
     // The default (no CTR) path is unchanged.
-    assert!(open(1, &DeviceTrainConfig::default()), "the no-CTR default still opens");
+    assert!(
+        open(1, &DeviceTrainConfig::default()),
+        "the no-CTR default still opens"
+    );
 }
 
 /// (End-to-end residency, Plan 08 GPUT-10) a covered CTR session actually augments its resident
@@ -664,11 +762,25 @@ fn session_ctr_augments_resident_cindex() {
         columns,
         ..DeviceCtrConfig::default()
     };
-    let cfg = DeviceTrainConfig { ctr: Some(ctr), ..DeviceTrainConfig::default() };
+    let cfg = DeviceTrainConfig {
+        ctr: Some(ctr),
+        ..DeviceTrainConfig::default()
+    };
 
     let session = GpuTrainSession::begin(
-        &Loss::Rmse, 3, true, 1, EScoreFunction::Cosine, &cindex, &weight, n, n_features, n_bins,
-        0.3, scaled_l2, &cfg,
+        &Loss::Rmse,
+        3,
+        true,
+        1,
+        EScoreFunction::Cosine,
+        &cindex,
+        &weight,
+        n,
+        n_features,
+        n_bins,
+        0.3,
+        scaled_l2,
+        &cfg,
     )
     .expect("begin must not error building the CTR-augmented resident session")
     .expect("a covered 2-column CTR config must open a session (Plan 08)");
@@ -682,11 +794,20 @@ fn session_ctr_augments_resident_cindex() {
         "the resident cindex must gain one feature per binarized STRUCTURE CTR column \
          (and NONE for the averaging columns — they never join the scorer's cindex)"
     );
-    assert_eq!(session.n(), n, "object count unchanged by the CTR augmentation");
+    assert_eq!(
+        session.n(),
+        n,
+        "object count unchanged by the CTR augmentation"
+    );
     // The averaging materialization exists, one column per structure column.
-    let avg = session.ctr_averaging_bins().expect("covered CTR fit must materialize averaging bins");
+    let avg = session
+        .ctr_averaging_bins()
+        .expect("covered CTR fit must materialize averaging bins");
     assert_eq!(avg.len(), 2, "one averaging bin column per CTR column");
-    assert!(avg.iter().all(|col| col.len() == n), "averaging bins are object-order length n");
+    assert!(
+        avg.iter().all(|col| col.len() == n),
+        "averaging bins are object-order length n"
+    );
     drop(session);
 }
 
@@ -734,10 +855,24 @@ fn session_ctr_materializes_averaging_columns_separately() {
             }),
             ..DeviceCtrConfig::default()
         };
-        let cfg = DeviceTrainConfig { ctr: Some(ctr), ..DeviceTrainConfig::default() };
+        let cfg = DeviceTrainConfig {
+            ctr: Some(ctr),
+            ..DeviceTrainConfig::default()
+        };
         GpuTrainSession::begin(
-            &Loss::Rmse, 3, true, 1, EScoreFunction::Cosine, &cindex, &weight, n, n_features,
-            n_bins, 0.3, scaled_l2, &cfg,
+            &Loss::Rmse,
+            3,
+            true,
+            1,
+            EScoreFunction::Cosine,
+            &cindex,
+            &weight,
+            n,
+            n_features,
+            n_bins,
+            0.3,
+            scaled_l2,
+            &cfg,
         )
         .expect("begin must not error building the two-permutation CTR session")
         .expect("a covered two-permutation CTR config must open a session")
@@ -747,8 +882,14 @@ fn session_ctr_materializes_averaging_columns_separately() {
     let diff = open(&reversed);
     assert_eq!(same.n_features_effective(), diff.n_features_effective());
 
-    let same_bins = same.ctr_averaging_bins().expect("averaging bins materialized")[0].clone();
-    let diff_bins = diff.ctr_averaging_bins().expect("averaging bins materialized")[0].clone();
+    let same_bins = same
+        .ctr_averaging_bins()
+        .expect("averaging bins materialized")[0]
+        .clone();
+    let diff_bins = diff
+        .ctr_averaging_bins()
+        .expect("averaging bins materialized")[0]
+        .clone();
     assert_eq!(same_bins.len(), n);
     assert_eq!(diff_bins.len(), n);
     assert_ne!(
@@ -773,9 +914,7 @@ fn ctr_leaf_values_use_averaging_permutation_bins() {
     use cb_compute::{DeviceCtrAveraging, DeviceCtrColumn, DeviceCtrConfig};
 
     if !cfg!(any(feature = "rocm", feature = "cuda")) {
-        println!(
-            "[GDC-10] SKIP ctr_leaf_values_use_averaging_permutation_bins: needs rocm/cuda"
-        );
+        println!("[GDC-10] SKIP ctr_leaf_values_use_averaging_permutation_bins: needs rocm/cuda");
         return;
     }
 
@@ -823,15 +962,32 @@ fn ctr_leaf_values_use_averaging_permutation_bins() {
         }),
         ..DeviceCtrConfig::default()
     };
-    let cfg = DeviceTrainConfig { ctr: Some(ctr), ..DeviceTrainConfig::default() };
+    let cfg = DeviceTrainConfig {
+        ctr: Some(ctr),
+        ..DeviceTrainConfig::default()
+    };
     let mut session = GpuTrainSession::begin(
-        &Loss::Rmse, 1, true, 1, EScoreFunction::Cosine, &cindex, &weight, n, n_features,
-        n_bins, 0.3, scaled_l2, &cfg,
+        &Loss::Rmse,
+        1,
+        true,
+        1,
+        EScoreFunction::Cosine,
+        &cindex,
+        &weight,
+        n,
+        n_features,
+        n_bins,
+        0.3,
+        scaled_l2,
+        &cfg,
     )
     .expect("begin must not error on the covered CTR fixture")
     .expect("the covered two-permutation CTR config must open a session");
 
-    let avg_bins = session.ctr_averaging_bins().expect("averaging bins materialized")[0].clone();
+    let avg_bins = session
+        .ctr_averaging_bins()
+        .expect("averaging bins materialized")[0]
+        .clone();
     // Tree 0 from the zero approx (der1 == target on RMSE).
     let tree = session
         .grow_one(&vec![0.0_f64; n], &target, &[])
@@ -841,7 +997,10 @@ fn ctr_leaf_values_use_averaging_permutation_bins() {
     // tail), or the fixture failed to make the CTR signal dominant.
     assert_eq!(tree.splits.len(), 1, "depth-1 stump");
     let (feat, bin, _oh) = tree.splits[0];
-    assert_eq!(feat as usize, n_features, "the stump must split on the CTR column");
+    assert_eq!(
+        feat as usize, n_features,
+        "the stump must split on the CTR column"
+    );
 
     // References: calc_average over the AVERAGING assignment vs the STRUCTURE one.
     let leaf_ref = |assignment: &dyn Fn(usize) -> usize| -> Vec<f64> {
@@ -917,8 +1076,19 @@ fn session_bootstrap_grows_finite_tree() {
         ..DeviceTrainConfig::default()
     };
     let mut session = GpuTrainSession::begin(
-        &Loss::Rmse, depth, true, 1, EScoreFunction::Cosine, &cindex, &weight, n, n_features,
-        n_bins, 0.3, scaled_l2, &bern,
+        &Loss::Rmse,
+        depth,
+        true,
+        1,
+        EScoreFunction::Cosine,
+        &cindex,
+        &weight,
+        n,
+        n_features,
+        n_bins,
+        0.3,
+        scaled_l2,
+        &bern,
     )
     .expect("begin must not error on a covered Bernoulli-bootstrap config")
     .expect("Bernoulli bootstrap must open a session (Plan 06 gate arm)");
@@ -938,13 +1108,26 @@ fn session_bootstrap_grows_finite_tree() {
         }
         Err(e) => panic!("bootstrap grow_one (tree 0) must succeed: {e:?}"),
     };
-    let t1 = session.grow_one(&approx, &target, &[]).expect("bootstrap grow_one (tree 1) must succeed");
+    let t1 = session
+        .grow_one(&approx, &target, &[])
+        .expect("bootstrap grow_one (tree 1) must succeed");
     for tree in [&t0, &t1] {
-        assert_eq!(tree.splits.len(), depth, "bootstrap tree must have {depth} splits");
+        assert_eq!(
+            tree.splits.len(),
+            depth,
+            "bootstrap tree must have {depth} splits"
+        );
         assert_eq!(tree.leaf_of.len(), n, "leaf_of length must equal n");
-        assert_eq!(tree.leaf_values.len(), 1usize << depth, "2^depth leaf values");
+        assert_eq!(
+            tree.leaf_values.len(),
+            1usize << depth,
+            "2^depth leaf values"
+        );
         for (l, &v) in tree.leaf_values.iter().enumerate() {
-            assert!(v.is_finite(), "bootstrap leaf value {l} must be finite, got {v}");
+            assert!(
+                v.is_finite(),
+                "bootstrap leaf value {l} must be finite, got {v}"
+            );
         }
     }
     drop(session);

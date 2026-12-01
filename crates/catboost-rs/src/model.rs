@@ -16,8 +16,7 @@ use std::path::Path;
 use cb_data::Pool;
 use cb_model::{
     apply_prediction_type, export_coreml, export_onnx, interaction, load_cbm, load_json,
-    partial_dependence,
-    predict_raw_cat, predict_raw_staged, prediction_values_change,
+    partial_dependence, predict_raw_cat, predict_raw_staged, prediction_values_change,
     prediction_values_change_with_data, save_cbm, save_json, shap_values, sum_models,
     FeatureImportanceType, ModelSplit, PartialDependence, PredictionType,
 };
@@ -50,8 +49,9 @@ fn eval_metric_for_loss(loss: &str) -> Result<EvalMetric, CatBoostError> {
     let lower = loss.to_ascii_lowercase();
     let base = lower.split(':').next().unwrap_or(lower.as_str()).trim();
     match base {
-        "rmse" | "logloss" | "mae" | "mape" | "quantile" => parse_metric(loss)
-            .map_err(|e| CatBoostError::UnsupportedLoss(format!("{loss} ({e})"))),
+        "rmse" | "logloss" | "mae" | "mape" | "quantile" => {
+            parse_metric(loss).map_err(|e| CatBoostError::UnsupportedLoss(format!("{loss} ({e})")))
+        }
         _ => Err(CatBoostError::UnsupportedLoss(loss.to_owned())),
     }
 }

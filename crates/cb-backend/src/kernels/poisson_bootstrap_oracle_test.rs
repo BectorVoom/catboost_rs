@@ -101,7 +101,10 @@ fn check_scenario(name: &str) {
     let sc = load(name);
     // The launch geometry must be the one the oracle used, or objects draw from other seeds.
     let (_blocks, stride) = poisson_grid(sc.seeds_size, sc.n);
-    assert_eq!(stride, sc.stride, "[{name}] launch stride diverged from the oracle geometry");
+    assert_eq!(
+        stride, sc.stride,
+        "[{name}] launch stride diverged from the oracle geometry"
+    );
 
     let seeds = splitmix64_seeds(sc.seed0, sc.seeds_size);
     let got = draw_poisson_weights_host(&seeds, sc.subsample, sc.n, sc.rounds).unwrap();
@@ -109,7 +112,9 @@ fn check_scenario(name: &str) {
     assert_eq!(got.len(), sc.expected.len(), "[{name}] weight count");
     // BIT-FOR-BIT: these are exact small integers on both sides; a tolerance here would hide
     // a real divergence in the draw sequence.
-    let mismatches: Vec<usize> = (0..got.len()).filter(|&i| got[i] != sc.expected[i]).collect();
+    let mismatches: Vec<usize> = (0..got.len())
+        .filter(|&i| got[i] != sc.expected[i])
+        .collect();
     assert!(
         mismatches.is_empty(),
         "[{name}] {} of {} device Poisson weights differ from upstream; first at index {} \
@@ -137,7 +142,10 @@ fn check_scenario(name: &str) {
     // The second round must differ from the first: the seed buffer advances in place, so a
     // kernel that failed to write `seeds[t] = s` back would replay round 0 exactly.
     let round1 = &sc.expected[sc.n..];
-    assert_ne!(round0, round1, "[{name}] fixture rounds are identical — seed carry-over untested");
+    assert_ne!(
+        round0, round1,
+        "[{name}] fixture rounds are identical — seed carry-over untested"
+    );
     println!(
         "[poisson oracle {name}] n={} seeds={} lambda={:.6} stride={} rounds={} \
          mean={:.4} — bit-for-bit vs upstream",
@@ -179,7 +187,11 @@ fn poisson_lambda_matches_upstream_formula() {
         // `subsample` fraction of the objects. This is WHY upstream picked this lambda.
         assert!(((-f64::from(got)).exp() - (1.0 - subsample)).abs() < 1e-6);
     }
-    assert_eq!(poisson_alpha(1.0), -1.0, "upstream returns -1 for subsample >= 1");
+    assert_eq!(
+        poisson_alpha(1.0),
+        -1.0,
+        "upstream returns -1 for subsample >= 1"
+    );
     assert_eq!(poisson_alpha(1.5), -1.0);
 }
 
@@ -222,7 +234,10 @@ fn poisson_draw_is_deterministic() {
     let seeds = splitmix64_seeds(9_999, POISSON_SEEDS_SIZE);
     let a = draw_poisson_weights_host(&seeds, 0.8, 5000, 1).unwrap();
     let b = draw_poisson_weights_host(&seeds, 0.8, 5000, 1).unwrap();
-    assert_eq!(a, b, "device Poisson draw is not deterministic for a pinned seed buffer");
+    assert_eq!(
+        a, b,
+        "device Poisson draw is not deterministic for a pinned seed buffer"
+    );
 }
 
 /// `create_poisson_seeds` must produce a full, non-degenerate buffer from the fit seed — a
@@ -239,7 +254,14 @@ fn poisson_seed_buffer_is_well_formed() {
     let bytes = client.read_one(handle).unwrap();
     let seeds: &[u64] = bytemuck::cast_slice(&bytes);
     assert_eq!(seeds.len(), POISSON_SEEDS_SIZE);
-    assert!(seeds.iter().all(|&s| s != 0), "a zero seed word would freeze that thread's stream");
+    assert!(
+        seeds.iter().all(|&s| s != 0),
+        "a zero seed word would freeze that thread's stream"
+    );
     let unique: std::collections::HashSet<u64> = seeds.iter().copied().collect();
-    assert_eq!(unique.len(), seeds.len(), "seed buffer must not repeat words");
+    assert_eq!(
+        unique.len(),
+        seeds.len(),
+        "seed buffer must not repeat words"
+    );
 }

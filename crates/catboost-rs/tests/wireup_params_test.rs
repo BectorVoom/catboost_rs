@@ -4,7 +4,12 @@
 //! Both were IMPLEMENTED in the engine but unreachable from the public API:
 //! `model_size_reg`'s weight function existed and the boosting loop pinned it to
 //! the default, and `cb_train::train_with_snapshot` existed with no caller.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -114,7 +119,10 @@ fn a_snapshotted_fit_matches_an_unsnapshotted_one_and_writes_the_file() {
         plain, snapped,
         "checkpointing must not change the trained model"
     );
-    assert!(path.is_file(), "the checkpoint file must exist after the fit");
+    assert!(
+        path.is_file(),
+        "the checkpoint file must exist after the fit"
+    );
     let _ = std::fs::remove_file(&path);
 }
 
@@ -199,7 +207,10 @@ fn snapshot_params_are_inert_when_disabled() {
         .expect("fit")
         .predict(&pool_of(cols, y))
         .expect("predict");
-    assert_eq!(preds, baseline, "snapshot params must be inert when disabled");
+    assert_eq!(
+        preds, baseline,
+        "snapshot params must be inert when disabled"
+    );
     assert!(
         !path.exists(),
         "no checkpoint may be written when save_snapshot is off"

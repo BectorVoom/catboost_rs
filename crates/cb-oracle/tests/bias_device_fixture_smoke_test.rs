@@ -3,7 +3,12 @@
 //! discriminate the bias fix, and ships the FULL 15-border quantization set
 //! (`borders.npy` — `model.json` keeps only the pruned USED borders, which is too few
 //! for the device `n_bins` arithmetic).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -43,8 +48,16 @@ fn bias_device_fixture_loads_with_nonzero_bias() {
 
     let borders: Array2<f64> = read_npy(fixture(&format!("{SCENARIO}/borders.npy")))
         .unwrap_or_else(|e| panic!("{SCENARIO}/borders.npy must load as f64 [2,15]: {e:?}"));
-    assert_eq!(borders.nrows(), 2, "{SCENARIO}: one border row per float column");
-    assert_eq!(borders.ncols(), 15, "{SCENARIO}: the FULL 15-border set (16 bins)");
+    assert_eq!(
+        borders.nrows(),
+        2,
+        "{SCENARIO}: one border row per float column"
+    );
+    assert_eq!(
+        borders.ncols(),
+        15,
+        "{SCENARIO}: the FULL 15-border set (16 bins)"
+    );
     for row in borders.rows() {
         assert!(
             row.windows(2).into_iter().all(|w| w[0] < w[1]),
@@ -55,26 +68,40 @@ fn bias_device_fixture_loads_with_nonzero_bias() {
     let predictions = load_f64_vec(&fixture(&format!("{SCENARIO}/predictions.npy"))).unwrap();
     assert_eq!(predictions.len(), 64);
     let mean_p = predictions.iter().sum::<f64>() / 64.0;
-    let var = predictions.iter().map(|p| (p - mean_p).powi(2)).sum::<f64>() / 64.0;
-    assert!(var.sqrt() > 1e-6, "{SCENARIO}: degenerate constant predictions");
+    let var = predictions
+        .iter()
+        .map(|p| (p - mean_p).powi(2))
+        .sum::<f64>()
+        / 64.0;
+    assert!(
+        var.sqrt() > 1e-6,
+        "{SCENARIO}: degenerate constant predictions"
+    );
 
-    let config: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(fixture(&format!("{SCENARIO}/config.json"))).unwrap())
-            .unwrap();
+    let config: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture(&format!("{SCENARIO}/config.json"))).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
-        config["params"]["boost_from_average"], serde_json::Value::Bool(true),
+        config["params"]["boost_from_average"],
+        serde_json::Value::Bool(true),
         "{SCENARIO}: boost_from_average=True is the entire point of this fixture"
     );
 
     // `model.json` must expose 2 float features; its border list is the PRUNED subset
     // upstream actually used, so only membership in the frozen full set is checked.
-    let model_json: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(fixture(&format!("{SCENARIO}/model.json"))).unwrap())
-            .unwrap();
+    let model_json: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture(&format!("{SCENARIO}/model.json"))).unwrap(),
+    )
+    .unwrap();
     let float_features = model_json["features_info"]["float_features"]
         .as_array()
         .expect("model.json float_features array");
-    assert_eq!(float_features.len(), 2, "{SCENARIO}: 2 float features in model.json");
+    assert_eq!(
+        float_features.len(),
+        2,
+        "{SCENARIO}: 2 float features in model.json"
+    );
     for (fi, f) in float_features.iter().enumerate() {
         for b in f["borders"].as_array().into_iter().flatten() {
             let b = b.as_f64().unwrap();

@@ -185,7 +185,10 @@ fn validate_rejects_unknown_with_suggestion() {
         assert!(err.is_instance_of::<CatBoostParameterError>(py));
         let msg = err.value(py).to_string();
         assert!(msg.contains("iteratons"), "msg: {msg}");
-        assert!(msg.contains("iterations"), "should suggest iterations: {msg}");
+        assert!(
+            msg.contains("iterations"),
+            "should suggest iterations: {msg}"
+        );
     });
 }
 
@@ -259,7 +262,10 @@ fn the_logging_family_is_accepted() {
             "{name} should be Implemented"
         );
     }
-    assert_eq!(status_of("allow_const_label"), Some(ParamStatus::Implemented));
+    assert_eq!(
+        status_of("allow_const_label"),
+        Some(ParamStatus::Implemented)
+    );
 }
 
 /// Upstream allows only ONE of verbose / logging_level / verbose_eval / silent.
@@ -442,10 +448,14 @@ fn builder_map_applies_the_ctr_description_grammar() {
 fn empty_combinations_ctr_maps_to_max_ctr_complexity_one() {
     Python::attach(|py| {
         let d = PyDict::new(py);
-        d.set_item("combinations_ctr", Vec::<String>::new()).unwrap();
+        d.set_item("combinations_ctr", Vec::<String>::new())
+            .unwrap();
         let built = make_builder(&params_from(py, &d), py).expect("builder must build");
 
-        assert_eq!(built, catboost_rs::CatBoostBuilder::new().max_ctr_complexity(1));
+        assert_eq!(
+            built,
+            catboost_rs::CatBoostBuilder::new().max_ctr_complexity(1)
+        );
         assert_ne!(
             built,
             catboost_rs::CatBoostBuilder::new(),
@@ -511,7 +521,8 @@ fn non_unit_prior_denominator_is_rejected() {
 fn explicit_unit_prior_denominator_is_accepted() {
     Python::attach(|py| {
         let bare = PyDict::new(py);
-        bare.set_item("simple_ctr", vec!["Borders:Prior=0.5"]).unwrap();
+        bare.set_item("simple_ctr", vec!["Borders:Prior=0.5"])
+            .unwrap();
         let explicit = PyDict::new(py);
         explicit
             .set_item("simple_ctr", vec!["Borders:Prior=0.5/1"])
@@ -540,9 +551,18 @@ fn every_promoted_param_changes_the_builder() {
         let baseline = make_builder(&params_from(py, &PyDict::new(py)), py).expect("baseline");
         // (kwarg, a value that differs from the default)
         let cases: Vec<(&str, Box<dyn Fn(&Bound<'_, PyDict>)>)> = vec![
-            ("od_type", Box::new(|d: &Bound<'_, PyDict>| d.set_item("od_type", "Iter").unwrap())),
-            ("od_pval", Box::new(|d: &Bound<'_, PyDict>| d.set_item("od_pval", 0.05).unwrap())),
-            ("od_wait", Box::new(|d: &Bound<'_, PyDict>| d.set_item("od_wait", 11).unwrap())),
+            (
+                "od_type",
+                Box::new(|d: &Bound<'_, PyDict>| d.set_item("od_type", "Iter").unwrap()),
+            ),
+            (
+                "od_pval",
+                Box::new(|d: &Bound<'_, PyDict>| d.set_item("od_pval", 0.05).unwrap()),
+            ),
+            (
+                "od_wait",
+                Box::new(|d: &Bound<'_, PyDict>| d.set_item("od_wait", 11).unwrap()),
+            ),
             (
                 "early_stopping_rounds",
                 Box::new(|d: &Bound<'_, PyDict>| d.set_item("early_stopping_rounds", 9).unwrap()),
@@ -559,7 +579,10 @@ fn every_promoted_param_changes_the_builder() {
                 "boosting_type",
                 Box::new(|d: &Bound<'_, PyDict>| d.set_item("boosting_type", "Ordered").unwrap()),
             ),
-            ("has_time", Box::new(|d: &Bound<'_, PyDict>| d.set_item("has_time", true).unwrap())),
+            (
+                "has_time",
+                Box::new(|d: &Bound<'_, PyDict>| d.set_item("has_time", true).unwrap()),
+            ),
             (
                 "fold_len_multiplier",
                 Box::new(|d: &Bound<'_, PyDict>| d.set_item("fold_len_multiplier", 3.0).unwrap()),
@@ -578,27 +601,30 @@ fn every_promoted_param_changes_the_builder() {
             ),
             (
                 "penalties_coefficient",
-                Box::new(|d: &Bound<'_, PyDict>| {
-                    d.set_item("penalties_coefficient", 4.0).unwrap()
-                }),
+                Box::new(|d: &Bound<'_, PyDict>| d.set_item("penalties_coefficient", 4.0).unwrap()),
             ),
             (
                 "first_feature_use_penalties",
                 Box::new(|d: &Bound<'_, PyDict>| {
-                    d.set_item("first_feature_use_penalties", vec![0.5]).unwrap()
+                    d.set_item("first_feature_use_penalties", vec![0.5])
+                        .unwrap()
                 }),
             ),
             (
                 "per_object_feature_penalties",
                 Box::new(|d: &Bound<'_, PyDict>| {
-                    d.set_item("per_object_feature_penalties", vec![0.5]).unwrap()
+                    d.set_item("per_object_feature_penalties", vec![0.5])
+                        .unwrap()
                 }),
             ),
             (
                 "grow_policy",
                 Box::new(|d: &Bound<'_, PyDict>| d.set_item("grow_policy", "Lossguide").unwrap()),
             ),
-            ("max_leaves", Box::new(|d: &Bound<'_, PyDict>| d.set_item("max_leaves", 17).unwrap())),
+            (
+                "max_leaves",
+                Box::new(|d: &Bound<'_, PyDict>| d.set_item("max_leaves", 17).unwrap()),
+            ),
             (
                 "min_data_in_leaf",
                 Box::new(|d: &Bound<'_, PyDict>| d.set_item("min_data_in_leaf", 4).unwrap()),
@@ -722,7 +748,8 @@ fn a_parametric_eval_metric_descriptor_is_accepted() {
 fn the_monotone_constraint_spellings_agree() {
     Python::attach(|py| {
         let list = PyDict::new(py);
-        list.set_item("monotone_constraints", vec![1, 0, -1]).unwrap();
+        list.set_item("monotone_constraints", vec![1, 0, -1])
+            .unwrap();
         let text = PyDict::new(py);
         text.set_item("monotone_constraints", "(1,0,-1)").unwrap();
         let map = PyDict::new(py);
@@ -734,7 +761,10 @@ fn the_monotone_constraint_spellings_agree() {
         let from_list = make_builder(&params_from(py, &list), py).expect("list form");
         let from_text = make_builder(&params_from(py, &text), py).expect("string form");
         let from_map = make_builder(&params_from(py, &map), py).expect("dict form");
-        assert_eq!(from_list, from_text, "the string form must equal the list form");
+        assert_eq!(
+            from_list, from_text,
+            "the string form must equal the list form"
+        );
         assert_eq!(
             from_list, from_map,
             "the index-keyed dict form must equal the list form"
@@ -775,12 +805,18 @@ fn promoted_numeric_params_are_range_checked() {
         // od_pval is a p-value: outside [0, 1] is meaningless.
         let d = PyDict::new(py);
         d.set_item("od_pval", 1.5).unwrap();
-        assert!(make_builder(&params_from(py, &d), py).is_err(), "od_pval=1.5");
+        assert!(
+            make_builder(&params_from(py, &d), py).is_err(),
+            "od_pval=1.5"
+        );
 
         // A one-leaf "tree" is a constant; the grower cannot produce it.
         let d = PyDict::new(py);
         d.set_item("max_leaves", 1).unwrap();
-        assert!(make_builder(&params_from(py, &d), py).is_err(), "max_leaves=1");
+        assert!(
+            make_builder(&params_from(py, &d), py).is_err(),
+            "max_leaves=1"
+        );
 
         // fold_len_multiplier must exceed 1 or the dynamic tail never grows.
         let d = PyDict::new(py);
@@ -992,7 +1028,10 @@ fn task_type_gpu_matches_compiled_backend() {
         } else {
             let err = result.expect_err("task_type=GPU must be rejected on a cpu-only wheel");
             let msg = err.value(py).to_string();
-            assert!(msg.contains("task_type"), "the message must name the parameter: {msg}");
+            assert!(
+                msg.contains("task_type"),
+                "the message must name the parameter: {msg}"
+            );
             assert!(
                 msg.contains("cuda") && msg.contains("rocm") && msg.contains("wgpu"),
                 "the message must name the Cargo features that would enable it: {msg}"
@@ -1012,10 +1051,12 @@ fn task_type_gpu_matches_compiled_backend() {
 #[test]
 fn task_type_unknown_value_is_rejected_with_legal_values() {
     Python::attach(|py| {
-        let err = validate_one(py, "task_type", "TPU")
-            .expect_err("task_type=TPU must be rejected");
+        let err = validate_one(py, "task_type", "TPU").expect_err("task_type=TPU must be rejected");
         let msg = err.value(py).to_string();
-        assert!(msg.contains("CPU") && msg.contains("GPU"), "must list the legal values: {msg}");
+        assert!(
+            msg.contains("CPU") && msg.contains("GPU"),
+            "must list the legal values: {msg}"
+        );
         assert!(
             !msg.contains("did you mean"),
             "a wrong VALUE must not be reported as a misspelled NAME: {msg}"

@@ -66,7 +66,13 @@
 //! The `CountingGpu` wrapper is copied **verbatim** from the canonical copy at
 //! `crates/cb-train/tests/device_ctr_gate_test.rs:82-138`; keep the copies in sync
 //! (GLOBALS §2.2.6).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EOverfittingDetectorType};
@@ -126,8 +132,8 @@ fn ctr_params() -> BoostParams {
 mod device {
     // Atomics, not `Cell`: `cb_train::train` requires `R: Runtime + Sync` so the
     // fit can run inside a `thread_count`-sized rayon pool.
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::ctr_params;
     use cb_backend::GpuBackend;
@@ -180,8 +186,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -192,7 +209,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -236,12 +255,15 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let cat: Array1<i32> = read_npy(fixture("X_cat.npy")).expect("X_cat.npy");
         let cat_codes: Vec<i32> = cat.iter().copied().collect();
-        let cat_columns: Vec<Vec<String>> =
-            vec![cat_codes.iter().map(|&c| stringify_int_category(i64::from(c))).collect()];
+        let cat_columns: Vec<Vec<String>> = vec![cat_codes
+            .iter()
+            .map(|&c| stringify_int_category(i64::from(c)))
+            .collect()];
         let target = load_f64_vec(&fixture("y.npy")).unwrap();
         let expected = load_f64_vec(&fixture("predictions.npy")).unwrap();
         let n = target.len();
@@ -287,7 +309,10 @@ mod device {
             params.random_seed
         );
 
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         let (trained, baked) = train_cat(
             &gpu,
             &columns,
@@ -304,9 +329,15 @@ mod device {
 
         // Vacuity guard: a fit that chose no CTR split at all would exercise nothing this
         // task ships.
-        let n_ctr_splits: usize =
-            trained.oblivious_trees.iter().map(|t| t.ctr_splits.len()).sum();
-        assert!(n_ctr_splits >= 1, "the trained model must contain ≥1 CTR split");
+        let n_ctr_splits: usize = trained
+            .oblivious_trees
+            .iter()
+            .map(|t| t.ctr_splits.len())
+            .sum();
+        assert!(
+            n_ctr_splits >= 1,
+            "the trained model must contain ≥1 CTR split"
+        );
 
         // The chosen splits must be BTMV. This is the ONLY routing assertion in this file
         // that the ≤1e-5 bar cannot make for itself: DCTR-13 measured that BTMV and
@@ -362,7 +393,10 @@ mod device {
             gpu.grown.load(Ordering::Relaxed),
             params.iterations
         );
-        println!("[device-ctr-btmv-e2e] device grows = {}", gpu.grown.load(Ordering::Relaxed));
+        println!(
+            "[device-ctr-btmv-e2e] device grows = {}",
+            gpu.grown.load(Ordering::Relaxed)
+        );
     }
 }
 

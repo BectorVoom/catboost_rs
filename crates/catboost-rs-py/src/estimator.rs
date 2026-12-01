@@ -150,9 +150,7 @@ pub(crate) fn build_sklearn_tags<'py>(
 ) -> PyResult<Bound<'py, PyAny>> {
     let utils = py.import(intern!(py, "sklearn.utils"))?;
     let tags_cls = utils.getattr(intern!(py, "Tags"))?;
-    let target_tags = utils
-        .getattr(intern!(py, "TargetTags"))?
-        .call1((true,))?; // TargetTags(required=True)
+    let target_tags = utils.getattr(intern!(py, "TargetTags"))?.call1((true,))?; // TargetTags(required=True)
     let input_tags = utils.getattr(intern!(py, "InputTags"))?.call0()?;
 
     let kwargs = PyDict::new(py);
@@ -307,9 +305,7 @@ fn one_eval_pool(
         return data_to_pool(py, item, None, None);
     }
     let tuple = item.cast::<pyo3::types::PyTuple>().map_err(|_| {
-        CatBoostValueError::new_err(
-            "each eval_set entry must be a Pool or an (X, y) tuple",
-        )
+        CatBoostValueError::new_err("each eval_set entry must be a Pool or an (X, y) tuple")
     })?;
     if tuple.len() != 2 {
         return Err(CatBoostValueError::new_err(format!(
@@ -507,8 +503,7 @@ pub(crate) fn partial_dependence_py<'py>(
         .map_err(PyCbError)?;
     let dict = PyDict::new(py);
     dict.set_item(intern!(py, "features"), pd.features)?;
-    let grids: Vec<Bound<'py, PyArray1<f64>>> =
-        pd.grids.iter().map(|g| g.to_pyarray(py)).collect();
+    let grids: Vec<Bound<'py, PyArray1<f64>>> = pd.grids.iter().map(|g| g.to_pyarray(py)).collect();
     dict.set_item(intern!(py, "grids"), grids)?;
     dict.set_item(intern!(py, "values"), pd.values.to_pyarray(py))?;
     Ok(dict)

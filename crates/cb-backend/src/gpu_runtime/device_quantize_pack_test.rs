@@ -88,7 +88,10 @@ fn plan_geometry_matches_packer_geometry() {
 
     let plan = plan_cindex(&n_buckets, &one_hot, n).unwrap();
     let packed = pack_cindex(&bins, &n_buckets, &one_hot, n).unwrap();
-    assert_eq!(plan.features, packed.features, "plan vs packer TCFeature drift");
+    assert_eq!(
+        plan.features, packed.features,
+        "plan vs packer TCFeature drift"
+    );
     assert_eq!(
         plan.num_groups * n,
         packed.words.len(),
@@ -145,9 +148,14 @@ fn device_quantize_pack_words_are_bit_identical_to_host_pipeline() {
         host_packed.words.len(),
         "device word buffer length mismatch"
     );
-    for (i, (&d, &h)) in device_words.iter().zip(host_packed.words.iter()).enumerate() {
+    for (i, (&d, &h)) in device_words
+        .iter()
+        .zip(host_packed.words.iter())
+        .enumerate()
+    {
         assert_eq!(
-            d, h,
+            d,
+            h,
             "packed word {i} diverges: device {d:#010x} vs host {h:#010x} \
              (group {}, obj {})",
             i / n,
@@ -198,8 +206,13 @@ fn nan_sentinel_column_bins_to_the_top_on_the_device() {
 
     let mut device_by_mode = Vec::new();
     for borders in [&borders_min, &borders_max] {
-        let host_packed =
-            pack_cindex(&host_quantize(&columns, borders, n), &n_buckets, &one_hot, n).unwrap();
+        let host_packed = pack_cindex(
+            &host_quantize(&columns, borders, n),
+            &n_buckets,
+            &one_hot,
+            n,
+        )
+        .unwrap();
         let words_h = fill_packed_cindex_on_device(&client, &columns, borders, &plan, n).unwrap();
         let bytes = client.read_one(words_h).unwrap();
         let device_words: &[u32] = bytemuck::cast_slice(&bytes);

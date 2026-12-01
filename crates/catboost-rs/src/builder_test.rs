@@ -48,7 +48,10 @@ fn max_ctr_complexity_setter_reaches_boost_params() {
 fn simple_ctr_and_priors_setters_reach_boost_params() {
     let default_params = CatBoostBuilder::new().boost_params();
     assert_eq!(default_params.simple_ctr, simple_ctr_default());
-    assert_eq!(default_params.simple_ctr_priors, simple_ctr_priors_default());
+    assert_eq!(
+        default_params.simple_ctr_priors,
+        simple_ctr_priors_default()
+    );
 
     let params = CatBoostBuilder::new()
         .simple_ctr(ECtrType::Counter)
@@ -213,7 +216,9 @@ fn od_setters_reach_boost_params() {
 /// would get no early stopping and no error. This asserts the type moves too.
 #[test]
 fn early_stopping_rounds_sets_both_the_detector_and_the_wait() {
-    let p = CatBoostBuilder::new().early_stopping_rounds(25).boost_params();
+    let p = CatBoostBuilder::new()
+        .early_stopping_rounds(25)
+        .boost_params();
     assert_eq!(
         p.od_type,
         EOverfittingDetectorType::Iter,

@@ -31,13 +31,25 @@ fn gradient_leaf_never_activates_the_device_exact_arm() {
     // The overwhelmingly common case: `builder.rs` defaults `leaf_method: Gradient`
     // unconditionally, so Exact is reachable only by an EXPLICIT request.
     let (exact, alpha, delta) = device_exact_leaf_config(LeafMethod::Gradient, &Loss::Rmse);
-    assert!(!exact, "Gradient/RMSE must not activate the device exact leaf");
-    assert!((alpha - QUANTILE_ALPHA).abs() < f64::EPSILON, "inert alpha stays at the default");
-    assert!((delta - QUANTILE_DELTA).abs() < f64::EPSILON, "inert delta stays at the default");
+    assert!(
+        !exact,
+        "Gradient/RMSE must not activate the device exact leaf"
+    );
+    assert!(
+        (alpha - QUANTILE_ALPHA).abs() < f64::EPSILON,
+        "inert alpha stays at the default"
+    );
+    assert!(
+        (delta - QUANTILE_DELTA).abs() < f64::EPSILON,
+        "inert delta stays at the default"
+    );
 
     // Gradient over a loss that WOULD be admissible under Exact must still decline.
     let (exact, _, _) = device_exact_leaf_config(LeafMethod::Gradient, &Loss::Mae);
-    assert!(!exact, "Gradient/MAE must not activate the device exact leaf");
+    assert!(
+        !exact,
+        "Gradient/MAE must not activate the device exact leaf"
+    );
 }
 
 #[test]
@@ -68,7 +80,10 @@ fn exact_quantile_carries_its_own_alpha_and_delta() {
         (alpha - 0.7).abs() < f64::EPSILON,
         "the LOSS's alpha must reach the device config, got {alpha}"
     );
-    assert!((delta - 1e-6).abs() < f64::EPSILON, "the LOSS's delta must reach it, got {delta}");
+    assert!(
+        (delta - 1e-6).abs() < f64::EPSILON,
+        "the LOSS's delta must reach it, got {delta}"
+    );
 
     // A different alpha must produce a different config — otherwise a device path that
     // hardcoded the median would pass every single-alpha test.
@@ -104,7 +119,10 @@ fn exact_mape_declines_because_the_cpu_rejects_it() {
     // with this pair at all. Pinned so a future validate_leaf_method relaxation does not
     // silently change the device decision without this test being revisited.
     let (exact, _, _) = device_exact_leaf_config(LeafMethod::Exact, &Loss::Mape);
-    assert!(!exact, "Exact/MAPE is CPU-rejected — the device config must not activate");
+    assert!(
+        !exact,
+        "Exact/MAPE is CPU-rejected — the device config must not activate"
+    );
 }
 
 #[test]

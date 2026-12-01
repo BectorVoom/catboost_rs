@@ -31,7 +31,11 @@ fn replica_walk(
         let split = splits.get(idx)?;
         let v = *features.get(split.feature).and_then(|c| c.get(obj))?;
         let passes = f64::from(v) > split.border;
-        let diff: i64 = if passes { i64::from(right) } else { i64::from(left) };
+        let diff: i64 = if passes {
+            i64::from(right)
+        } else {
+            i64::from(left)
+        };
         index += diff;
         if diff == 0 {
             let leaf = *node_id_to_leaf_id.get(idx)?;
@@ -53,11 +57,26 @@ fn replica_walk(
 /// `f0 <= 0.5 & f1 > 0.5` → leaf 2.
 fn fixture() -> (Vec<Split>, Vec<(u16, u16)>, Vec<u32>) {
     let splits = vec![
-        Split { feature: 0, border: 0.5 },
-        Split { feature: 1, border: 0.5 },
-        Split { feature: 0, border: 0.0 }, // inert leaf placeholder
-        Split { feature: 0, border: 0.0 },
-        Split { feature: 0, border: 0.0 },
+        Split {
+            feature: 0,
+            border: 0.5,
+        },
+        Split {
+            feature: 1,
+            border: 0.5,
+        },
+        Split {
+            feature: 0,
+            border: 0.0,
+        }, // inert leaf placeholder
+        Split {
+            feature: 0,
+            border: 0.0,
+        },
+        Split {
+            feature: 0,
+            border: 0.0,
+        },
     ];
     let step_nodes = vec![(1u16, 2u16), (2, 3), (0, 0), (0, 0), (0, 0)];
     let node_id_to_leaf_id = vec![u32::MAX, u32::MAX, 0, 1, 2];
@@ -85,7 +104,11 @@ fn device_leaf_of_nonsym_matches_replica_walk() {
         }
     }
     // The fixture objects exercise all three distinct leaves.
-    assert_eq!(seen, [true, true, true], "all three leaves must be reachable");
+    assert_eq!(
+        seen,
+        [true, true, true],
+        "all three leaves must be reachable"
+    );
 
     // Spot-check the routing semantics explicitly (independent of the replica).
     // obj 0: f0=1.0 > 0.5 → leaf 0.
@@ -115,7 +138,10 @@ fn malformed_graph_yields_none_not_panic() {
     // A cyclic graph: node 0's left diff is 0 but its leaf slot is the interior sentinel
     // (`u32::MAX`) — the walk halts on the zero side but finds no real leaf id → None
     // (the caller substitutes a checked leaf-0 fallback, never a panic, T-12-05).
-    let splits = vec![Split { feature: 0, border: 0.5 }];
+    let splits = vec![Split {
+        feature: 0,
+        border: 0.5,
+    }];
     let step_nodes = vec![(0u16, 0u16)];
     let node_id_to_leaf_id = vec![u32::MAX];
     let features = vec![vec![0.0_f32]];
@@ -127,7 +153,16 @@ fn malformed_graph_yields_none_not_panic() {
 
     // A self-loop (node 0 points back to itself with a non-zero diff on both sides) must be
     // rejected by the visit cap, not spin forever.
-    let splits = vec![Split { feature: 0, border: 0.5 }, Split { feature: 0, border: 0.5 }];
+    let splits = vec![
+        Split {
+            feature: 0,
+            border: 0.5,
+        },
+        Split {
+            feature: 0,
+            border: 0.5,
+        },
+    ];
     let step_nodes = vec![(1u16, 1u16), (u16::MAX, u16::MAX)];
     let node_id_to_leaf_id = vec![u32::MAX, u32::MAX];
     let features = vec![vec![0.0_f32]];
@@ -235,8 +270,16 @@ fn quantize_emits_one_hot_bin_columns_in_the_shared_bin_line() {
     let cat1 = bins
         .get((floats.len() + 1) * n..(floats.len() + 2) * n)
         .expect("cat stripe 1");
-    assert_eq!(cat0, &[0u32, 1, 2, 3][..], "one-hot column 0 copied verbatim");
-    assert_eq!(cat1, &[1u32, 0, 1, 0][..], "one-hot column 1 copied verbatim");
+    assert_eq!(
+        cat0,
+        &[0u32, 1, 2, 3][..],
+        "one-hot column 0 copied verbatim"
+    );
+    assert_eq!(
+        cat1,
+        &[1u32, 0, 1, 0][..],
+        "one-hot column 1 copied verbatim"
+    );
     // Device feature index `n_float + c` IS one-hot column `c` — the contiguous
     // range the two-pass scorer bounds with `feature_lo = n_float`.
     assert_eq!(
@@ -279,10 +322,7 @@ fn real_folds_is_the_true_cardinality_and_float_only_is_unchanged() {
         vec![5.0_f32, 4.0, 3.0, 2.0, 1.0, 0.0],
     ];
     // 3 borders -> 4 bins; 5 borders -> 6 bins.
-    let borders = vec![
-        vec![0.5_f64, 2.5, 4.5],
-        vec![0.5_f64, 1.5, 2.5, 3.5, 4.5],
-    ];
+    let borders = vec![vec![0.5_f64, 2.5, 4.5], vec![0.5_f64, 1.5, 2.5, 3.5, 4.5]];
     let cat_bins = vec![vec![0u32, 1, 0, 1, 1, 0]];
 
     let (_bins, _n_bins, real_folds) =

@@ -8,7 +8,12 @@
 //! **"the value we implement is the one upstream computes"**. A default nobody
 //! exercises against the oracle is exactly how an engine drifts while every test
 //! passes, so each drawing sampler gets a frozen `PerTree` target here.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

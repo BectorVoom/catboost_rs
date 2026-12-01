@@ -240,8 +240,14 @@ impl TFastRng64 {
     #[must_use]
     pub fn from_raw_state(raw_state: [u64; 4], call_count: u64) -> Self {
         Self {
-            r1: Lcg32 { x: raw_state[0], c: raw_state[1] },
-            r2: Lcg32 { x: raw_state[2], c: raw_state[3] },
+            r1: Lcg32 {
+                x: raw_state[0],
+                c: raw_state[1],
+            },
+            r2: Lcg32 {
+                x: raw_state[2],
+                c: raw_state[3],
+            },
             call_count,
         }
     }

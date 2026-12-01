@@ -40,7 +40,12 @@
 //! this oracle now gates the full BM25 per-stage parity (Splits / LeafValues /
 //! StagedApprox / Predictions ≤1e-5), the same gate NaiveBayes passes. NO
 //! `#[ignore]`, NO weakened tolerance, NO fabricated fixtures.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -48,7 +53,8 @@ use std::path::PathBuf;
 use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss};
 use cb_data::text::dictionary::{
-    build_dictionary, resolve_occurrence_lower_bound, DictionaryOptions, DEFAULT_MAX_DICTIONARY_SIZE,
+    build_dictionary, resolve_occurrence_lower_bound, DictionaryOptions,
+    DEFAULT_MAX_DICTIONARY_SIZE,
 };
 use cb_data::text::digitizer::digitize_column;
 use cb_data::text::tokenizer::{tokenize, TokenizerOptions};
@@ -166,7 +172,10 @@ fn bm25_params() -> BoostParams {
 fn bm25_offline_columns() -> Vec<Vec<f32>> {
     let (texts, labels) = corpus();
     let n = texts.len();
-    let classes: Vec<usize> = labels.iter().map(|&y| if y > 0.5 { 1 } else { 0 }).collect();
+    let classes: Vec<usize> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1 } else { 0 })
+        .collect();
     let opts = TokenizerOptions::default();
     let olb = resolve_occurrence_lower_bound(n);
     let dict_opts = DictionaryOptions {
@@ -213,7 +222,10 @@ fn offline_applied_staged(model: &CbTrainModel, offline: &[Vec<f32>], n: usize) 
 fn train_bm25() -> (CbTrainModel, OnlineTextEstimatedFeatures, Vec<f64>) {
     let (texts, labels) = corpus();
     let n = texts.len();
-    let classes: Vec<usize> = labels.iter().map(|&y| if y > 0.5 { 1 } else { 0 }).collect();
+    let classes: Vec<usize> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1 } else { 0 })
+        .collect();
     let perm = bm25_order(n);
 
     let feats = build_online_text_estimated_features(
@@ -322,7 +334,10 @@ fn canonical_stages(
 fn build_bm25() -> (OnlineTextEstimatedFeatures, Vec<usize>) {
     let (texts, labels) = corpus();
     let n = texts.len();
-    let classes: Vec<usize> = labels.iter().map(|&y| if y > 0.5 { 1 } else { 0 }).collect();
+    let classes: Vec<usize> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1 } else { 0 })
+        .collect();
     let perm: Vec<i32> = (0..n as i32).collect();
     let feats = build_online_text_estimated_features(
         OnlineTextCalcer::Bm25,
@@ -384,7 +399,9 @@ fn bm25_online_reference() -> Vec<[f64; NUM_CLASSES]> {
         // COMPUTE from the prefix state.
         let mut scores = [0.0_f64; NUM_CLASSES];
         for p in text.pairs() {
-            let nz = (0..NUM_CLASSES).filter(|&c| freq[c].contains_key(&p.token)).count();
+            let nz = (0..NUM_CLASSES)
+                .filter(|&c| freq[c].contains_key(&p.token))
+                .count();
             for (c, slot) in scores.iter_mut().enumerate() {
                 let tf = freq[c].get(&p.token).copied().unwrap_or(0) as f64;
                 *slot += trunc_inv(nz) * score(tf, class_total[c] as f64);
@@ -447,9 +464,16 @@ fn bm25_oracle_first_prefix_is_empty_no_leakage() {
 #[test]
 fn bm25_oracle_borders_selected_through_existing_quantizer() {
     let (feats, _classes) = build_bm25();
-    assert_eq!(feats.borders.len(), NUM_CLASSES, "one border set per column");
+    assert_eq!(
+        feats.borders.len(),
+        NUM_CLASSES,
+        "one border set per column"
+    );
     for (c, b) in feats.borders.iter().enumerate() {
-        assert!(!b.is_empty(), "BM25 column {c} yields at least one split border");
+        assert!(
+            !b.is_empty(),
+            "BM25 column {c} yields at least one split border"
+        );
         // Borders are sorted ascending and lie within the raw BM25 value range.
         for w in b.windows(2) {
             assert!(w[0] <= w[1], "borders for column {c} are sorted ascending");
@@ -501,9 +525,11 @@ fn bm25_oracle_predictions_match_upstream() {
     let expected =
         load_f64_vec(&fixture("text_calcers/BM25/predictions.npy")).expect("predictions.npy");
     let n = expected.len();
-    assert!(staged.len() >= n, "staged buffer covers the final iteration");
+    assert!(
+        staged.len() >= n,
+        "staged buffer covers the final iteration"
+    );
     let actual = &staged[staged.len() - n..];
     compare_stage(Stage::Predictions, &expected, actual)
         .unwrap_or_else(|e| panic!("BM25 predictions diverged from upstream: {e:?}"));
 }
-

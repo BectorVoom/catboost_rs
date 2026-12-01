@@ -106,10 +106,7 @@ fn one_hot_single_split_assigns_by_bin_equality() {
     // Forward-bit leaf index: objects whose bin == the chosen `val` pass (leaf
     // 1), others do not (leaf 0) — exactly `IsTrueOneHotFeature` (split.h:16-17),
     // identical to the equivalent binary float split `value > 0.5`.
-    let expected: Vec<usize> = cat_bins[0]
-        .iter()
-        .map(|&b| usize::from(b == val))
-        .collect();
+    let expected: Vec<usize> = cat_bins[0].iter().map(|&b| usize::from(b == val)).collect();
     assert_eq!(leaf_of, expected);
 }
 
@@ -128,10 +125,16 @@ fn one_hot_no_candidates_is_degenerate_not_panic() {
     };
     let der1 = [1.0, -1.0];
     let weight = [1.0, 1.0];
-    assert!(
-        grow_one_hot_tree(&matrix, &der1, &weight, 0.0, 1, 2, cb_compute::EScoreFunction::Cosine)
-            .is_err()
-    );
+    assert!(grow_one_hot_tree(
+        &matrix,
+        &der1,
+        &weight,
+        0.0,
+        1,
+        2,
+        cb_compute::EScoreFunction::Cosine
+    )
+    .is_err());
 }
 
 /// WR-01 (06.2-07): `multi_dim_candidate_score` must NOT substitute the whole
@@ -145,7 +148,7 @@ fn one_hot_no_candidates_is_degenerate_not_panic() {
 #[test]
 fn multi_dim_candidate_score_bad_stride_scores_zero_not_whole_buffer() {
     use crate::tree::multi_dim_candidate_score;
-    use cb_compute::{reduce_leaf_stats, multi_dim_split_score, EScoreFunction};
+    use cb_compute::{multi_dim_split_score, reduce_leaf_stats, EScoreFunction};
 
     let n_objects = 3usize;
     let n_leaves = 2usize;
@@ -166,7 +169,10 @@ fn multi_dim_candidate_score_bad_stride_scores_zero_not_whole_buffer() {
         n_leaves,
         EScoreFunction::Cosine,
     );
-    assert!(score.is_finite(), "bad-stride score must be finite (no panic)");
+    assert!(
+        score.is_finite(),
+        "bad-stride score must be finite (no panic)"
+    );
 
     // Reference: the inferred single dimension scores ONLY der1[0..3]; the
     // out-of-range tail (99, -99) must NOT influence the score.
@@ -212,7 +218,15 @@ fn make_derive_case(
     n_bins: usize,
     level: usize,
     majority_true: bool,
-) -> (Vec<u32>, Vec<f64>, Vec<f64>, Vec<usize>, Vec<usize>, usize, usize) {
+) -> (
+    Vec<u32>,
+    Vec<f64>,
+    Vec<f64>,
+    Vec<usize>,
+    Vec<usize>,
+    usize,
+    usize,
+) {
     let n_parent = 1usize << level.saturating_sub(1);
     let n_next = 1usize << level;
     // Deterministic per-object bin spread over the feature's contiguous column.
@@ -226,7 +240,13 @@ fn make_derive_case(
     // Skew the pass/fail split so one case is TRUE-minority (n_true <= n_false) and
     // the other TRUE-majority (n_true > n_false) — the two branches
     // `derive_feature_level_hist` selects between.
-    let pass = |o: usize| if majority_true { o % 5 != 0 } else { o % 5 == 0 };
+    let pass = |o: usize| {
+        if majority_true {
+            o % 5 != 0
+        } else {
+            o % 5 == 0
+        }
+    };
     let leaf_of: Vec<usize> = (0..n)
         .map(|o| parent_leaf[o] + if pass(o) { n_parent } else { 0 })
         .collect();
@@ -251,9 +271,15 @@ fn derive_feature_level_hist_matches_fresh_build_both_branches() {
         let n_true = leaf_of.iter().filter(|&&l| l >= n_parent).count();
         let n_false = n - n_true;
         if majority_true {
-            assert!(n_true > n_false, "expected a TRUE-majority (n_true > n_false) case");
+            assert!(
+                n_true > n_false,
+                "expected a TRUE-majority (n_true > n_false) case"
+            );
         } else {
-            assert!(n_true <= n_false, "expected a TRUE-minority-or-tie (n_true <= n_false) case");
+            assert!(
+                n_true <= n_false,
+                "expected a TRUE-minority-or-tie (n_true <= n_false) case"
+            );
         }
 
         let parent_hist =
@@ -497,7 +523,10 @@ fn phantom_gate_false_when_chosen_empty() {
 /// `binAndOneHotFeaturesTree` remains empty regardless of CTR choices.
 #[test]
 fn phantom_gate_false_when_only_ctr_chosen() {
-    let chosen = [CtrAwareSplit::Ctr { col: 0, border: 10.0 }];
+    let chosen = [CtrAwareSplit::Ctr {
+        col: 0,
+        border: 10.0,
+    }];
     assert!(!phantom_bucket_gate(&chosen));
 }
 
@@ -521,7 +550,10 @@ fn phantom_gate_true_when_mixed() {
             feature: 1,
             border: -0.2014,
         }),
-        CtrAwareSplit::Ctr { col: 0, border: 10.0 },
+        CtrAwareSplit::Ctr {
+            col: 0,
+            border: 10.0,
+        },
     ];
     assert!(phantom_bucket_gate(&chosen));
 }
@@ -678,8 +710,14 @@ fn max_bucket_count_phantom_excludes_ctr_split_from_partition() {
     // the buggy code mishandled: a Ctr split earlier in the tree than the Float
     // split whose phantom contribution is being sized.
     let chosen = [
-        CtrAwareSplit::Ctr { col: 0, border: 0.5 },
-        CtrAwareSplit::Float(Split { feature: 0, border: 0.5 }),
+        CtrAwareSplit::Ctr {
+            col: 0,
+            border: 0.5,
+        },
+        CtrAwareSplit::Float(Split {
+            feature: 0,
+            border: 0.5,
+        }),
     ];
     // Full chosen (Ctr+Float) partition is bijective: leaves [0,1,2,3].
     let chosen_leaf_of = assign_leaves_ctr_aware(&matrix, &ctr_features, &chosen, n);

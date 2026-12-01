@@ -6,7 +6,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors `borders_oracle_test.rs:14`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -53,7 +58,9 @@ fn load_binclf_target() -> Vec<f64> {
     } else {
         sorted[n / 2]
     };
-    y.iter().map(|&v| if v > median { 1.0 } else { 0.0 }).collect()
+    y.iter()
+        .map(|&v| if v > median { 1.0 } else { 0.0 })
+        .collect()
 }
 
 /// Train a model on the given scenario and return it plus the recorded staged

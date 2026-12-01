@@ -11,7 +11,12 @@
 //!   automatic — so each guard case asserts BOTH the typed error and the absence of
 //!   the file.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -27,13 +32,20 @@ use cb_train::{
 /// A unique-per-test snapshot path under the system temp dir. Named by the test so
 /// two tests in the same binary (which share a process) cannot collide.
 fn snap_path(name: &str) -> PathBuf {
-    let p = std::env::temp_dir().join(format!("cbrs_snapshot_{}_{}.json", name, std::process::id()));
+    let p = std::env::temp_dir().join(format!(
+        "cbrs_snapshot_{}_{}.json",
+        name,
+        std::process::id()
+    ));
     let _ = std::fs::remove_file(&p);
     p
 }
 
 fn cfg(name: &str) -> SnapshotConfig {
-    SnapshotConfig { snapshot_file: snap_path(name), snapshot_interval: Duration::ZERO }
+    SnapshotConfig {
+        snapshot_file: snap_path(name),
+        snapshot_interval: Duration::ZERO,
+    }
 }
 
 /// A 12-row, 2-feature regression corpus with a clear signal, so every iteration
@@ -41,7 +53,9 @@ fn cfg(name: &str) -> SnapshotConfig {
 fn corpus() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>, Vec<f64>) {
     let f0: Vec<f32> = (0..12).map(|i| i as f32).collect();
     let f1: Vec<f32> = (0..12).map(|i| ((i % 4) as f32) * 2.0).collect();
-    let target: Vec<f64> = (0..12).map(|i| if i % 3 == 0 { 1.0 } else { 0.0 }).collect();
+    let target: Vec<f64> = (0..12)
+        .map(|i| if i % 3 == 0 { 1.0 } else { 0.0 })
+        .collect();
     let weights = vec![1.0_f64; 12];
     let borders = vec![vec![2.5, 5.5, 8.5], vec![1.0, 3.0, 5.0]];
     (vec![f0, f1], borders, target, weights)
@@ -101,26 +115,51 @@ fn writes_a_checkpoint_carrying_the_completed_iteration_count() {
     let params = base_params(4);
     let c = cfg("writes_k");
 
-    let (model, resume_from) =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params, &c)
-            .expect("a plain float-only CPU run is inside the snapshot regime");
+    let (model, resume_from) = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params,
+        &c,
+    )
+    .expect("a plain float-only CPU run is inside the snapshot regime");
     assert_eq!(resume_from, 0, "a fresh path means a fresh run");
 
     let stored = snapshot::read_from(&c.snapshot_file).expect("the checkpoint must exist");
-    assert_eq!(stored.completed_iters, 4, "the last write is the last completed iteration");
-    assert_eq!(stored.trees.len(), 4, "one persisted tree per completed iteration");
-    assert_eq!(stored.approx.len(), target.len(), "approx is the length-n live approximant");
+    assert_eq!(
+        stored.completed_iters, 4,
+        "the last write is the last completed iteration"
+    );
+    assert_eq!(
+        stored.trees.len(),
+        4,
+        "one persisted tree per completed iteration"
+    );
+    assert_eq!(
+        stored.approx.len(),
+        target.len(),
+        "approx is the length-n live approximant"
+    );
     assert_eq!(stored.approx_dimension, 1);
     assert_eq!(
         stored.fingerprint,
         snapshot::fingerprint(&params, target.len(), &borders, &target, &weights),
         "the checkpoint carries THIS run's compat key"
     );
-    assert_eq!(model.oblivious_trees.len(), 4, "the returned model is the full N-tree fit");
+    assert_eq!(
+        model.oblivious_trees.len(),
+        4,
+        "the returned model is the full N-tree fit"
+    );
 
     // The persisted structure is the trained structure, not a placeholder.
     assert!(
-        stored.trees.iter().all(|t| !t.splits.is_empty() && !t.leaf_values.is_empty()),
+        stored
+            .trees
+            .iter()
+            .all(|t| !t.splits.is_empty() && !t.leaf_values.is_empty()),
         "every persisted tree must carry its real splits and leaf values"
     );
 
@@ -140,8 +179,16 @@ fn honors_the_snapshot_interval() {
         snapshot_interval: Duration::from_secs(3600),
     };
 
-    train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params, &c)
-        .expect("training itself succeeds");
+    train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params,
+        &c,
+    )
+    .expect("training itself succeeds");
 
     assert!(
         !c.snapshot_file.exists(),
@@ -158,8 +205,15 @@ fn assert_refused(name: &str, mutate: impl Fn(&mut BoostParams)) {
     mutate(&mut params);
     let c = cfg(name);
 
-    let result =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params, &c);
+    let result = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params,
+        &c,
+    );
 
     match result {
         Err(CbError::Snapshot(msg)) => {
@@ -185,7 +239,9 @@ fn refuses_every_out_of_scope_regime_without_writing_a_file() {
     assert_refused("random_strength", |p| p.random_strength = 1.0);
     assert_refused("ordered", |p| p.boosting_type = EBoostingType::Ordered);
     assert_refused("grow_policy", |p| p.grow_policy = EGrowPolicy::Lossguide);
-    assert_refused("penalties", |p| p.first_feature_use_penalties = vec![1.0, 1.0]);
+    assert_refused("penalties", |p| {
+        p.first_feature_use_penalties = vec![1.0, 1.0]
+    });
     assert_refused("grouped_loss", |p| p.loss = Loss::QueryRmse);
     // MultiClass additionally requires `LeafMethod::Newton` — set it so the run
     // reaches the SNAPSHOT guard rather than being turned away earlier by the
@@ -224,10 +280,20 @@ fn refuses_a_custom_objective_without_writing_a_file() {
 
     let (values, borders, target, weights) = corpus();
     let mut params = base_params(3);
-    params.loss = Loss::Custom(cb_compute::CustomObjectiveHandle::new(std::sync::Arc::new(Squared)));
+    params.loss = Loss::Custom(cb_compute::CustomObjectiveHandle::new(std::sync::Arc::new(
+        Squared,
+    )));
     let c = cfg("custom_objective");
 
-    match train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params, &c) {
+    match train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params,
+        &c,
+    ) {
         Err(CbError::Snapshot(msg)) => {
             assert!(
                 msg.contains("custom objective"),
@@ -236,7 +302,10 @@ fn refuses_a_custom_objective_without_writing_a_file() {
         }
         other => panic!("expected a typed snapshot rejection, got {other:?}"),
     }
-    assert!(!c.snapshot_file.exists(), "no file may be written for a custom objective");
+    assert!(
+        !c.snapshot_file.exists(),
+        "no file may be written for a custom objective"
+    );
 }
 
 /// AT-S5c (CRITICAL-3), the metric half: an `EvalMetric::Custom` is opaque in the
@@ -268,7 +337,15 @@ fn refuses_a_custom_eval_metric_without_writing_a_file() {
     )));
     let c = cfg("custom_metric");
 
-    match train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params, &c) {
+    match train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params,
+        &c,
+    ) {
         Err(CbError::Snapshot(msg)) => {
             assert!(
                 msg.contains("custom eval metric"),
@@ -277,7 +354,10 @@ fn refuses_a_custom_eval_metric_without_writing_a_file() {
         }
         other => panic!("expected a typed snapshot rejection, got {other:?}"),
     }
-    assert!(!c.snapshot_file.exists(), "no file may be written for a custom eval metric");
+    assert!(
+        !c.snapshot_file.exists(),
+        "no file may be written for a custom eval metric"
+    );
 }
 
 /// The `EvalSet` guard needs the eval-set entry point, which `train_with_snapshot`

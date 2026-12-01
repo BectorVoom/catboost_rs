@@ -22,7 +22,12 @@
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`. The fixture
 //! is produced OFFLINE / frozen by upstream catboost 1.2.10 (RUN-ONCE/COMMIT,
 //! D-08); this plan does NOT regenerate it.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -168,10 +173,18 @@ fn pairlogit_oracle_per_stage() {
     )
     .unwrap_or_else(|e| panic!("PairLogit training failed: {e:?}"));
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("PairLogit: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("PairLogit: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("PairLogit: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("PairLogit: leaf values diverged: {e:?}"));
 
     // REVIEW IN-01 (06.3-13): the model's per-tree `leaf_weights` are upstream's
     // `SumLeafWeights(GetWeights(TargetData))` — the per-OBJECT document weight sum
@@ -180,8 +193,12 @@ fn pairlogit_oracle_per_stage() {
     // gate them ≤1e-5 now that this oracle executes (this is the SAME doc-weight
     // vector that feeds the `NormalizeLeafValues` weighted-mean centering).
     let expected_leaf_weights: Vec<f64> = model_json.leaf_weights().into_iter().flatten().collect();
-    compare_stage(Stage::LeafValues, &expected_leaf_weights, &model.leaf_weights())
-        .unwrap_or_else(|e| panic!("PairLogit: leaf weights (document counts) diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &expected_leaf_weights,
+        &model.leaf_weights(),
+    )
+    .unwrap_or_else(|e| panic!("PairLogit: leaf weights (document counts) diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)
@@ -190,7 +207,8 @@ fn pairlogit_oracle_per_stage() {
     let cb_model = CbModel::from_trained(&model, borders.clone());
     let predictions = predict_raw(&cb_model, &columns);
     assert_eq!(predictions.len(), N_ROWS);
-    let expected_predictions = load_f64_vec(&fixture(&format!("{scenario}/predictions.npy"))).unwrap();
+    let expected_predictions =
+        load_f64_vec(&fixture(&format!("{scenario}/predictions.npy"))).unwrap();
     compare_stage(Stage::Predictions, &expected_predictions, &predictions)
         .unwrap_or_else(|e| panic!("PairLogit: raw predictions diverged: {e:?}"));
 }

@@ -23,8 +23,16 @@ fn pairwise_leaf_calculation_small_matrix_matches_upstream() {
     let pairwise_non_diag_reg = 0.1_f64;
     let leaf_values =
         calculate_pairwise_leaf_values(&weight_sums, &der_sums, l2_diag_reg, pairwise_non_diag_reg);
-    assert!((leaf_values[0] - (-0.186_915_887_4)).abs() < 1e-6, "v0={}", leaf_values[0]);
-    assert!((leaf_values[1] - 0.186_915_887_4).abs() < 1e-6, "v1={}", leaf_values[1]);
+    assert!(
+        (leaf_values[0] - (-0.186_915_887_4)).abs() < 1e-6,
+        "v0={}",
+        leaf_values[0]
+    );
+    assert!(
+        (leaf_values[1] - 0.186_915_887_4).abs() < 1e-6,
+        "v1={}",
+        leaf_values[1]
+    );
 }
 
 #[test]
@@ -38,10 +46,26 @@ fn pairwise_leaf_calculation_large_matrix_matches_upstream() {
     ];
     let der_sums = vec![16.0, -32.0, 32.0, -16.0];
     let leaf_values = calculate_pairwise_leaf_values(&weight_sums, &der_sums, 0.3, 0.1);
-    assert!((leaf_values[0] - 0.737_447_159_3).abs() < 1e-6, "v0={}", leaf_values[0]);
-    assert!((leaf_values[1] - (-7.279_036_944)).abs() < 1e-6, "v1={}", leaf_values[1]);
-    assert!((leaf_values[2] - 5.448_432_894).abs() < 1e-6, "v2={}", leaf_values[2]);
-    assert!((leaf_values[3] - 1.093_156_891).abs() < 1e-6, "v3={}", leaf_values[3]);
+    assert!(
+        (leaf_values[0] - 0.737_447_159_3).abs() < 1e-6,
+        "v0={}",
+        leaf_values[0]
+    );
+    assert!(
+        (leaf_values[1] - (-7.279_036_944)).abs() < 1e-6,
+        "v1={}",
+        leaf_values[1]
+    );
+    assert!(
+        (leaf_values[2] - 5.448_432_894).abs() < 1e-6,
+        "v2={}",
+        leaf_values[2]
+    );
+    assert!(
+        (leaf_values[3] - 1.093_156_891).abs() < 1e-6,
+        "v3={}",
+        leaf_values[3]
+    );
 }
 
 #[test]
@@ -58,9 +82,13 @@ fn pairwise_leaf_values_are_zero_averaged() {
     // WR-01 / D-08: the zero-average invariant is asserted via cb_core::sum_f64
     // (the same sanctioned fold make_zero_average now uses).
     let s = sum_f64(&leaf_values);
-    assert!(s.abs() < 1e-9, "leaf deltas must be zero-averaged, sum_f64={s}");
+    assert!(
+        s.abs() < 1e-9,
+        "leaf deltas must be zero-averaged, sum_f64={s}"
+    );
     // 2×2 case is also zero-centered: v0 + v1 == 0.
-    let small = calculate_pairwise_leaf_values(&[vec![5.0, -5.0], vec![-5.0, 5.0]], &[-2.0, 2.0], 0.3, 0.1);
+    let small =
+        calculate_pairwise_leaf_values(&[vec![5.0, -5.0], vec![-5.0, 5.0]], &[-2.0, 2.0], 0.3, 0.1);
     assert!((small[0] + small[1]).abs() < 1e-12);
 }
 
@@ -77,7 +105,10 @@ fn compute_pairwise_leaf_deltas_are_zero_averaged_via_sum_f64() {
                 RankingCompetitor { id: 1, weight: 1.0 },
                 RankingCompetitor { id: 2, weight: 0.5 },
             ],
-            vec![RankingCompetitor { id: 2, weight: 0.25 }],
+            vec![RankingCompetitor {
+                id: 2,
+                weight: 0.25,
+            }],
             Vec::new(),
         ],
     };
@@ -87,7 +118,10 @@ fn compute_pairwise_leaf_deltas_are_zero_averaged_via_sum_f64() {
     assert_eq!(deltas.len(), 3);
     assert!(deltas.iter().all(|v| v.is_finite()), "no NaN");
     let s = sum_f64(&deltas);
-    assert!(s.abs() < 1e-9, "deltas must be zero-averaged via sum_f64, sum={s}");
+    assert!(
+        s.abs() < 1e-9,
+        "deltas must be zero-averaged via sum_f64, sum={s}"
+    );
 }
 
 #[test]
@@ -101,7 +135,10 @@ fn non_positive_pivot_falls_back_to_zeros_no_nan() {
     // only that the output is finite (no NaN), zero-averaged.
     let leaf_values = calculate_pairwise_leaf_values(&weight_sums, &der_sums, 0.0, 0.0);
     assert_eq!(leaf_values.len(), 4);
-    assert!(leaf_values.iter().all(|v| v.is_finite()), "no NaN on degenerate system");
+    assert!(
+        leaf_values.iter().all(|v| v.is_finite()),
+        "no NaN on degenerate system"
+    );
 }
 
 #[test]

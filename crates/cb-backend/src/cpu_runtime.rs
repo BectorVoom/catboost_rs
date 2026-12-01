@@ -24,13 +24,13 @@ use cb_core::{CbError, CbResult};
 use crate::kernels::{
     expectile_gradient_kernel, expectile_hessian_kernel, focal_gradient_kernel,
     focal_hessian_kernel, gradient_kernel, huber_gradient_kernel, huber_hessian_kernel,
-    logcosh_gradient_kernel, logcosh_hessian_kernel, logloss_gradient_kernel, logloss_hessian_kernel,
-    lq_gradient_kernel, lq_hessian_kernel, mape_gradient_kernel,
+    logcosh_gradient_kernel, logcosh_hessian_kernel, logloss_gradient_kernel,
+    logloss_hessian_kernel, lq_gradient_kernel, lq_hessian_kernel, mape_gradient_kernel,
     poisson_gradient_kernel, poisson_hessian_kernel, quantile_gradient_kernel,
     tweedie_gradient_kernel, tweedie_hessian_kernel,
 };
 use crate::launch_geometry::{
-    der_line_size, LaneCost, launch_1d, STREAMING_LANE, TRANSCENDENTAL_LANE,
+    der_line_size, launch_1d, LaneCost, STREAMING_LANE, TRANSCENDENTAL_LANE,
 };
 
 /// The CubeCL CPU runtime as `cb-compute`'s [`Runtime`]. A zero-sized handle —
@@ -191,7 +191,9 @@ fn upload_padded(
     // nothing is in flight on this allocation, and the `ManagedResource` keeps the
     // binding alive for as long as the pointer is used.
     let resource = client.get_resource(handle.clone()).map_err(|e| {
-        CbError::Degenerate(format!("CubeCL device upload failed to map the buffer: {e:?}"))
+        CbError::Degenerate(format!(
+            "CubeCL device upload failed to map the buffer: {e:?}"
+        ))
     })?;
     let (dst, dst_len) = resource.resource().get_write_ptr_and_length();
     let src = bytemuck::cast_slice::<f64, u8>(data);
@@ -269,7 +271,11 @@ impl DerInputs {
     /// The launch geometry for one elementwise kernel of per-lane cost `lane`: one lane
     /// per `line`-wide vector, so the launch spans `n_pad / line` lanes.
     fn geometry(&self, lane: LaneCost) -> (CubeCount, CubeDim) {
-        launch_1d(&self.client, self.n_pad / self.line, lane.per_vector(self.line))
+        launch_1d(
+            &self.client,
+            self.n_pad / self.line,
+            lane.per_vector(self.line),
+        )
     }
 
     /// Read one output buffer back in object order, dropping the pad lanes.
@@ -279,9 +285,10 @@ impl DerInputs {
     /// producing a degenerate (no-gradient) tree instead of surfacing the backend
     /// failure. `compute_gradients` returns CbResult, so the error channel exists.
     fn read(&self, out: cubecl::server::Handle) -> CbResult<Vec<f64>> {
-        let bytes = self.client.read_one(out).map_err(|e| {
-            CbError::Degenerate(format!("CubeCL device read-back failed: {e:?}"))
-        })?;
+        let bytes = self
+            .client
+            .read_one(out)
+            .map_err(|e| CbError::Degenerate(format!("CubeCL device read-back failed: {e:?}")))?;
         let all = bytemuck::cast_slice::<u8, f64>(&bytes);
         let live = all.get(..self.n).ok_or_else(|| {
             CbError::Degenerate(format!(
@@ -389,26 +396,18 @@ impl DerInputs {
         let der = unsafe { ArrayArg::from_raw_parts(out.clone(), self.n_pad) };
 
         match kernel {
-            UnaryKernel::LoglossHessian => {
-                logloss_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    &self.client,
-                    count,
-                    dim,
-                    self.line,
-                    approx,
-                    der,
-                )
-            }
-            UnaryKernel::PoissonHessian => {
-                poisson_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    &self.client,
-                    count,
-                    dim,
-                    self.line,
-                    approx,
-                    der,
-                )
-            }
+            UnaryKernel::LoglossHessian => logloss_hessian_kernel::launch::<
+                f64,
+                cubecl::cpu::CpuRuntime,
+            >(
+                &self.client, count, dim, self.line, approx, der
+            ),
+            UnaryKernel::PoissonHessian => poisson_hessian_kernel::launch::<
+                f64,
+                cubecl::cpu::CpuRuntime,
+            >(
+                &self.client, count, dim, self.line, approx, der
+            ),
         }
 
         self.read(out)
@@ -565,10 +564,7 @@ impl DerInputs {
 /// It takes the uploaded inputs rather than the host slices so that BOTH derivative
 /// launches of a loss — and, across the caller's loop, every dimension — read ONE upload
 /// of each buffer (manual R6). See [`DerInputs`] for what that upload costs.
-fn compute_gradients_one_dim(
-    loss: &Loss,
-    inputs: &DerInputs,
-) -> CbResult<(Vec<f64>, Vec<f64>)> {
+fn compute_gradients_one_dim(loss: &Loss, inputs: &DerInputs) -> CbResult<(Vec<f64>, Vec<f64>)> {
     match *loss {
         Loss::Rmse => {
             let der1 = inputs.binary(BinaryKernel::RmseGradient)?;
@@ -766,7 +762,12 @@ fn compute_gradients_one_dim(
 /// is DIM-MAJOR length `dim*n` — one `{0,1}`/`[0,1]` label per dimension per object.
 /// Both outputs are dimension-major length `dim*n` (`buf[d*n+i]`), reusing the
 /// diagonal-loss leaf path per dimension.
-fn compute_multilabel_gradients(approx: &[f64], target: &[f64], dim: usize, n: usize) -> (Vec<f64>, Vec<f64>) {
+fn compute_multilabel_gradients(
+    approx: &[f64],
+    target: &[f64],
+    dim: usize,
+    n: usize,
+) -> (Vec<f64>, Vec<f64>) {
     let mut der1 = vec![0.0_f64; dim * n];
     let mut der2 = vec![0.0_f64; dim * n];
     for d in 0..dim {
@@ -1107,8 +1108,14 @@ impl Runtime for CpuBackend {
                         actual: alpha.len(),
                     });
                 }
-                let (der1, der2) =
-                    compute_multiquantile_gradients(approx, target, alpha, *delta, approx_dimension, n)?;
+                let (der1, der2) = compute_multiquantile_gradients(
+                    approx,
+                    target,
+                    alpha,
+                    *delta,
+                    approx_dimension,
+                    n,
+                )?;
                 return Ok(Derivatives { der1, der2 });
             }
             // RMSEWithUncertainty (Wave B, LOSS-08 / D-6.4-04): a 2-dim DIAGONAL

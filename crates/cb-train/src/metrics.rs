@@ -265,7 +265,9 @@ impl EvalMetric {
             ));
         }
         if approx.is_empty() {
-            return Err(CbError::Degenerate("eval metric: empty eval set".to_owned()));
+            return Err(CbError::Degenerate(
+                "eval metric: empty eval set".to_owned(),
+            ));
         }
         if !weights.is_empty() && weights.len() != approx.len() {
             return Err(CbError::Degenerate(
@@ -499,7 +501,9 @@ impl EvalMetric {
             ));
         }
         if approx.is_empty() {
-            return Err(CbError::Degenerate("ranking eval: empty eval set".to_owned()));
+            return Err(CbError::Degenerate(
+                "ranking eval: empty eval set".to_owned(),
+            ));
         }
         if !weights.is_empty() && weights.len() != approx.len() {
             return Err(CbError::Degenerate(

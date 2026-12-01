@@ -62,7 +62,10 @@ fn minimal_ctr_split() -> CtrSplit {
     CtrSplit {
         projection: cb_train::TProjection::single(0),
         ctr_type: ECtrType::Borders,
-        prior: Prior { num: 0.0, denom: 1.0 },
+        prior: Prior {
+            num: 0.0,
+            denom: 1.0,
+        },
         target_border_idx: 0,
         border: 0.0,
         shift: 0.0,
@@ -94,9 +97,18 @@ fn empty_ctr_data() -> CtrData {
 fn three_distinct_split_tree() -> ObliviousTree {
     ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 2, border: 9.0 }), // idx 0
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }), // idx 1
-            ModelSplit::Float(Split { feature: 1, border: 5.0 }), // idx 2
+            ModelSplit::Float(Split {
+                feature: 2,
+                border: 9.0,
+            }), // idx 0
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }), // idx 1
+            ModelSplit::Float(Split {
+                feature: 1,
+                border: 5.0,
+            }), // idx 2
         ],
         leaf_values: (0..8).map(f64::from).collect(),
         leaf_weights: vec![1.0; 8],
@@ -123,7 +135,10 @@ fn unique_tmp(tag: &str) -> std::path::PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!("cb_model_onnx_{tag}_{}_{nonce}.onnx", std::process::id()))
+    std::env::temp_dir().join(format!(
+        "cb_model_onnx_{tag}_{}_{nonce}.onnx",
+        std::process::id()
+    ))
 }
 
 // ── EXPORT-01a: guard ───────────────────────────────────────────────────────
@@ -161,7 +176,9 @@ fn rejects_ctr_split_model() {
 #[test]
 fn rejects_baked_ctr_data_with_no_ctr_split() {
     let mut model = empty_model();
-    model.oblivious_trees.push(one_split_tree(0, 0.0, vec![0.0, 1.0]));
+    model
+        .oblivious_trees
+        .push(one_split_tree(0, 0.0, vec![0.0, 1.0]));
     model.ctr_data = Some(empty_ctr_data());
     assert!(matches!(
         is_onnx_exportable(&model),
@@ -172,7 +189,9 @@ fn rejects_baked_ctr_data_with_no_ctr_split() {
 #[test]
 fn accepts_float_only_oblivious_model() {
     let mut model = empty_model();
-    model.oblivious_trees.push(one_split_tree(0, 0.0, vec![0.0, 1.0]));
+    model
+        .oblivious_trees
+        .push(one_split_tree(0, 0.0, vec![0.0, 1.0]));
     assert!(is_onnx_exportable(&model).is_ok());
 }
 
@@ -252,7 +271,10 @@ fn two_tree_model(bias: f64) -> Model {
     let mut model = empty_model();
     model.bias = bias;
     model.float_feature_borders = vec![vec![1.0], vec![5.0], vec![9.0]];
-    model.oblivious_trees = vec![three_distinct_split_tree(), one_split_tree(0, 0.5, vec![-1.0, 1.0])];
+    model.oblivious_trees = vec![
+        three_distinct_split_tree(),
+        one_split_tree(0, 0.5, vec![-1.0, 1.0]),
+    ];
     model
 }
 
@@ -322,7 +344,10 @@ fn multiclass_model() -> Model {
     // Depth-1 tree (2 leaves), 3 classes -> 6 dimension-major leaf values:
     // class 0: [0.0, 1.0], class 1: [2.0, 3.0], class 2: [4.0, 5.0].
     let tree = ObliviousTree {
-        splits: vec![ModelSplit::Float(Split { feature: 0, border: 0.5 })],
+        splits: vec![ModelSplit::Float(Split {
+            feature: 0,
+            border: 0.5,
+        })],
         leaf_values: vec![0.0, 1.0, 2.0, 3.0, 4.0, 5.0],
         leaf_weights: vec![1.0; 6],
     };
@@ -388,7 +413,10 @@ fn multiclass_class_weights_use_dimension_major_indexing() {
     for (i, (tree_id, class, value)) in expected.iter().enumerate() {
         assert_eq!(class_treeids.ints[i], *tree_id, "treeid mismatch at {i}");
         assert_eq!(class_ids.ints[i], *class, "class mismatch at {i}");
-        assert_eq!(class_weights.floats[i], *value as f32, "value mismatch at {i}");
+        assert_eq!(
+            class_weights.floats[i], *value as f32,
+            "value mismatch at {i}"
+        );
         // class_nodeids must be a LEAF node id (present in the tree fragment).
         let frag = build_tree_nodes(&model.oblivious_trees[*tree_id as usize], *tree_id);
         assert!(frag.leaf_node_ids.contains(&class_nodeids.ints[i]));
@@ -608,7 +636,6 @@ fn unwritable_path_returns_typed_io_error() {
     let result = export_onnx(&model, &path, false);
     assert!(matches!(result, Err(OnnxExportError::Io(_))));
 }
-
 
 // ── SPEC-OH-16 — one-hot models are rejected, not silently mis-exported ─────
 

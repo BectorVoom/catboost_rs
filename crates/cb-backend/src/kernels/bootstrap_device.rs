@@ -570,9 +570,9 @@ pub(crate) fn draw_poisson_weights_host(
     for _ in 0..rounds {
         let handle =
             launch_poisson_bootstrap_resident(&client, &seeds_h, seeds.len(), subsample, n)?;
-        let bytes = client.read_one(handle).map_err(|e| {
-            CbError::Degenerate(format!("CubeCL Poisson read-back failed: {e:?}"))
-        })?;
+        let bytes = client
+            .read_one(handle)
+            .map_err(|e| CbError::Degenerate(format!("CubeCL Poisson read-back failed: {e:?}")))?;
         out.extend_from_slice(bytemuck::cast_slice::<u8, f64>(&bytes));
     }
     Ok(out)

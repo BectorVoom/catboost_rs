@@ -53,7 +53,9 @@ use cubecl::prelude::*;
 use cb_core::sum_f64;
 
 use crate::gpu_runtime::cindex::{pack_cindex, read_bin_host};
-use crate::gpu_runtime::{launch_pointwise_hist2, launch_pointwise_hist2_handle, AtomicFinalizePath};
+use crate::gpu_runtime::{
+    launch_pointwise_hist2, launch_pointwise_hist2_handle, AtomicFinalizePath,
+};
 
 /// The asserted run-stable divergence bound for the device histogram channel. The
 /// device channel is f64 on rocm/cuda/cpu (HIP/CUDA support/emulate the f64 atomic
@@ -168,7 +170,11 @@ fn host_reference_hist2(
 /// 7.2 seam contract); `weight` is a non-trivial per-object weight folded HERE as the
 /// histogram's second channel (D-7.3-05). Bins span `0..n_bins` so the 8-bit range is
 /// exercised without requiring n >= 256.
-fn make_fixture_f64(n: usize, n_features: usize, n_bins: usize) -> (Vec<f64>, Vec<f64>, Vec<u32>, Vec<u32>) {
+fn make_fixture_f64(
+    n: usize,
+    n_features: usize,
+    n_bins: usize,
+) -> (Vec<f64>, Vec<f64>, Vec<u32>, Vec<u32>) {
     let der1: Vec<f64> = (0..n).map(|k| (k as f64) * 0.37 - 4.0).collect();
     // Non-trivial weights (never all-1) so the weight channel is a real sum.
     let weight: Vec<f64> = (0..n).map(|k| 0.5 + ((k % 7) as f64) * 0.25).collect();
@@ -198,12 +204,17 @@ fn read_handle_f64(h: cubecl::server::Handle) -> Vec<f64> {
     // of a DIFFERENT device/runtime; that is not happening here. This is the established
     // read-back pattern shared by the reduce/scan/gradient_gpu oracles.
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let bytes = client.read_one(h).expect("hand-off handle read-back failed");
+    let bytes = client
+        .read_one(h)
+        .expect("hand-off handle read-back failed");
     // The channel is f32 on wgpu (RESEARCH A1) and f64 elsewhere — upcast to f64 so the
     // oracle compares against the f64 host reference uniformly.
     #[cfg(feature = "wgpu")]
     {
-        bytemuck::cast_slice::<u8, f32>(&bytes).iter().map(|&v| f64::from(v)).collect()
+        bytemuck::cast_slice::<u8, f32>(&bytes)
+            .iter()
+            .map(|&v| f64::from(v))
+            .collect()
     }
     #[cfg(not(feature = "wgpu"))]
     {
@@ -211,7 +222,10 @@ fn read_handle_f64(h: cubecl::server::Handle) -> Vec<f64> {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn nonbinary_8bit() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -230,7 +244,10 @@ fn nonbinary_8bit() {
         let (device, path) =
             launch_pointwise_hist2(&der1, &weight, &cindex, &indices, n_bins, n_features).unwrap();
         println!("[hist2 8bit n=0] REPORTED AtomicFinalizePath={path:?}");
-        assert!(device.is_empty(), "empty input must yield an empty histogram (no launch)");
+        assert!(
+            device.is_empty(),
+            "empty input must yield an empty histogram (no launch)"
+        );
     }
 
     // n=1, n=37 (non-cube-multiple), large N: device vs ordered host reference.
@@ -256,7 +273,10 @@ fn nonbinary_8bit() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn nonbinary_8bit_f32() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -283,7 +303,11 @@ fn nonbinary_8bit_f32() {
         launch_pointwise_hist2(&der1, &weight, &cindex, &indices, n_bins, n_features).unwrap();
     let baseline = host_reference_hist2(&der1, &weight, &cindex, &indices, n_bins, n_features);
 
-    assert_eq!(device.len(), baseline.len(), "device binSums length must equal host-reference length");
+    assert_eq!(
+        device.len(),
+        baseline.len(),
+        "device binSums length must equal host-reference length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[hist2 8bit f32 n={n}] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e} AtomicFinalizePath={path:?}");
     assert!(
@@ -292,7 +316,10 @@ fn nonbinary_8bit_f32() {
     );
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn handoff() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -309,13 +336,18 @@ fn handoff() {
 
     // Handle-out: NO read-back on the seam.
     let bin_sums_handle =
-        launch_pointwise_hist2_handle(&der1, &weight, &cindex, &indices, n_bins, n_features).unwrap();
+        launch_pointwise_hist2_handle(&der1, &weight, &cindex, &indices, n_bins, n_features)
+            .unwrap();
 
     // Read the handle back ONCE (the test is the only place a read-back is allowed).
     let device = read_handle_f64(bin_sums_handle);
     let baseline = host_reference_hist2(&der1, &weight, &cindex, &indices, n_bins, n_features);
 
-    assert_eq!(device.len(), baseline.len(), "binSums handle length must equal host-reference layout length");
+    assert_eq!(
+        device.len(),
+        baseline.len(),
+        "binSums handle length must equal host-reference layout length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[hist2 8bit handoff n={n}] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -328,12 +360,16 @@ fn handoff() {
     // buffer back.
     let (der1, weight, cindex, indices) = make_fixture_f64(0, n_features, n_bins);
     assert!(
-        launch_pointwise_hist2_handle(&der1, &weight, &cindex, &indices, n_bins, n_features).is_ok(),
+        launch_pointwise_hist2_handle(&der1, &weight, &cindex, &indices, n_bins, n_features)
+            .is_ok(),
         "empty hand-off must construct a zero-length handle (no read-back of an empty buffer)"
     );
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn nonbinary_bits() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -396,7 +432,10 @@ fn nonbinary_bits() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn half_byte() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -472,7 +511,9 @@ fn half_byte() {
             "half-byte binSums handle length must equal the host-reference layout length"
         );
         let (abs, rel) = max_divergence(&device, &baseline);
-        println!("[hist2 half_byte handoff n={n}] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
+        println!(
+            "[hist2 half_byte handoff n={n}] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}"
+        );
         assert!(
             rel <= HIST_BOUND || abs <= HIST_BOUND,
             "device-resident half-byte binSums handle diverged from the host reference: abs={abs:.3e} rel={rel:.3e} (bound={HIST_BOUND:.0e})"
@@ -480,7 +521,10 @@ fn half_byte() {
     }
 }
 
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn binary() {
     crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -572,7 +616,10 @@ fn binary() {
 /// the Plan A `host_reference_hist2` / `max_divergence` / `make_fixture_f64` harness
 /// verbatim; each variant is the host-dispatch border count (`n_bins`) the seam routes to
 /// its kernel family (binary=2, half-byte=16, non-binary 5/6/7/8-bit=32/64/128/256).
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn whole_family() {
     crate::gpu_runtime::skip_unless_channel_atomics!();

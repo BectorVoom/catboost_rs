@@ -109,7 +109,9 @@ pub enum PdpError {
     /// its observed value, and `columns` is the float column space alone — a
     /// one-hot split reads a raw categorical column PDP never supplies, so
     /// every swept prediction would silently take the same (fail) branch.
-    #[error("model contains one-hot categorical splits, which partial dependence does not support")]
+    #[error(
+        "model contains one-hot categorical splits, which partial dependence does not support"
+    )]
     OneHotSplitsUnsupported,
 }
 
@@ -292,7 +294,12 @@ fn pdp_curve_pair(
     let mut out = Vec::with_capacity(g1.len().saturating_mul(g2.len()));
     for &a in g1 {
         for &b in g2 {
-            out.push(pdp_averaged_prediction(model, &mut working, &[(f1, a), (f2, b)], n_obj));
+            out.push(pdp_averaged_prediction(
+                model,
+                &mut working,
+                &[(f1, a), (f2, b)],
+                n_obj,
+            ));
         }
     }
     out

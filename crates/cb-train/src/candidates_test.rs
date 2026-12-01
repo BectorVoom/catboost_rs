@@ -115,7 +115,10 @@ fn projection_tensor_ctr_candidates_complexity_one_only_simple() {
     let cardinalities = [5u32, 4];
     let cands = tensor_ctr_candidates(&cardinalities, 1, 1);
     assert_eq!(cands.len(), 2);
-    assert!(cands.iter().all(|c| c.is_simple), "complexity 1 → no tensors");
+    assert!(
+        cands.iter().all(|c| c.is_simple),
+        "complexity 1 → no tensors"
+    );
 }
 
 #[test]
@@ -125,7 +128,11 @@ fn projection_tensor_ctr_candidates_exclude_one_hot_features() {
     // eligible → a single SimpleCtr, no combination.
     let cardinalities = [2u32, 5];
     let cands = tensor_ctr_candidates(&cardinalities, 2, 2);
-    assert_eq!(cands.len(), 1, "only the high-cardinality feature is CTR-eligible");
+    assert_eq!(
+        cands.len(),
+        1,
+        "only the high-cardinality feature is CTR-eligible"
+    );
     assert!(cands[0].is_simple);
 }
 

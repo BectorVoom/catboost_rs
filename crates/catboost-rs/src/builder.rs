@@ -26,14 +26,13 @@ use cb_backend::CpuBackend;
 #[cfg(any(feature = "wgpu", feature = "cuda", feature = "rocm"))]
 use cb_backend::GpuBackend;
 use cb_compute::{
-    CustomMetric, CustomMetricHandle, CustomObjective, CustomObjectiveHandle, EScoreFunction,
-    ERandomScoreType, LeafEstimationBacktracking, LeafMethod, Loss,
+    CustomMetric, CustomMetricHandle, CustomObjective, CustomObjectiveHandle, ERandomScoreType,
+    EScoreFunction, LeafEstimationBacktracking, LeafMethod, Loss,
 };
 use cb_data::{
     select_borders_greedy_logsum_f32, AutoClassWeights, EBorderSelectionType, NanMode, Pool,
     QuantizeParams,
 };
-use rayon::prelude::*;
 use cb_train::{
     boosting_type_default, combinations_ctr_default, combinations_ctr_priors_default,
     counter_calc_method_default, feature_weights_default, first_feature_use_penalties_default,
@@ -44,9 +43,9 @@ use cb_train::{
     simple_ctr_priors_default, train_cat_with_eval_sets, train_with_eval_sets, BoostParams,
     CounterCalcMethod, EBoostingType, EBootstrapType, ECtrHistoryUnit, ECtrType,
     EFinalCtrComputationMode, EGrowPolicy, EModelShrinkMode, EOverfittingDetectorType,
-    ESamplingFrequency, ESamplingUnit, EvalMetric,
-    EvalMetricHistory, EvalSet,
+    ESamplingFrequency, ESamplingUnit, EvalMetric, EvalMetricHistory, EvalSet,
 };
+use rayon::prelude::*;
 
 use crate::error::CatBoostError;
 use crate::model::Model;
@@ -1639,9 +1638,8 @@ impl CatBoostBuilder {
         // becomes a forward streaming read) instead of once per column; the
         // per-column border set is byte-identical (`_presampled` doc). Columns
         // at or under the cap keep the full-column path (`None`).
-        let shared_sample: Option<Vec<u32>> = (pool.n_rows()
-            > cb_data::MAX_SUBSET_SIZE_FOR_BUILD_BORDERS)
-            .then(|| {
+        let shared_sample: Option<Vec<u32>> =
+            (pool.n_rows() > cb_data::MAX_SUBSET_SIZE_FOR_BUILD_BORDERS).then(|| {
                 cb_data::sample_indices_for_build_borders(
                     pool.n_rows(),
                     cb_data::MAX_SUBSET_SIZE_FOR_BUILD_BORDERS,
@@ -1776,11 +1774,14 @@ impl CatBoostBuilder {
         // naming a categorical column comes back here to be masked separately
         // (the categorical arm below); it is EMPTY for a float-only pool and for
         // every fit that ignores only float features.
-        let ignored_cat = self.apply_ignored_features(&mut feature_borders, pool.n_cat_features())?;
+        let ignored_cat =
+            self.apply_ignored_features(&mut feature_borders, pool.n_cat_features())?;
         // PARAM-03: the effective training weights. `None` = no class-weight
         // control is active, and the pool's own weights pass through unchanged.
         let resolved_weights = self.resolve_weights(pool)?;
-        let weights: &[f64] = resolved_weights.as_deref().unwrap_or_else(|| pool.weights());
+        let weights: &[f64] = resolved_weights
+            .as_deref()
+            .unwrap_or_else(|| pool.weights());
         if prof {
             let ord = std::sync::atomic::Ordering::Relaxed;
             eprintln!(

@@ -375,7 +375,11 @@ fn host_reference_scores(
 /// climbs monotonically with the object index (clear best border), other features get
 /// a deterministic lower-gain spread. Returns `(der1, weight, cindex, indices)`
 /// feature-major.
-fn make_fixture(n: usize, n_features: usize, n_bins: usize) -> (Vec<f64>, Vec<f64>, Vec<u32>, Vec<u32>) {
+fn make_fixture(
+    n: usize,
+    n_features: usize,
+    n_bins: usize,
+) -> (Vec<f64>, Vec<f64>, Vec<u32>, Vec<u32>) {
     let der1: Vec<f64> = (0..n).map(|k| (k as f64) - (n as f64) / 2.0).collect();
     let weight: Vec<f64> = (0..n).map(|k| 0.5 + ((k % 5) as f64) * 0.25).collect();
     let mut cindex = vec![0u32; n_features * n];
@@ -580,11 +584,26 @@ fn gpu06_per_family_aggregation_reports_evidence() {
         let (pair_i, pair_j, pair_weight, cindex) =
             make_pair_fixture(n_objects, n_features, n_bins, n_pairs);
         let dev_hist = launch_pairwise_hist(
-            &pair_i, &pair_j, &pair_weight, &cindex, n_objects, n_bins, n_features, bits, false,
+            &pair_i,
+            &pair_j,
+            &pair_weight,
+            &cindex,
+            n_objects,
+            n_bins,
+            n_features,
+            bits,
+            false,
         )
         .unwrap();
         let base_hist = host_reference_pairwise_hist(
-            &pair_i, &pair_j, &pair_weight, &cindex, n_objects, n_bins, n_features, false,
+            &pair_i,
+            &pair_j,
+            &pair_weight,
+            &cindex,
+            n_objects,
+            n_bins,
+            n_features,
+            false,
         );
         let (abs, rel) = max_divergence(&dev_hist, &base_hist);
         println!(
@@ -601,11 +620,26 @@ fn gpu06_per_family_aggregation_reports_evidence() {
         // host reference's one-hot transcription is measured (not just dead code). Same
         // fixture, one_hot=true on BOTH the launch and the host reference.
         let dev_hist_oh = launch_pairwise_hist(
-            &pair_i, &pair_j, &pair_weight, &cindex, n_objects, n_bins, n_features, bits, true,
+            &pair_i,
+            &pair_j,
+            &pair_weight,
+            &cindex,
+            n_objects,
+            n_bins,
+            n_features,
+            bits,
+            true,
         )
         .unwrap();
         let base_hist_oh = host_reference_pairwise_hist(
-            &pair_i, &pair_j, &pair_weight, &cindex, n_objects, n_bins, n_features, true,
+            &pair_i,
+            &pair_j,
+            &pair_weight,
+            &cindex,
+            n_objects,
+            n_bins,
+            n_features,
+            true,
         );
         let (abs_oh, rel_oh) = max_divergence(&dev_hist_oh, &base_hist_oh);
         println!(
@@ -626,12 +660,19 @@ fn gpu06_per_family_aggregation_reports_evidence() {
         let total_w = sum_f64(&weight);
         let scaled_l2 = cb_compute::scale_l2_reg(l2, total_w, n);
         let (_best, dev_scores) = launch_find_optimal_split_pointwise(
-            &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2,
+            &der1,
+            &weight,
+            &cindex,
+            &indices,
+            n_bins,
+            n_features,
+            scaled_l2,
             crate::kernels::SCORE_FN_L2,
         )
         .unwrap();
-        let base_scores =
-            host_reference_scores(&der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2);
+        let base_scores = host_reference_scores(
+            &der1, &weight, &cindex, &indices, n_bins, n_features, scaled_l2,
+        );
         let (abs, rel) = max_divergence(&dev_scores, &base_scores);
         println!(
             "[GPU-06 EVIDENCE] family=score_split channel={channel} \
@@ -795,7 +836,14 @@ fn gpu06_end_to_end_leaf_values_report_evidence() {
 
         // Device: grow the tree host-light over SelectedRuntime (the rocm arm in-env).
         let tree = grow_oblivious_tree(
-            &der1, &weight, &cindex, &indices, n_bins, n_features, depth, scaled_l2,
+            &der1,
+            &weight,
+            &cindex,
+            &indices,
+            n_bins,
+            n_features,
+            depth,
+            scaled_l2,
             crate::kernels::SCORE_FN_L2,
         )
         .expect("grow_oblivious_tree must succeed on the clear-margin fixture");

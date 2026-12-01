@@ -23,7 +23,12 @@
 //!
 //! CPU-feature oracle: it gates the host sampler, which the device path shares
 //! verbatim, so there is nothing device-specific to assert here.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -132,12 +137,19 @@ fn mvs_seeds_cpu_matches_upstream_across_seeds_and_bias() {
             )
             .unwrap_or_else(|e| panic!("{dir}: training failed: {e:?}"));
 
-            compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-                .unwrap_or_else(|e| panic!("{dir}: splits diverged from upstream: {e:?}"));
-            compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-                .unwrap_or_else(|e| panic!("{dir}: leaf values diverged from upstream: {e:?}"));
-            let expected_staged =
-                load_f64_vec(&fixture(&format!("{dir}/staged.npy"))).unwrap();
+            compare_stage(
+                Stage::Splits,
+                &model_json.split_borders(),
+                &model.split_borders(),
+            )
+            .unwrap_or_else(|e| panic!("{dir}: splits diverged from upstream: {e:?}"));
+            compare_stage(
+                Stage::LeafValues,
+                &model_json.leaf_values(),
+                &model.leaf_values(),
+            )
+            .unwrap_or_else(|e| panic!("{dir}: leaf values diverged from upstream: {e:?}"));
+            let expected_staged = load_f64_vec(&fixture(&format!("{dir}/staged.npy"))).unwrap();
             compare_stage(Stage::StagedApprox, &expected_staged, &staged)
                 .unwrap_or_else(|e| panic!("{dir}: staged approx diverged from upstream: {e:?}"));
 

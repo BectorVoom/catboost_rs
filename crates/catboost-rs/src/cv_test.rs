@@ -92,7 +92,12 @@ fn grouped_multi_group_per_fold() {
         // For each group present in the fold, ALL of its rows are present.
         for g in groups {
             let want: Vec<usize> = (0..n).filter(|&r| group_of(r) == g).collect();
-            let got: Vec<usize> = f.test.iter().copied().filter(|&r| group_of(r) == g).collect();
+            let got: Vec<usize> = f
+                .test
+                .iter()
+                .copied()
+                .filter(|&r| group_of(r) == g)
+                .collect();
             assert_eq!(got, want, "group {g} was split across folds");
         }
     }
@@ -173,7 +178,10 @@ fn test_only_fold(test_curve: Vec<f64>) -> FoldCurves {
 #[test]
 fn aggregate_two_folds() {
     // Two folds, one metric, two iterations: [[1,2],[3,4]].
-    let per_fold = [test_only_fold(vec![1.0, 2.0]), test_only_fold(vec![3.0, 4.0])];
+    let per_fold = [
+        test_only_fold(vec![1.0, 2.0]),
+        test_only_fold(vec![3.0, 4.0]),
+    ];
     let result = aggregate_folds(&per_fold, &["RMSE"], 2).unwrap();
 
     assert_eq!(result.iterations, vec![0, 1]);
@@ -205,7 +213,10 @@ fn aggregate_zero_folds_errs() {
     // F == 0 must be a typed error, NEVER a NaN-bearing Ok.
     let per_fold: [FoldCurves; 0] = [];
     let res = aggregate_folds(&per_fold, &["RMSE"], 2);
-    assert!(res.is_err(), "empty per_fold slice must error, not produce NaN");
+    assert!(
+        res.is_err(),
+        "empty per_fold slice must error, not produce NaN"
+    );
 }
 
 #[test]
@@ -256,9 +267,7 @@ fn run_fold_matches_manual() {
     let train_pool = pool.select_rows(&fold.train);
     let test_pool = pool.select_rows(&fold.test);
     let model = builder.fit(&train_pool).unwrap();
-    let test_stages = model
-        .staged_predict(&test_pool, None, None, None)
-        .unwrap();
+    let test_stages = model.staged_predict(&test_pool, None, None, None).unwrap();
 
     let manual: Vec<f64> = test_stages
         .iter()
@@ -277,7 +286,10 @@ fn run_fold_matches_manual() {
     let got = curves.test.first().expect("one metric curve");
     assert_eq!(got.len(), manual.len(), "stage count matches");
     for (g, m) in got.iter().zip(manual.iter()) {
-        assert!((g - m).abs() < 1e-5, "run_fold test curve diverged: {g} vs {m}");
+        assert!(
+            (g - m).abs() < 1e-5,
+            "run_fold test curve diverged: {g} vs {m}"
+        );
     }
 }
 
@@ -398,7 +410,17 @@ fn cv_serial_vs_parallel_byte_identical() {
     let folds_list: Vec<Vec<usize>> = vec![vec![0, 1], vec![2, 3], vec![4, 5]];
 
     // Parallel path (public cv, rayon under `cpu`).
-    let parallel = cv(&pool, &builder, &["RMSE"], 3, false, 0, false, Some(&folds_list)).unwrap();
+    let parallel = cv(
+        &pool,
+        &builder,
+        &["RMSE"],
+        3,
+        false,
+        0,
+        false,
+        Some(&folds_list),
+    )
+    .unwrap();
 
     // Serial recomputation through the identical private seams.
     let n = pool.n_rows();
@@ -416,7 +438,11 @@ fn cv_serial_vs_parallel_byte_identical() {
         .iter()
         .map(|f| run_fold(&pool, f, &builder, &["RMSE"]).unwrap())
         .collect();
-    let iterations = per_fold.first().and_then(|f| f.test.first()).map(Vec::len).unwrap();
+    let iterations = per_fold
+        .first()
+        .and_then(|f| f.test.first())
+        .map(Vec::len)
+        .unwrap();
     let serial = aggregate_folds(&per_fold, &["RMSE"], iterations).unwrap();
 
     assert_eq!(
@@ -467,9 +493,9 @@ fn cv_on_a_categorical_pool_is_a_typed_unsupported_model() {
             );
         }
         Err(other) => panic!("expected UnsupportedModel, got {other:?}"),
-        Ok(_) => panic!(
-            "cv SILENTLY RAN on a categorical pool — every fold ignored the cat column"
-        ),
+        Ok(_) => {
+            panic!("cv SILENTLY RAN on a categorical pool — every fold ignored the cat column")
+        }
     }
     assert!(
         elapsed < std::time::Duration::from_secs(5),

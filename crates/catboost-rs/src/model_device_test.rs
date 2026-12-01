@@ -24,23 +24,35 @@ const SCORE_BOUND: f64 = 1e-9;
 fn sample_model() -> cb_model::Model {
     cb_model::Model::new(
         vec![
-                cb_model::ObliviousTree {
-                    splits: vec![
-                        cb_model::ModelSplit::Float(cb_model::Split { feature: 0, border: 0.5 }),
-                        cb_model::ModelSplit::Float(cb_model::Split { feature: 1, border: 0.3 }),
-                    ],
-                    leaf_values: vec![0.1, -0.2, 0.7, 1.3],
-                    leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
-                },
-                cb_model::ObliviousTree {
-                    splits: vec![
-                        cb_model::ModelSplit::Float(cb_model::Split { feature: 1, border: 0.7 }),
-                        cb_model::ModelSplit::Float(cb_model::Split { feature: 0, border: 0.2 }),
-                    ],
-                    leaf_values: vec![-0.5, 0.4, 0.9, -1.1],
-                    leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
-                },
-            ],
+            cb_model::ObliviousTree {
+                splits: vec![
+                    cb_model::ModelSplit::Float(cb_model::Split {
+                        feature: 0,
+                        border: 0.5,
+                    }),
+                    cb_model::ModelSplit::Float(cb_model::Split {
+                        feature: 1,
+                        border: 0.3,
+                    }),
+                ],
+                leaf_values: vec![0.1, -0.2, 0.7, 1.3],
+                leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
+            },
+            cb_model::ObliviousTree {
+                splits: vec![
+                    cb_model::ModelSplit::Float(cb_model::Split {
+                        feature: 1,
+                        border: 0.7,
+                    }),
+                    cb_model::ModelSplit::Float(cb_model::Split {
+                        feature: 0,
+                        border: 0.2,
+                    }),
+                ],
+                leaf_values: vec![-0.5, 0.4, 0.9, -1.1],
+                leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
+            },
+        ],
         0.375,
         vec![vec![0.2, 0.5], vec![0.3, 0.7]],
     )
@@ -62,14 +74,20 @@ fn multiclass_model() -> cb_model::Model {
 fn high_feature_model() -> cb_model::Model {
     cb_model::Model::new(
         vec![cb_model::ObliviousTree {
-                splits: vec![
-                    cb_model::ModelSplit::Float(cb_model::Split { feature: 0, border: 0.5 }),
-                    // Feature index 3 — deliberately beyond the 2 columns supplied below.
-                    cb_model::ModelSplit::Float(cb_model::Split { feature: 3, border: -1.0 }),
-                ],
-                leaf_values: vec![0.1, -0.2, 0.7, 1.3],
-                leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
-            }],
+            splits: vec![
+                cb_model::ModelSplit::Float(cb_model::Split {
+                    feature: 0,
+                    border: 0.5,
+                }),
+                // Feature index 3 — deliberately beyond the 2 columns supplied below.
+                cb_model::ModelSplit::Float(cb_model::Split {
+                    feature: 3,
+                    border: -1.0,
+                }),
+            ],
+            leaf_values: vec![0.1, -0.2, 0.7, 1.3],
+            leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
+        }],
         0.375,
         // Borders for features 0..=3; the inner vecs' contents are irrelevant to
         // apply (splits carry their own borders), only the index range matters.
@@ -80,7 +98,13 @@ fn high_feature_model() -> cb_model::Model {
 /// Element-wise max absolute difference between two equal-length prediction
 /// vectors (also asserts equal length).
 fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
-    assert_eq!(a.len(), b.len(), "prediction vectors differ in length: {} vs {}", a.len(), b.len());
+    assert_eq!(
+        a.len(),
+        b.len(),
+        "prediction vectors differ in length: {} vs {}",
+        a.len(),
+        b.len()
+    );
     a.iter()
         .zip(b.iter())
         .map(|(&x, &y)| (x - y).abs())
@@ -93,8 +117,7 @@ fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
 fn predict_on_device_matches_cpu() {
     let model = Model::from_canonical(sample_model());
     // 2 feature columns of 4 objects; values straddle every split border.
-    let features: Vec<Vec<f32>> =
-        vec![vec![0.1, 0.6, 0.9, 0.05], vec![0.2, 0.8, 0.1, 0.5]];
+    let features: Vec<Vec<f32>> = vec![vec![0.1, 0.6, 0.9, 0.05], vec![0.2, 0.8, 0.1, 0.5]];
 
     let cpu = cb_model::predict_raw(model.as_canonical(), &features);
     let device = model
@@ -103,7 +126,10 @@ fn predict_on_device_matches_cpu() {
 
     let diff = max_abs_diff(&cpu, &device);
     println!("predict_on_device_matches_cpu: max|diff| = {diff:e}");
-    assert!(diff <= SCORE_BOUND, "device vs CPU max|diff| {diff:e} exceeds {SCORE_BOUND:e}");
+    assert!(
+        diff <= SCORE_BOUND,
+        "device vs CPU max|diff| {diff:e} exceeds {SCORE_BOUND:e}"
+    );
 }
 
 /// GINF-01 CR (Finding #1): a float-only oblivious model that splits on a feature
@@ -124,7 +150,10 @@ fn predict_on_device_matches_cpu_missing_feature_column() {
         .expect("device apply succeeds for a model referencing an absent feature");
 
     let diff = max_abs_diff(&cpu, &device);
-    println!("missing-feature-column: n={} max|diff| = {diff:e}", cpu.len());
+    println!(
+        "missing-feature-column: n={} max|diff| = {diff:e}",
+        cpu.len()
+    );
     assert_eq!(cpu.len(), 3, "n_objects is the first column length (3)");
     assert!(
         diff <= SCORE_BOUND,
@@ -159,9 +188,15 @@ fn predict_on_device_matches_cpu_ragged_columns() {
         .predict_raw_on_device(&shorter_later)
         .expect("device apply (shorter later column)");
     let diff_a = max_abs_diff(&cpu_a, &device_a);
-    println!("ragged shorter-later: n={} max|diff| = {diff_a:e}", cpu_a.len());
+    println!(
+        "ragged shorter-later: n={} max|diff| = {diff_a:e}",
+        cpu_a.len()
+    );
     assert_eq!(cpu_a.len(), 3, "n_objects is the FIRST column length (3)");
-    assert!(diff_a <= SCORE_BOUND, "shorter-later max|diff| {diff_a:e} exceeds {SCORE_BOUND:e}");
+    assert!(
+        diff_a <= SCORE_BOUND,
+        "shorter-later max|diff| {diff_a:e} exceeds {SCORE_BOUND:e}"
+    );
 
     // (b) A LATER column LONGER than the first: n_objects = 2 (first column),
     // column 1's tail is truncated (never read past object 2) — the ONLY config
@@ -172,7 +207,17 @@ fn predict_on_device_matches_cpu_ragged_columns() {
         .predict_raw_on_device(&longer_later)
         .expect("device apply (longer later column)");
     let diff_b = max_abs_diff(&cpu_b, &device_b);
-    println!("ragged longer-later: n={} max|diff| = {diff_b:e}", cpu_b.len());
-    assert_eq!(cpu_b.len(), 2, "n_objects is the FIRST column length (2), NOT max-over-columns");
-    assert!(diff_b <= SCORE_BOUND, "longer-later max|diff| {diff_b:e} exceeds {SCORE_BOUND:e}");
+    println!(
+        "ragged longer-later: n={} max|diff| = {diff_b:e}",
+        cpu_b.len()
+    );
+    assert_eq!(
+        cpu_b.len(),
+        2,
+        "n_objects is the FIRST column length (2), NOT max-over-columns"
+    );
+    assert!(
+        diff_b <= SCORE_BOUND,
+        "longer-later max|diff| {diff_b:e} exceeds {SCORE_BOUND:e}"
+    );
 }

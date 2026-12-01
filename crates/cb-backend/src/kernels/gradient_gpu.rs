@@ -67,7 +67,8 @@ fn rmse_der1_baseline(approx: &[f64], target: &[f64]) -> Vec<f64> {
 fn run_der_binary_f32(approx: &[f32], target: &[f32]) -> (Vec<f64>, Vec<f64>) {
     let approx_f64: Vec<f64> = approx.iter().map(|&v| f64::from(v)).collect();
     let target_f64: Vec<f64> = target.iter().map(|&v| f64::from(v)).collect();
-    let device = launch_der_binary(&approx_f64, &target_f64, DerBinaryKernel::RmseGradient).unwrap();
+    let device =
+        launch_der_binary(&approx_f64, &target_f64, DerBinaryKernel::RmseGradient).unwrap();
     let baseline = rmse_der1_baseline(&approx_f64, &target_f64);
     (device, baseline)
 }
@@ -83,7 +84,11 @@ fn rmse_gradient_matches_cpu_baseline_f64_non_cube_multiple() {
     let device = launch_der_binary(&approx, &target, DerBinaryKernel::RmseGradient).unwrap();
     let baseline = rmse_der1_baseline(&approx, &target);
 
-    assert_eq!(device.len(), approx.len(), "der1 output length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der1 output length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der rmse f64 n=37] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -97,12 +102,18 @@ fn rmse_gradient_matches_cpu_baseline_f32() {
     // f32-magnitude fixture (cast to f64 at the seam): the device der1 vs the f64
     // host baseline over the same cast inputs. A generous f32 relative bound
     // (~1e-3) catches a wrong der without pinning the GPU-06 epsilon.
-    let approx: Vec<f32> = (0..64).map(|k| (k as f32) * 0.5 - 8.0 + 0.125 * (k as f32)).collect();
+    let approx: Vec<f32> = (0..64)
+        .map(|k| (k as f32) * 0.5 - 8.0 + 0.125 * (k as f32))
+        .collect();
     let target: Vec<f32> = (0..64).map(|k| (k as f32) * 0.25 + 2.0).collect();
 
     let (device, baseline) = run_der_binary_f32(&approx, &target);
 
-    assert_eq!(device.len(), approx.len(), "der1 output length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der1 output length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der rmse f32 n=64] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -123,7 +134,10 @@ fn rmse_der_edge_cases() {
         let approx: Vec<f64> = Vec::new();
         let target: Vec<f64> = Vec::new();
         let device = launch_der_binary(&approx, &target, DerBinaryKernel::RmseGradient).unwrap();
-        assert!(device.is_empty(), "empty input must yield an empty der1 (no launch)");
+        assert!(
+            device.is_empty(),
+            "empty input must yield an empty der1 (no launch)"
+        );
         // The const-der2 handle is length-0 for the empty case: assert it builds
         // (Ok) without reading the empty device buffer back.
         assert!(
@@ -154,7 +168,11 @@ fn rmse_der_edge_cases() {
         let target: Vec<f64> = (0..n).map(|k| (k as f64) * 0.002 + 0.5).collect();
         let device = launch_der_binary(&approx, &target, DerBinaryKernel::RmseGradient).unwrap();
         let baseline = rmse_der1_baseline(&approx, &target);
-        assert_eq!(device.len(), n, "large-N der1 length must equal input length");
+        assert_eq!(
+            device.len(),
+            n,
+            "large-N der1 length must equal input length"
+        );
         let (abs, rel) = max_divergence(&device, &baseline);
         println!("[der rmse f64 n=10000] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
         assert!(
@@ -176,7 +194,8 @@ fn rmse_der_device_resident_handoff() {
     let n = approx.len();
 
     // Handle-in -> handles-out: BOTH return Ok(handle) with no read-back on the seam.
-    let der1_handle = launch_der_binary_handle(&approx, &target, DerBinaryKernel::RmseGradient).unwrap();
+    let der1_handle =
+        launch_der_binary_handle(&approx, &target, DerBinaryKernel::RmseGradient).unwrap();
     let der2_handle = const_der_handle(-1.0, n).unwrap();
 
     // Read each handle back ONCE (the test is the only place a read-back is allowed).
@@ -250,7 +269,11 @@ fn logloss_der1_matches_cpu_baseline_f64_non_cube_multiple() {
     let device = launch_der_binary(&approx, &target, DerBinaryKernel::LoglossGradient).unwrap();
     let baseline = logloss_der1_baseline(&approx, &target);
 
-    assert_eq!(device.len(), approx.len(), "der1 length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der1 length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der logloss f64 n=37] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -271,7 +294,11 @@ fn logloss_der1_matches_cpu_baseline_f32() {
     let device = launch_der_binary(&approx, &target, DerBinaryKernel::LoglossGradient).unwrap();
     let baseline = logloss_der1_baseline(&approx, &target);
 
-    assert_eq!(device.len(), approx.len(), "der1 length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der1 length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der logloss f32 n=64] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -303,7 +330,11 @@ fn crossentropy_reuses_logloss_kernel() {
         .map(|(&a, &t)| cb_compute::cross_entropy_der1(a, t))
         .collect();
 
-    assert_eq!(device.len(), approx.len(), "der1 length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der1 length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der crossentropy f64 n=40] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -322,7 +353,11 @@ fn logloss_der2_matches_cpu_baseline_f64() {
     let device = launch_der_unary(&approx, DerUnaryKernel::LoglossHessian).unwrap();
     let baseline = logloss_der2_baseline(&approx, &target);
 
-    assert_eq!(device.len(), approx.len(), "der2 length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der2 length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der logloss-hess f64 n=37] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -341,7 +376,11 @@ fn logloss_der2_matches_cpu_baseline_f32() {
     let device = launch_der_unary(&approx, DerUnaryKernel::LoglossHessian).unwrap();
     let baseline = logloss_der2_baseline(&approx, &target);
 
-    assert_eq!(device.len(), approx.len(), "der2 length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der2 length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der logloss-hess f32 n=64] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -358,9 +397,15 @@ fn logloss_der_edge_cases() {
         let approx: Vec<f64> = Vec::new();
         let target: Vec<f64> = Vec::new();
         let der1 = launch_der_binary(&approx, &target, DerBinaryKernel::LoglossGradient).unwrap();
-        assert!(der1.is_empty(), "empty input must yield an empty logloss der1 (no launch)");
+        assert!(
+            der1.is_empty(),
+            "empty input must yield an empty logloss der1 (no launch)"
+        );
         let der2 = launch_der_unary(&approx, DerUnaryKernel::LoglossHessian).unwrap();
-        assert!(der2.is_empty(), "empty input must yield an empty logloss der2 (no launch)");
+        assert!(
+            der2.is_empty(),
+            "empty input must yield an empty logloss der2 (no launch)"
+        );
     }
 
     // n=1: a single object, one thread.
@@ -371,13 +416,19 @@ fn logloss_der_edge_cases() {
         let base1 = logloss_der1_baseline(&approx, &target);
         let (a1, r1) = max_divergence(&der1, &base1);
         println!("[der logloss f64 n=1] REPORTED der1 max abs_div={a1:.3e} rel_div={r1:.3e}");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "logloss der1 (n=1) diverged: abs={a1:.3e} rel={r1:.3e}");
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "logloss der1 (n=1) diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
 
         let der2 = launch_der_unary(&approx, DerUnaryKernel::LoglossHessian).unwrap();
         let base2 = logloss_der2_baseline(&approx, &target);
         let (a2, r2) = max_divergence(&der2, &base2);
         println!("[der logloss-hess f64 n=1] REPORTED der2 max abs_div={a2:.3e} rel_div={r2:.3e}");
-        assert!(r2 <= 1e-9 || a2 <= 1e-9, "logloss der2 (n=1) diverged: abs={a2:.3e} rel={r2:.3e}");
+        assert!(
+            r2 <= 1e-9 || a2 <= 1e-9,
+            "logloss der2 (n=1) diverged: abs={a2:.3e} rel={r2:.3e}"
+        );
     }
 
     // Large N: many independent cubes (10_000 >> CUBE_DIM=32).
@@ -390,14 +441,22 @@ fn logloss_der_edge_cases() {
         assert_eq!(der1.len(), n, "large-N logloss der1 length must equal n");
         let (a1, r1) = max_divergence(&der1, &base1);
         println!("[der logloss f64 n=10000] REPORTED der1 max abs_div={a1:.3e} rel_div={r1:.3e}");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "logloss der1 (large-N) diverged: abs={a1:.3e} rel={r1:.3e}");
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "logloss der1 (large-N) diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
 
         let der2 = launch_der_unary(&approx, DerUnaryKernel::LoglossHessian).unwrap();
         let base2 = logloss_der2_baseline(&approx, &target);
         assert_eq!(der2.len(), n, "large-N logloss der2 length must equal n");
         let (a2, r2) = max_divergence(&der2, &base2);
-        println!("[der logloss-hess f64 n=10000] REPORTED der2 max abs_div={a2:.3e} rel_div={r2:.3e}");
-        assert!(r2 <= 1e-9 || a2 <= 1e-9, "logloss der2 (large-N) diverged: abs={a2:.3e} rel={r2:.3e}");
+        println!(
+            "[der logloss-hess f64 n=10000] REPORTED der2 max abs_div={a2:.3e} rel_div={r2:.3e}"
+        );
+        assert!(
+            r2 <= 1e-9 || a2 <= 1e-9,
+            "logloss der2 (large-N) diverged: abs={a2:.3e} rel={r2:.3e}"
+        );
     }
 }
 
@@ -430,7 +489,9 @@ fn quantile_der1_matches_cpu_baseline_f64_non_cube_multiple() {
     let delta = 0.01_f64;
     let approx: Vec<f64> = (0..37).map(|k| f64::from(k) * 0.13 - 2.0).collect();
     // Cross approx so some residuals are +, some -, and a few near-zero (deadzone).
-    let target: Vec<f64> = (0..37).map(|k| f64::from(k) * 0.13 - 2.0 + ((k % 3) as f64 - 1.0) * 0.005).collect();
+    let target: Vec<f64> = (0..37)
+        .map(|k| f64::from(k) * 0.13 - 2.0 + ((k % 3) as f64 - 1.0) * 0.005)
+        .collect();
 
     let device = launch_der_param(
         &approx,
@@ -441,7 +502,11 @@ fn quantile_der1_matches_cpu_baseline_f64_non_cube_multiple() {
     .unwrap();
     let baseline = quantile_der1_baseline(&approx, &target, alpha, delta);
 
-    assert_eq!(device.len(), approx.len(), "der1 length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der1 length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der quantile a=0.7 f64 n=37] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -455,7 +520,9 @@ fn quantile_der1_matches_cpu_baseline_f32() {
     let alpha = 0.3_f64;
     let delta = 0.02_f64;
     let approx_f32: Vec<f32> = (0..64).map(|k| (k as f32) * 0.1 - 3.0).collect();
-    let target_f32: Vec<f32> = (0..64).map(|k| (k as f32) * 0.1 - 3.0 + ((k % 5) as f32 - 2.0) * 0.01).collect();
+    let target_f32: Vec<f32> = (0..64)
+        .map(|k| (k as f32) * 0.1 - 3.0 + ((k % 5) as f32 - 2.0) * 0.01)
+        .collect();
     let approx: Vec<f64> = approx_f32.iter().map(|&v| f64::from(v)).collect();
     let target: Vec<f64> = target_f32.iter().map(|&v| f64::from(v)).collect();
 
@@ -468,7 +535,11 @@ fn quantile_der1_matches_cpu_baseline_f32() {
     .unwrap();
     let baseline = quantile_der1_baseline(&approx, &target, alpha, delta);
 
-    assert_eq!(device.len(), approx.len(), "der1 length must equal input length");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "der1 length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der quantile a=0.3 f32 n=64] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -546,7 +617,10 @@ fn quantile_der2_zero_handle() {
         );
         let m = cb_compute::mae_der2(approx[i], target[i]);
         assert_eq!(v, 0.0, "quantile der2 const handle slot {i} must be 0.0");
-        assert_eq!(v, q, "der2 slot {i} must equal cb_compute::quantile_der2 = {q}");
+        assert_eq!(
+            v, q,
+            "der2 slot {i} must equal cb_compute::quantile_der2 = {q}"
+        );
         assert_eq!(v, m, "der2 slot {i} must equal cb_compute::mae_der2 = {m}");
     }
 }
@@ -560,8 +634,17 @@ fn quantile_der_edge_cases() {
     {
         let approx: Vec<f64> = Vec::new();
         let target: Vec<f64> = Vec::new();
-        let der1 = launch_der_param(&approx, &target, DerParamKernel::QuantileGradient, &[alpha, delta]).unwrap();
-        assert!(der1.is_empty(), "empty input must yield an empty quantile der1 (no launch)");
+        let der1 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::QuantileGradient,
+            &[alpha, delta],
+        )
+        .unwrap();
+        assert!(
+            der1.is_empty(),
+            "empty input must yield an empty quantile der1 (no launch)"
+        );
         assert!(
             const_der_handle(0.0, 0).is_ok(),
             "empty der2 const handle must construct (no read-back of an empty buffer)"
@@ -572,11 +655,20 @@ fn quantile_der_edge_cases() {
     {
         let approx = vec![1.0_f64];
         let target = vec![3.0_f64]; // val=+2 > delta -> alpha
-        let der1 = launch_der_param(&approx, &target, DerParamKernel::QuantileGradient, &[alpha, delta]).unwrap();
+        let der1 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::QuantileGradient,
+            &[alpha, delta],
+        )
+        .unwrap();
         let base = quantile_der1_baseline(&approx, &target, alpha, delta);
         let (a, r) = max_divergence(&der1, &base);
         println!("[der quantile f64 n=1] REPORTED max abs_div={a:.3e} rel_div={r:.3e}");
-        assert!(r <= 1e-9 || a <= 1e-9, "quantile der1 (n=1) diverged: abs={a:.3e} rel={r:.3e}");
+        assert!(
+            r <= 1e-9 || a <= 1e-9,
+            "quantile der1 (n=1) diverged: abs={a:.3e} rel={r:.3e}"
+        );
     }
 
     // Large N: many independent cubes.
@@ -584,12 +676,21 @@ fn quantile_der_edge_cases() {
         let n = 10_000usize;
         let approx: Vec<f64> = (0..n).map(|k| (k as f64) * 0.001 - 5.0).collect();
         let target: Vec<f64> = (0..n).map(|k| (k as f64) * 0.0011 - 5.5).collect();
-        let der1 = launch_der_param(&approx, &target, DerParamKernel::QuantileGradient, &[alpha, delta]).unwrap();
+        let der1 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::QuantileGradient,
+            &[alpha, delta],
+        )
+        .unwrap();
         let base = quantile_der1_baseline(&approx, &target, alpha, delta);
         assert_eq!(der1.len(), n, "large-N quantile der1 length must equal n");
         let (a, r) = max_divergence(&der1, &base);
         println!("[der quantile f64 n=10000] REPORTED max abs_div={a:.3e} rel_div={r:.3e}");
-        assert!(r <= 1e-9 || a <= 1e-9, "quantile der1 (large-N) diverged: abs={a:.3e} rel={r:.3e}");
+        assert!(
+            r <= 1e-9 || a <= 1e-9,
+            "quantile der1 (large-N) diverged: abs={a:.3e} rel={r:.3e}"
+        );
     }
 }
 
@@ -642,8 +743,15 @@ fn focal_der1_matches_cpu_baseline_f64_non_cube_multiple() {
     .unwrap();
     let baseline = focal_der1_baseline(&approx, &target, alpha, gamma);
 
-    assert_eq!(device.len(), approx.len(), "focal der1 length must equal input length");
-    assert!(device.iter().all(|v| v.is_finite()), "focal der1 must be finite (clamp holds)");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "focal der1 length must equal input length"
+    );
+    assert!(
+        device.iter().all(|v| v.is_finite()),
+        "focal der1 must be finite (clamp holds)"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der focal a=0.25 g=2.0 f64 n=37] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -672,8 +780,15 @@ fn focal_der1_matches_cpu_baseline_f32() {
     .unwrap();
     let baseline = focal_der1_baseline(&approx, &target, alpha, gamma);
 
-    assert_eq!(device.len(), approx.len(), "focal der1 length must equal input length");
-    assert!(device.iter().all(|v| v.is_finite()), "focal der1 must be finite (clamp holds)");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "focal der1 length must equal input length"
+    );
+    assert!(
+        device.iter().all(|v| v.is_finite()),
+        "focal der1 must be finite (clamp holds)"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[der focal a=0.5 g=1.0 f32 n=64] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -700,10 +815,19 @@ fn focal_der2_matches_cpu_baseline_f64() {
     .unwrap();
     let baseline = focal_der2_baseline(&approx, &target, alpha, gamma);
 
-    assert_eq!(device.len(), approx.len(), "focal der2 length must equal input length");
-    assert!(device.iter().all(|v| v.is_finite()), "focal der2 must be finite (clamp holds)");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "focal der2 length must equal input length"
+    );
+    assert!(
+        device.iter().all(|v| v.is_finite()),
+        "focal der2 must be finite (clamp holds)"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
-    println!("[der focal-hess a=0.25 g=2.0 f64 n=37] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
+    println!(
+        "[der focal-hess a=0.25 g=2.0 f64 n=37] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}"
+    );
     assert!(
         rel <= 1e-9 || abs <= 1e-9,
         "f64 Focal der2 diverged too far: abs={abs:.3e} rel={rel:.3e}"
@@ -728,10 +852,19 @@ fn focal_der2_matches_cpu_baseline_f32() {
     .unwrap();
     let baseline = focal_der2_baseline(&approx, &target, alpha, gamma);
 
-    assert_eq!(device.len(), approx.len(), "focal der2 length must equal input length");
-    assert!(device.iter().all(|v| v.is_finite()), "focal der2 must be finite (clamp holds)");
+    assert_eq!(
+        device.len(),
+        approx.len(),
+        "focal der2 length must equal input length"
+    );
+    assert!(
+        device.iter().all(|v| v.is_finite()),
+        "focal der2 must be finite (clamp holds)"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
-    println!("[der focal-hess a=0.5 g=1.0 f32 n=64] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}");
+    println!(
+        "[der focal-hess a=0.5 g=1.0 f32 n=64] REPORTED max abs_div={abs:.3e} rel_div={rel:.3e}"
+    );
     assert!(
         rel <= 1e-3 || abs <= 1e-3,
         "f32 Focal der2 diverged too far: abs={abs:.3e} rel={rel:.3e}"
@@ -753,8 +886,20 @@ fn focal_der_saturated_logit_no_nan() {
     ];
     let target: Vec<f64> = vec![0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0];
 
-    let der1 = launch_der_param(&approx, &target, DerParamKernel::FocalGradient, &[alpha, gamma]).unwrap();
-    let der2 = launch_der_param(&approx, &target, DerParamKernel::FocalHessian, &[alpha, gamma]).unwrap();
+    let der1 = launch_der_param(
+        &approx,
+        &target,
+        DerParamKernel::FocalGradient,
+        &[alpha, gamma],
+    )
+    .unwrap();
+    let der2 = launch_der_param(
+        &approx,
+        &target,
+        DerParamKernel::FocalHessian,
+        &[alpha, gamma],
+    )
+    .unwrap();
 
     assert!(
         der1.iter().all(|v| v.is_finite()),
@@ -771,8 +916,14 @@ fn focal_der_saturated_logit_no_nan() {
     let (a2, r2) = max_divergence(&der2, &base2);
     println!("[der focal saturated der1] REPORTED max abs_div={a1:.3e} rel_div={r1:.3e}");
     println!("[der focal saturated der2] REPORTED max abs_div={a2:.3e} rel_div={r2:.3e}");
-    assert!(r1 <= 1e-9 || a1 <= 1e-9, "saturated focal der1 diverged: abs={a1:.3e} rel={r1:.3e}");
-    assert!(r2 <= 1e-9 || a2 <= 1e-9, "saturated focal der2 diverged: abs={a2:.3e} rel={r2:.3e}");
+    assert!(
+        r1 <= 1e-9 || a1 <= 1e-9,
+        "saturated focal der1 diverged: abs={a1:.3e} rel={r1:.3e}"
+    );
+    assert!(
+        r2 <= 1e-9 || a2 <= 1e-9,
+        "saturated focal der2 diverged: abs={a2:.3e} rel={r2:.3e}"
+    );
 }
 
 #[test]
@@ -785,25 +936,61 @@ fn focal_der_edge_cases() {
     {
         let approx: Vec<f64> = Vec::new();
         let target: Vec<f64> = Vec::new();
-        let der1 = launch_der_param(&approx, &target, DerParamKernel::FocalGradient, &[alpha, gamma]).unwrap();
-        let der2 = launch_der_param(&approx, &target, DerParamKernel::FocalHessian, &[alpha, gamma]).unwrap();
-        assert!(der1.is_empty(), "empty input must yield an empty focal der1 (no launch)");
-        assert!(der2.is_empty(), "empty input must yield an empty focal der2 (no launch)");
+        let der1 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::FocalGradient,
+            &[alpha, gamma],
+        )
+        .unwrap();
+        let der2 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::FocalHessian,
+            &[alpha, gamma],
+        )
+        .unwrap();
+        assert!(
+            der1.is_empty(),
+            "empty input must yield an empty focal der1 (no launch)"
+        );
+        assert!(
+            der2.is_empty(),
+            "empty input must yield an empty focal der2 (no launch)"
+        );
     }
 
     // n=1: a single object, one thread. target=1 selects the at=alpha/pt=p branch.
     {
         let approx = vec![0.75_f64];
         let target = vec![1.0_f64];
-        let der1 = launch_der_param(&approx, &target, DerParamKernel::FocalGradient, &[alpha, gamma]).unwrap();
-        let der2 = launch_der_param(&approx, &target, DerParamKernel::FocalHessian, &[alpha, gamma]).unwrap();
+        let der1 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::FocalGradient,
+            &[alpha, gamma],
+        )
+        .unwrap();
+        let der2 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::FocalHessian,
+            &[alpha, gamma],
+        )
+        .unwrap();
         let b1 = focal_der1_baseline(&approx, &target, alpha, gamma);
         let b2 = focal_der2_baseline(&approx, &target, alpha, gamma);
         let (a1, r1) = max_divergence(&der1, &b1);
         let (a2, r2) = max_divergence(&der2, &b2);
         println!("[der focal f64 n=1] REPORTED der1 abs={a1:.3e} rel={r1:.3e} | der2 abs={a2:.3e} rel={r2:.3e}");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "focal der1 (n=1) diverged: abs={a1:.3e} rel={r1:.3e}");
-        assert!(r2 <= 1e-9 || a2 <= 1e-9, "focal der2 (n=1) diverged: abs={a2:.3e} rel={r2:.3e}");
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "focal der1 (n=1) diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
+        assert!(
+            r2 <= 1e-9 || a2 <= 1e-9,
+            "focal der2 (n=1) diverged: abs={a2:.3e} rel={r2:.3e}"
+        );
     }
 
     // Large N: many independent cubes (10_000 >> CUBE_DIM=32). Both labels mixed.
@@ -811,8 +998,20 @@ fn focal_der_edge_cases() {
         let n = 10_000usize;
         let approx: Vec<f64> = (0..n).map(|k| (k as f64) * 0.001 - 5.0).collect();
         let target: Vec<f64> = (0..n).map(|k| f64::from((k % 2) as u32)).collect();
-        let der1 = launch_der_param(&approx, &target, DerParamKernel::FocalGradient, &[alpha, gamma]).unwrap();
-        let der2 = launch_der_param(&approx, &target, DerParamKernel::FocalHessian, &[alpha, gamma]).unwrap();
+        let der1 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::FocalGradient,
+            &[alpha, gamma],
+        )
+        .unwrap();
+        let der2 = launch_der_param(
+            &approx,
+            &target,
+            DerParamKernel::FocalHessian,
+            &[alpha, gamma],
+        )
+        .unwrap();
         let b1 = focal_der1_baseline(&approx, &target, alpha, gamma);
         let b2 = focal_der2_baseline(&approx, &target, alpha, gamma);
         assert_eq!(der1.len(), n, "large-N focal der1 length must equal n");
@@ -820,8 +1019,14 @@ fn focal_der_edge_cases() {
         let (a1, r1) = max_divergence(&der1, &b1);
         let (a2, r2) = max_divergence(&der2, &b2);
         println!("[der focal f64 n=10000] REPORTED der1 abs={a1:.3e} rel={r1:.3e} | der2 abs={a2:.3e} rel={r2:.3e}");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "focal der1 (large-N) diverged: abs={a1:.3e} rel={r1:.3e}");
-        assert!(r2 <= 1e-9 || a2 <= 1e-9, "focal der2 (large-N) diverged: abs={a2:.3e} rel={r2:.3e}");
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "focal der1 (large-N) diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
+        assert!(
+            r2 <= 1e-9 || a2 <= 1e-9,
+            "focal der2 (large-N) diverged: abs={a2:.3e} rel={r2:.3e}"
+        );
     }
 }
 
@@ -865,22 +1070,31 @@ fn all_losses_device_resident_handoff() {
 
     // --- RMSE: der1 via launch_der_binary_handle, der2 via const_der_handle(-1.0) ---
     {
-        let der1_h = launch_der_binary_handle(&approx, &target, DerBinaryKernel::RmseGradient).unwrap();
+        let der1_h =
+            launch_der_binary_handle(&approx, &target, DerBinaryKernel::RmseGradient).unwrap();
         let der2_h = const_der_handle(-1.0, n).unwrap();
         let der1 = read_handle(der1_h);
         let der2 = read_handle(der2_h);
         let b1 = rmse_der1_baseline(&approx, &target);
         let (a1, r1) = max_divergence(&der1, &b1);
         println!("[handoff RMSE der1] REPORTED abs={a1:.3e} rel={r1:.3e}");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "RMSE der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}");
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "RMSE der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
         for (i, &v) in der2.iter().enumerate() {
-            assert_eq!(v, cb_compute::rmse_der2(approx[i], target[i]), "RMSE der2 handoff slot {i}");
+            assert_eq!(
+                v,
+                cb_compute::rmse_der2(approx[i], target[i]),
+                "RMSE der2 handoff slot {i}"
+            );
         }
     }
 
     // --- Logloss/CrossEntropy: der1 via launch_der_binary_handle, der2 via launch_der_unary_handle ---
     {
-        let der1_h = launch_der_binary_handle(&approx, &target, DerBinaryKernel::LoglossGradient).unwrap();
+        let der1_h =
+            launch_der_binary_handle(&approx, &target, DerBinaryKernel::LoglossGradient).unwrap();
         let der2_h = launch_der_unary_handle(&approx, DerUnaryKernel::LoglossHessian).unwrap();
         let der1 = read_handle(der1_h);
         let der2 = read_handle(der2_h);
@@ -888,26 +1102,47 @@ fn all_losses_device_resident_handoff() {
         let b2 = logloss_der2_baseline(&approx, &target);
         let (a1, r1) = max_divergence(&der1, &b1);
         let (a2, r2) = max_divergence(&der2, &b2);
-        println!("[handoff Logloss der1] abs={a1:.3e} rel={r1:.3e} | der2 abs={a2:.3e} rel={r2:.3e}");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "Logloss der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}");
-        assert!(r2 <= 1e-9 || a2 <= 1e-9, "Logloss der2 handoff diverged: abs={a2:.3e} rel={r2:.3e}");
+        println!(
+            "[handoff Logloss der1] abs={a1:.3e} rel={r1:.3e} | der2 abs={a2:.3e} rel={r2:.3e}"
+        );
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "Logloss der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
+        assert!(
+            r2 <= 1e-9 || a2 <= 1e-9,
+            "Logloss der2 handoff diverged: abs={a2:.3e} rel={r2:.3e}"
+        );
     }
 
     // --- Quantile/MAE: der1 via launch_der_param_handle, der2 via const_der_handle(0.0) ---
     {
         let alpha = cb_compute::QUANTILE_ALPHA;
         let delta = cb_compute::QUANTILE_DELTA;
-        let der1_h = launch_der_param_handle(&approx, &target, DerParamKernel::QuantileGradient, &[alpha, delta]).unwrap();
+        let der1_h = launch_der_param_handle(
+            &approx,
+            &target,
+            DerParamKernel::QuantileGradient,
+            &[alpha, delta],
+        )
+        .unwrap();
         let der2_h = const_der_handle(0.0, n).unwrap();
         let der1 = read_handle(der1_h);
         let der2 = read_handle(der2_h);
         let b1 = quantile_der1_baseline(&approx, &target, alpha, delta);
         let (a1, r1) = max_divergence(&der1, &b1);
         println!("[handoff Quantile/MAE der1] REPORTED abs={a1:.3e} rel={r1:.3e}");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "Quantile der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}");
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "Quantile der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
         for (i, &v) in der2.iter().enumerate() {
             assert_eq!(v, 0.0, "Quantile der2 handoff slot {i} must be 0.0");
-            assert_eq!(v, cb_compute::quantile_der2(approx[i], target[i], alpha, delta), "Quantile der2 handoff slot {i}");
+            assert_eq!(
+                v,
+                cb_compute::quantile_der2(approx[i], target[i], alpha, delta),
+                "Quantile der2 handoff slot {i}"
+            );
         }
     }
 
@@ -917,8 +1152,20 @@ fn all_losses_device_resident_handoff() {
         let gamma = 2.0_f64;
         // Handle-in -> handles-out: der1 AND der2 are obtained as device HANDLES with
         // NO host fold inserted between them (the SC-3 / D-7.2-04 contract for 7.3).
-        let der1_h = launch_der_param_handle(&approx, &target, DerParamKernel::FocalGradient, &[alpha, gamma]).unwrap();
-        let der2_h = launch_der_param_handle(&approx, &target, DerParamKernel::FocalHessian, &[alpha, gamma]).unwrap();
+        let der1_h = launch_der_param_handle(
+            &approx,
+            &target,
+            DerParamKernel::FocalGradient,
+            &[alpha, gamma],
+        )
+        .unwrap();
+        let der2_h = launch_der_param_handle(
+            &approx,
+            &target,
+            DerParamKernel::FocalHessian,
+            &[alpha, gamma],
+        )
+        .unwrap();
         let der1 = read_handle(der1_h);
         let der2 = read_handle(der2_h);
         let b1 = focal_der1_baseline(&approx, &target, alpha, gamma);
@@ -926,9 +1173,18 @@ fn all_losses_device_resident_handoff() {
         let (a1, r1) = max_divergence(&der1, &b1);
         let (a2, r2) = max_divergence(&der2, &b2);
         println!("[handoff Focal der1] abs={a1:.3e} rel={r1:.3e} | der2 abs={a2:.3e} rel={r2:.3e}");
-        assert!(der1.iter().all(|v| v.is_finite()) && der2.iter().all(|v| v.is_finite()), "Focal handoff der1/der2 finite");
-        assert!(r1 <= 1e-9 || a1 <= 1e-9, "Focal der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}");
-        assert!(r2 <= 1e-9 || a2 <= 1e-9, "Focal der2 handoff diverged: abs={a2:.3e} rel={r2:.3e}");
+        assert!(
+            der1.iter().all(|v| v.is_finite()) && der2.iter().all(|v| v.is_finite()),
+            "Focal handoff der1/der2 finite"
+        );
+        assert!(
+            r1 <= 1e-9 || a1 <= 1e-9,
+            "Focal der1 handoff diverged: abs={a1:.3e} rel={r1:.3e}"
+        );
+        assert!(
+            r2 <= 1e-9 || a2 <= 1e-9,
+            "Focal der2 handoff diverged: abs={a2:.3e} rel={r2:.3e}"
+        );
     }
 }
 
@@ -949,5 +1205,8 @@ fn cb_compute_is_cubecl_free() {
     // cubecl-free guarantees.
     let der1 = cb_compute::focal_der1(0.5, 1.0, 0.25, 2.0);
     let der2 = cb_compute::focal_der2(0.5, 1.0, 0.25, 2.0);
-    assert!(der1.is_finite() && der2.is_finite(), "cb_compute focal der baselines are pure-CPU finite math");
+    assert!(
+        der1.is_finite() && der2.is_finite(),
+        "cb_compute focal der baselines are pure-CPU finite math"
+    );
 }

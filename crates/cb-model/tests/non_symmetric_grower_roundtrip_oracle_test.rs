@@ -16,7 +16,12 @@
 //!
 //! The model.json round-trip leg (WR-02, .cbm→json non-identity) is OUT of scope.
 //! Do NOT `#[ignore]`, do NOT weaken the 1e-5 tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

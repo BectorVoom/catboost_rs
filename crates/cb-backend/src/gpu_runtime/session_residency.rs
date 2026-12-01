@@ -153,9 +153,12 @@ fn cpu_multi_tree_cosine(
     let mut approx = vec![0.0_f64; n];
     let mut out: Vec<((usize, usize), Vec<u32>, Vec<f64>)> = Vec::with_capacity(iterations);
     for _iter in 0..iterations {
-        let der1: Vec<f64> = (0..n).map(|i| cb_compute::rmse_der1(approx[i], target[i])).collect();
-        let (feature, bin) = cpu_best_stump_cosine(&der1, weight, cindex, n, n_features, n_bins, scaled_l2)
-            .expect("CPU reference must find a candidate split each iteration");
+        let der1: Vec<f64> = (0..n)
+            .map(|i| cb_compute::rmse_der1(approx[i], target[i]))
+            .collect();
+        let (feature, bin) =
+            cpu_best_stump_cosine(&der1, weight, cindex, n, n_features, n_bins, scaled_l2)
+                .expect("CPU reference must find a candidate split each iteration");
 
         let leaf_of: Vec<u32> = (0..n)
             .map(|obj| {
@@ -178,7 +181,8 @@ fn cpu_multi_tree_cosine(
                 }
             }
             // UNSCALED delta (the DeviceGrownTree contract); approx applies lr below.
-            leaf_values[leaf] = cb_compute::calc_average(sum_f64(&der_seg), sum_f64(&w_seg), scaled_l2);
+            leaf_values[leaf] =
+                cb_compute::calc_average(sum_f64(&der_seg), sum_f64(&w_seg), scaled_l2);
         }
 
         for obj in 0..n {
@@ -236,9 +240,9 @@ fn session_residency_matches_cpu_multi_tree_boosting() {
         // Open the session ONCE (uploads the matrix + weights + indices once). Cosine default.
         let mut session = GpuTrainSession::begin(
             &Loss::Rmse,
-            1, // depth
+            1,    // depth
             true, // Plain
-            1, // fold_count
+            1,    // fold_count
             EScoreFunction::Cosine,
             &cindex,
             &weight,
@@ -266,7 +270,15 @@ fn session_residency_matches_cpu_multi_tree_boosting() {
         }
 
         let cpu = cpu_multi_tree_cosine(
-            &target, &weight, &cindex, n, n_features, n_bins, iterations, learning_rate, scaled_l2,
+            &target,
+            &weight,
+            &cindex,
+            n,
+            n_features,
+            n_bins,
+            iterations,
+            learning_rate,
+            scaled_l2,
         );
 
         assert_eq!(device_trees.len(), iterations);
@@ -277,7 +289,11 @@ fn session_residency_matches_cpu_multi_tree_boosting() {
         for (k, (dev, (cpu_split, cpu_leaf_of, cpu_leaf_values))) in
             device_trees.iter().zip(cpu.iter()).enumerate()
         {
-            assert_eq!(dev.splits.len(), 1, "device tree {k} must be a depth-1 stump (n={n})");
+            assert_eq!(
+                dev.splits.len(),
+                1,
+                "device tree {k} must be a depth-1 stump (n={n})"
+            );
             let (df, db, _one_hot) = dev.splits[0];
             assert_eq!(
                 (df as usize, db as usize),
@@ -433,19 +449,40 @@ fn session_residency_coverage_gate_declines_uncovered() {
     };
 
     // Covered: depth1 / RMSE / Plain / fold1 / Cosine.
-    assert!(open(&Loss::Rmse, 1, true, 1, EScoreFunction::Cosine), "RMSE depth1 must be covered");
-    assert!(open(&Loss::Logloss, 1, true, 1, EScoreFunction::Cosine), "Logloss depth1 must be covered");
-    assert!(open(&Loss::CrossEntropy, 1, true, 1, EScoreFunction::L2), "CrossEntropy depth1 L2 must be covered");
+    assert!(
+        open(&Loss::Rmse, 1, true, 1, EScoreFunction::Cosine),
+        "RMSE depth1 must be covered"
+    );
+    assert!(
+        open(&Loss::Logloss, 1, true, 1, EScoreFunction::Cosine),
+        "Logloss depth1 must be covered"
+    );
+    assert!(
+        open(&Loss::CrossEntropy, 1, true, 1, EScoreFunction::L2),
+        "CrossEntropy depth1 L2 must be covered"
+    );
 
     // Phase 12 Plan 01 (GPUT-18, A3 gap): depth>1 is now DEVICE-COVERED (Phase-11 substrate);
     // the former `depth>1 must decline` assertion is INVERTED — a depth-2 Plain/fold1/RMSE
     // config now opens a session (the depth>1 grow self-oracle lives in session_depth_gt1_test).
-    assert!(open(&Loss::Rmse, 2, true, 1, EScoreFunction::Cosine), "depth>1 must now be covered");
+    assert!(
+        open(&Loss::Rmse, 2, true, 1, EScoreFunction::Cosine),
+        "depth>1 must now be covered"
+    );
 
     // Uncovered → None (CPU fallback).
-    assert!(!open(&Loss::Rmse, 1, false, 1, EScoreFunction::Cosine), "non-Plain (Ordered) must decline");
-    assert!(!open(&Loss::Rmse, 1, true, 2, EScoreFunction::Cosine), "fold_count>1 must decline");
-    assert!(!open(&Loss::Mae, 1, true, 1, EScoreFunction::Cosine), "non-RMSE/Logloss loss must decline");
+    assert!(
+        !open(&Loss::Rmse, 1, false, 1, EScoreFunction::Cosine),
+        "non-Plain (Ordered) must decline"
+    );
+    assert!(
+        !open(&Loss::Rmse, 1, true, 2, EScoreFunction::Cosine),
+        "fold_count>1 must decline"
+    );
+    assert!(
+        !open(&Loss::Mae, 1, true, 1, EScoreFunction::Cosine),
+        "non-RMSE/Logloss loss must decline"
+    );
 }
 
 // ─── FPP-01 (T05): the resident approx is seeded from `DeviceTrainConfig.bias` ──────────
@@ -458,12 +495,7 @@ const BIAS_EPS: f64 = 1e-4;
 /// `learning_rate == 0.0` neutralises `apply_leaf_delta`, so the resident approx stays AT
 /// the seed across grows — which is what lets the chained `der1` be compared against the
 /// seed's own derivative rather than tree 2's.
-fn bias_session(
-    loss: &Loss,
-    bias: f64,
-    learning_rate: f64,
-    n: usize,
-) -> GpuTrainSession {
+fn bias_session(loss: &Loss, bias: f64, learning_rate: f64, n: usize) -> GpuTrainSession {
     let n_features = 2usize;
     let n_bins = 16usize;
     let weight = vec![1.0_f64; n];
@@ -535,9 +567,7 @@ fn resident_approx_starts_from_config_bias() {
 #[test]
 fn resident_der1_starts_from_config_bias() {
     if !cfg!(any(feature = "rocm", feature = "cuda")) {
-        println!(
-            "[FPP-01] SKIP resident_der1_starts_from_config_bias: needs rocm/cuda"
-        );
+        println!("[FPP-01] SKIP resident_der1_starts_from_config_bias: needs rocm/cuda");
         return;
     }
 

@@ -6,7 +6,12 @@
 //! the compile-time-selected runtime (f64 under the default `cpu` backend), and
 //! asserts the returned vector equals a host reconstruction within the report
 //! bound. Also exercises the empty-input and shape-mismatch error paths.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_backend::gpu_runtime::launch_apply_oblivious_f64;
 use cb_core::CbError;
@@ -137,7 +142,10 @@ fn launch_bad_offsets_errs() {
         m.bias,
     )
     .expect_err("an out-of-terminal CSR offset array must be a typed error");
-    assert!(matches!(err, CbError::OutOfRange(_)), "expected OutOfRange, got {err:?}");
+    assert!(
+        matches!(err, CbError::OutOfRange(_)),
+        "expected OutOfRange, got {err:?}"
+    );
 
     // (b) Monotonicity violation: `[0, 5, 4]` decreases (5 → 4) while still
     // terminating at split_features.len() == 4. Must also be OutOfRange.
@@ -154,7 +162,10 @@ fn launch_bad_offsets_errs() {
         m.bias,
     )
     .expect_err("a non-monotonic CSR offset array must be a typed error");
-    assert!(matches!(err2, CbError::OutOfRange(_)), "expected OutOfRange, got {err2:?}");
+    assert!(
+        matches!(err2, CbError::OutOfRange(_)),
+        "expected OutOfRange, got {err2:?}"
+    );
 }
 
 #[test]
@@ -174,5 +185,8 @@ fn launch_shape_mismatch_errs() {
         m.bias,
     )
     .expect_err("a length/shape violation must be a typed error");
-    assert!(matches!(err, CbError::OutOfRange(_)), "expected OutOfRange, got {err:?}");
+    assert!(
+        matches!(err, CbError::OutOfRange(_)),
+        "expected OutOfRange, got {err:?}"
+    );
 }

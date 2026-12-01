@@ -9,7 +9,12 @@
 //! and its generator's anti-false-pass guard proved the model genuinely carries
 //! a BTMV descriptor. This is a REAL upstream-format gate, not a
 //! self-comparison (risk R7).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -44,8 +49,10 @@ fn load_cat_columns() -> Vec<Vec<String>> {
 
 #[test]
 fn upstream_btmv_cbm_loads_without_a_mean_rejection() {
-    let model = cb_model::load_cbm(&fixture(&format!("{SCENARIO}/model.cbm")))
-        .unwrap_or_else(|e| panic!("upstream BTMV .cbm must load (E19 lifts the v1 mean rejection): {e:?}"));
+    let model =
+        cb_model::load_cbm(&fixture(&format!("{SCENARIO}/model.cbm"))).unwrap_or_else(|e| {
+            panic!("upstream BTMV .cbm must load (E19 lifts the v1 mean rejection): {e:?}")
+        });
 
     let ctr_data = model
         .ctr_data
@@ -57,8 +64,15 @@ fn upstream_btmv_cbm_loads_without_a_mean_rejection() {
         .find(|t| t.ctr_type == ECtrType::BinarizedTargetMeanValue)
         .expect("no BTMV table in the loaded .cbm");
 
-    assert_eq!(t.mean.len(), t.hashes.len(), "one (Sum, Count) pair per bucket");
-    assert!(t.int_counts.is_empty(), "a mean table carries no int_counts");
+    assert_eq!(
+        t.mean.len(),
+        t.hashes.len(),
+        "one (Sum, Count) pair per bucket"
+    );
+    assert!(
+        t.int_counts.is_empty(),
+        "a mean table carries no int_counts"
+    );
     // ANTI-VACUITY: a decoder returning an all-zero `mean` of the right length
     // would otherwise pass the two shape assertions.
     assert!(
@@ -76,7 +90,11 @@ fn upstream_btmv_cbm_predicts_within_1e_minus_5() {
 
     let ours = cb_model::predict_raw_cat(&model, &[], &cat_cols);
 
-    assert_eq!(ours.len(), expected.len(), "prediction count must match upstream");
+    assert_eq!(
+        ours.len(),
+        expected.len(),
+        "prediction count must match upstream"
+    );
     assert!(
         ours.iter().any(|v| *v != ours[0]),
         "predictions are constant — the gate would be vacuous"
@@ -166,7 +184,11 @@ fn mean_blob_is_eight_bytes_per_bucket() {
         .values()
         .find(|x| x.ctr_type == ECtrType::BinarizedTargetMeanValue)
         .expect("BTMV table after re-encode");
-    assert_eq!(rt.mean.len(), t.mean.len(), "bucket count must survive the 8-byte stride");
+    assert_eq!(
+        rt.mean.len(),
+        t.mean.len(),
+        "bucket count must survive the 8-byte stride"
+    );
     assert!(!rt.mean.is_empty(), "anti-vacuity");
 }
 

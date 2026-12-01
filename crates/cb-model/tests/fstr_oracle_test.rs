@@ -20,14 +20,18 @@
 //!      Interaction of a non-symmetric (Depthwise) model at <= 1e-5.
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
 use cb_model::{
     interaction, load_cbm, loss_function_change, loss_function_change_logloss,
-    prediction_values_change, Model, ModelSplit,
-    ObliviousTree, Split,
+    prediction_values_change, Model, ModelSplit, ObliviousTree, Split,
 };
 use cb_oracle::{load_f64_vec, load_model_json, ModelJson};
 use ndarray::Array2;
@@ -55,10 +59,13 @@ fn model_from_json(mj: &ModelJson) -> Model {
             let splits = t
                 .splits
                 .iter()
-                .map(|s| ModelSplit::Float(Split {
-                    feature: usize::try_from(s.float_feature_index).expect("non-negative feature"),
-                    border: s.border,
-                }))
+                .map(|s| {
+                    ModelSplit::Float(Split {
+                        feature: usize::try_from(s.float_feature_index)
+                            .expect("non-negative feature"),
+                        border: s.border,
+                    })
+                })
                 .collect();
             ObliviousTree {
                 splits,
@@ -167,17 +174,19 @@ fn loss_function_change_matches_upstream_within_tol() {
     // fixture).
     let model = upstream_model();
     let cols = load_columns("fstr_loss_change/binclf_X.npy");
-    let labels = load_f64_vec(&fixture("fstr_loss_change/binclf_y.npy"))
-        .expect("binclf_y.npy must load");
+    let labels =
+        load_f64_vec(&fixture("fstr_loss_change/binclf_y.npy")).expect("binclf_y.npy must load");
 
     let n_features = model.float_feature_borders.len().max(4);
     // FL-02: the Logloss-defaulted wrapper reproduces the pre-FL-01 behavior
     // byte-for-byte (binary model → Logloss `GetFinalError`).
-    let lfc = loss_function_change_logloss(&model, &cols, &labels, n_features).expect("the fixture model is float-only");
+    let lfc = loss_function_change_logloss(&model, &cols, &labels, n_features)
+        .expect("the fixture model is float-only");
 
-    let expected =
-        load_f64_vec(&fixture("fstr_loss_change/oblivious_loss_function_change.npy"))
-            .expect("oblivious_loss_function_change.npy must load");
+    let expected = load_f64_vec(&fixture(
+        "fstr_loss_change/oblivious_loss_function_change.npy",
+    ))
+    .expect("oblivious_loss_function_change.npy must load");
 
     assert_eq!(
         lfc.len(),
@@ -216,12 +225,14 @@ fn assert_regression_lfc_matches<F: Fn(&[f64], &[f64]) -> f64>(tag: &str, final_
     let cols = load_columns(&format!("fstr_loss_change/{tag}_X.npy"));
     let labels = load_f64_vec(&fixture(&format!("fstr_loss_change/{tag}_y.npy")))
         .unwrap_or_else(|e| panic!("{tag}_y.npy must load: {e:?}"));
-    let expected =
-        load_f64_vec(&fixture(&format!("fstr_loss_change/{tag}_loss_function_change.npy")))
-            .unwrap_or_else(|e| panic!("{tag}_loss_function_change.npy must load: {e:?}"));
+    let expected = load_f64_vec(&fixture(&format!(
+        "fstr_loss_change/{tag}_loss_function_change.npy"
+    )))
+    .unwrap_or_else(|e| panic!("{tag}_loss_function_change.npy must load: {e:?}"));
 
     let n_features = expected.len();
-    let lfc = loss_function_change(&model, &cols, &labels, n_features, final_error).expect("the fixture model is float-only");
+    let lfc = loss_function_change(&model, &cols, &labels, n_features, final_error)
+        .expect("the fixture model is float-only");
     assert_eq!(lfc.len(), expected.len(), "{tag} LFC length mismatch");
     for (i, (&got, &want)) in lfc.iter().zip(expected.iter()).enumerate() {
         assert!(

@@ -28,5 +28,8 @@ fn facade_unknown_metric_errs() {
     let approx = [0.0_f64, 1.0];
     let err = eval_metric(&label, &approx, "bogus", None, None).unwrap_err();
     // The underlying CbError maps to CatBoostError::Train via `#[from]`.
-    assert!(matches!(err, CatBoostError::Train(_)), "unexpected variant: {err:?}");
+    assert!(
+        matches!(err, CatBoostError::Train(_)),
+        "unexpected variant: {err:?}"
+    );
 }

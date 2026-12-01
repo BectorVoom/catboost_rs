@@ -6,7 +6,12 @@
 //! deferred to cb-train (P3) / cb-model (P4), which produce those actuals; Phase 1
 //! has no Rust algorithm, so it proves the read pipeline + tolerance gate on real
 //! fixtures only — it does NOT assert `expected == expected` self-equality.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -28,8 +33,14 @@ fn reads_real_borders_and_predictions_fixtures() {
     let predictions = load_f64_vec(&fixture("regression_skeleton/predictions.npy"))
         .expect("predictions.npy must load via the ndarray-npy pipeline");
 
-    assert!(!borders.is_empty(), "real borders fixture must be non-empty");
-    assert!(!predictions.is_empty(), "real predictions fixture must be non-empty");
+    assert!(
+        !borders.is_empty(),
+        "real borders fixture must be non-empty"
+    );
+    assert!(
+        !predictions.is_empty(),
+        "real predictions fixture must be non-empty"
+    );
 }
 
 /// Proves the GATE on REAL oracle data: a 2e-5 perturbation of the real loaded

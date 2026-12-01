@@ -143,7 +143,10 @@ fn sum_models_concats_trees() {
         let expected = 0.5 * m0_pred.get(i).copied().unwrap_or(f64::NAN)
             + 1.5 * m1_pred.get(i).copied().unwrap_or(f64::NAN);
         let actual = merged_pred.get(i).copied().unwrap_or(f64::NAN);
-        assert!((actual - expected).abs() <= 1e-9, "object {i}: {actual} vs {expected}");
+        assert!(
+            (actual - expected).abs() <= 1e-9,
+            "object {i}: {actual} vs {expected}"
+        );
     }
 }
 
@@ -155,7 +158,10 @@ fn sum_models_sums_bias() {
 
     let result = sum_models(&[&m0, &m1], &weights).expect("compatible sum must succeed");
     let expected = cb_core::sum_f64(&[weights[0] * m0.bias, weights[1] * m1.bias]);
-    assert_eq!(result.bias, expected, "bias must be a bit-exact sum_f64 reduction");
+    assert_eq!(
+        result.bias, expected,
+        "bias must be a bit-exact sum_f64 reduction"
+    );
 }
 
 #[test]
@@ -171,8 +177,12 @@ fn sum_models_rejects_weight_count_mismatch() {
     let m0 = tiny_model(0.0);
     let m1 = tiny_model_b(0.0);
     // Non-empty weights whose length != models.len().
-    let err = sum_models(&[&m0, &m1], &[1.0]).expect_err("mismatched weight count must be rejected");
-    assert!(matches!(err, ModelError::Merge(_)), "expected Merge, got {err:?}");
+    let err =
+        sum_models(&[&m0, &m1], &[1.0]).expect_err("mismatched weight count must be rejected");
+    assert!(
+        matches!(err, ModelError::Merge(_)),
+        "expected Merge, got {err:?}"
+    );
 }
 
 #[test]
@@ -186,9 +196,12 @@ fn sum_models_rejects_non_oblivious() {
         leaf_values: Vec::new(),
         leaf_weights: Vec::new(),
     });
-    let err = sum_models(&[&m0, &m1], &[1.0, 1.0])
-        .expect_err("a non-symmetric model must be rejected");
-    assert!(matches!(err, ModelError::Merge(_)), "expected Merge, got {err:?}");
+    let err =
+        sum_models(&[&m0, &m1], &[1.0, 1.0]).expect_err("a non-symmetric model must be rejected");
+    assert!(
+        matches!(err, ModelError::Merge(_)),
+        "expected Merge, got {err:?}"
+    );
 }
 
 #[test]
@@ -198,7 +211,10 @@ fn sum_models_rejects_ctr_model() {
         tables: BTreeMap::new(),
     });
     let err = sum_models(&[&m0, &m1], &[1.0, 1.0]).expect_err("a CTR model must be rejected");
-    assert!(matches!(err, ModelError::Merge(_)), "expected Merge, got {err:?}");
+    assert!(
+        matches!(err, ModelError::Merge(_)),
+        "expected Merge, got {err:?}"
+    );
 }
 
 /// A ONE-HOT model must be rejected too — and the `ctr_data` check does NOT
@@ -225,8 +241,7 @@ fn sum_models_rejects_one_hot_model() {
     }
     assert!(m1.ctr_data.is_none(), "the fixture must have no ctr_data");
 
-    let err = sum_models(&[&m0, &m1], &[1.0, 1.0])
-        .expect_err("a one-hot model must be rejected");
+    let err = sum_models(&[&m0, &m1], &[1.0, 1.0]).expect_err("a one-hot model must be rejected");
     match err {
         ModelError::Merge(ref msg) => assert!(
             msg.contains("one-hot"),
@@ -246,7 +261,10 @@ fn sum_models_rejects_ctr_splits_without_ctr_data() {
         tree.splits = vec![ModelSplit::Ctr(crate::model::CtrSplit {
             projection: cb_train::TProjection::single(0),
             ctr_type: crate::ctr_data::ECtrType::Borders,
-            prior: crate::ctr_data::Prior { num: 0.5, denom: 1.0 },
+            prior: crate::ctr_data::Prior {
+                num: 0.5,
+                denom: 1.0,
+            },
             target_border_idx: 0,
             border: 0.5,
             shift: 0.0,
@@ -256,7 +274,10 @@ fn sum_models_rejects_ctr_splits_without_ctr_data() {
     assert!(m1.ctr_data.is_none(), "the fixture must have no ctr_data");
     let err = sum_models(&[&m0, &m1], &[1.0, 1.0])
         .expect_err("CTR splits must be rejected even without a baked table");
-    assert!(matches!(err, ModelError::Merge(_)), "expected Merge, got {err:?}");
+    assert!(
+        matches!(err, ModelError::Merge(_)),
+        "expected Merge, got {err:?}"
+    );
 }
 
 #[test]
@@ -266,7 +287,10 @@ fn sum_models_rejects_border_mismatch() {
     m1.float_feature_borders = vec![vec![0.25, 0.75]];
     let err =
         sum_models(&[&m0, &m1], &[1.0, 1.0]).expect_err("mismatched borders must be rejected");
-    assert!(matches!(err, ModelError::Merge(_)), "expected Merge, got {err:?}");
+    assert!(
+        matches!(err, ModelError::Merge(_)),
+        "expected Merge, got {err:?}"
+    );
 }
 
 #[test]
@@ -276,7 +300,10 @@ fn sum_models_rejects_approx_dim_mismatch() {
     m1.approx_dimension = 2;
     let err = sum_models(&[&m0, &m1], &[1.0, 1.0])
         .expect_err("mismatched approx_dimension must be rejected");
-    assert!(matches!(err, ModelError::Merge(_)), "expected Merge, got {err:?}");
+    assert!(
+        matches!(err, ModelError::Merge(_)),
+        "expected Merge, got {err:?}"
+    );
 }
 
 #[test]
@@ -286,5 +313,8 @@ fn sum_models_rejects_class_to_label_mismatch() {
     m1.class_to_label = vec![0.0, 1.0];
     let err = sum_models(&[&m0, &m1], &[1.0, 1.0])
         .expect_err("mismatched class_to_label must be rejected");
-    assert!(matches!(err, ModelError::Merge(_)), "expected Merge, got {err:?}");
+    assert!(
+        matches!(err, ModelError::Merge(_)),
+        "expected Merge, got {err:?}"
+    );
 }

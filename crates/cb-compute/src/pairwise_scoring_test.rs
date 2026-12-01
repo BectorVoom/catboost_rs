@@ -24,14 +24,23 @@ fn der_sums_scatter_matches_reference() {
     // weighted_der per doc.
     let weighted_der = [0.5_f64, -0.3, 0.2];
 
-    let got = compute_der_sums(&weighted_der, LEAF_COUNT, BUCKET_COUNT, &LEAF_OF, &BUCKET_OF)
-        .expect("der sums");
+    let got = compute_der_sums(
+        &weighted_der,
+        LEAF_COUNT,
+        BUCKET_COUNT,
+        &LEAF_OF,
+        &BUCKET_OF,
+    )
+    .expect("der sums");
 
     // Hand-derived reference:
     //   der_sums[0][1] += 0.5 (doc0), der_sums[0][2] += 0.2 (doc2)
     //   der_sums[1][0] += -0.3 (doc1)
     let expected = vec![vec![0.0, 0.5, 0.2], vec![-0.3, 0.0, 0.0]];
-    assert_eq!(got, expected, "der-sum scatter must match hand-derived matrix");
+    assert_eq!(
+        got, expected,
+        "der-sum scatter must match hand-derived matrix"
+    );
 }
 
 #[test]
@@ -115,8 +124,8 @@ fn single_leaf_two_bucket_score_uses_cholesky_leaf() {
     stats[0][0][0].smaller_border_weight_sum = -2.0;
     stats[0][0][0].greater_border_right_weight_sum = 0.0;
 
-    let scores = calculate_pairwise_score(&der_sums, &stats, 2, L2_DIAG_REG, PRIOR_REG)
-        .expect("score");
+    let scores =
+        calculate_pairwise_score(&der_sums, &stats, 2, L2_DIAG_REG, PRIOR_REG).expect("score");
     assert_eq!(scores.len(), 1, "bucket_count-1 == 1 score");
 
     // Independent closed-form re-derivation (system_size == 2):
@@ -137,7 +146,10 @@ fn single_leaf_two_bucket_score_uses_cholesky_leaf() {
         expected += avrg[x] * (der[x] - 0.5 * inner);
     }
 
-    assert!(scores[0].is_finite(), "degenerate solve must be finite, not NaN");
+    assert!(
+        scores[0].is_finite(),
+        "degenerate solve must be finite, not NaN"
+    );
     assert!(
         (scores[0] - expected).abs() < 1e-9,
         "single-leaf score {} != closed-form reference {}",
@@ -237,12 +249,7 @@ fn reference_pairwise_score(
 /// `CalculatePairwiseLeafValues`) via a nalgebra-free Gaussian elimination on the
 /// `(n-1)×(n-1)` regularized system — a DIFFERENT solver than the production
 /// Cholesky, so the two agreeing validates the production path.
-fn reference_leaf_solve(
-    weight_sum: &[Vec<f64>],
-    der_sum: &[f64],
-    l2: f64,
-    prior: f64,
-) -> Vec<f64> {
+fn reference_leaf_solve(weight_sum: &[Vec<f64>], der_sum: &[f64], l2: f64, prior: f64) -> Vec<f64> {
     let n = der_sum.len();
     let cell_prior = 1.0 / n as f64;
     let non_diag = -prior * cell_prior;
@@ -311,8 +318,7 @@ fn calculate_pairwise_score_matches_hand_derived_first_candidate() {
     // 2-leaf, 3-bucket case with non-trivial cross-leaf statistics.
     let der_sums = vec![vec![0.4_f64, -0.2, 0.1], vec![-0.3, 0.25, 0.05]];
 
-    let mut stats =
-        vec![vec![vec![BucketPairWeightStatistics::default(); 3]; 2]; 2];
+    let mut stats = vec![vec![vec![BucketPairWeightStatistics::default(); 3]; 2]; 2];
     // Cross-leaf statistics (stats[0][1] and stats[1][0]) + self-leaf diagonals.
     stats[0][1][0].smaller_border_weight_sum = -1.0;
     stats[0][1][1].greater_border_right_weight_sum = -1.0;
@@ -322,8 +328,8 @@ fn calculate_pairwise_score_matches_hand_derived_first_candidate() {
     stats[1][1][1].smaller_border_weight_sum = -0.75;
     stats[1][1][1].greater_border_right_weight_sum = -0.25;
 
-    let scores = calculate_pairwise_score(&der_sums, &stats, 3, L2_DIAG_REG, PRIOR_REG)
-        .expect("score");
+    let scores =
+        calculate_pairwise_score(&der_sums, &stats, 3, L2_DIAG_REG, PRIOR_REG).expect("score");
     let reference = reference_pairwise_score(&der_sums, &stats, 3, L2_DIAG_REG, PRIOR_REG);
 
     assert_eq!(scores.len(), 2, "bucket_count-1 == 2 scores");

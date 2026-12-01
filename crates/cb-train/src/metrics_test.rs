@@ -7,7 +7,12 @@
 //!
 //! Dedicated test file (CLAUDE.md source/test separation — no inline
 //! `#[cfg(test)]`). Test-only lint relaxations match the crate policy.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::Loss;
 
@@ -145,7 +150,9 @@ fn msle_weighted_hand_computed() {
     // weights [3, 1]: sum_w sq = 3*1 + 1*4 = 7; total_weight = 4; mean = 1.75.
     let approx = [std::f64::consts::E - 1.0, std::f64::consts::E.powi(2) - 1.0];
     let target = [0.0, 0.0];
-    let got = EvalMetric::Msle.eval(&approx, &target, &[3.0, 1.0]).unwrap();
+    let got = EvalMetric::Msle
+        .eval(&approx, &target, &[3.0, 1.0])
+        .unwrap();
     assert!((got - 1.75).abs() < 1e-12, "got {got}");
 }
 
@@ -172,7 +179,9 @@ fn msle_is_never_a_for_loss_default() {
         Loss::Mae,
         Loss::Logloss,
         Loss::Poisson,
-        Loss::Tweedie { variance_power: 1.5 },
+        Loss::Tweedie {
+            variance_power: 1.5,
+        },
         Loss::Mape,
     ] {
         assert_ne!(EvalMetric::for_loss(&loss), EvalMetric::Msle);
@@ -244,7 +253,10 @@ fn mape_zero_target_finite() {
     let approx = [1.0, 2.0];
     let target = [0.0, 2.0];
     let got = EvalMetric::Mape.eval(&approx, &target, &[]).unwrap();
-    assert!(got.is_finite(), "mape with zero target must be finite: {got}");
+    assert!(
+        got.is_finite(),
+        "mape with zero target must be finite: {got}"
+    );
 }
 
 /// MAPE rejects a length mismatch (approx vs target, or weights) with a typed

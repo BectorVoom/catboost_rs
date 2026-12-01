@@ -23,7 +23,12 @@
 //! ```
 //!
 //! So refusing `Group` is exact parity, and the refusal IS the contract.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -70,7 +75,11 @@ fn pool_of(cats: Vec<String>, num: Vec<Vec<f64>>, target: Vec<f64>) -> Pool {
 }
 
 fn train_pool() -> Pool {
-    pool_of(load_cats("cats.txt"), load_num("X_num.npy"), load_y("y.npy"))
+    pool_of(
+        load_cats("cats.txt"),
+        load_num("X_num.npy"),
+        load_y("y.npy"),
+    )
 }
 
 fn eval_pool() -> Pool {

@@ -22,8 +22,8 @@
 )]
 
 use super::{
-    greedy_tensor_search_oblivious_perturbed, grow_one_hot_tree, AnySplit, FeatureMatrix, LevelKind,
-    OneHotSplit, Split,
+    greedy_tensor_search_oblivious_perturbed, grow_one_hot_tree, AnySplit, FeatureMatrix,
+    LevelKind, OneHotSplit, Split,
 };
 use cb_compute::EScoreFunction;
 
@@ -180,7 +180,15 @@ fn fused_one_hot_search_selects_the_last_bin_when_it_wins() {
     };
 
     let fused = greedy_tensor_search_oblivious_perturbed(
-        &m, &der1, &weight, SCALED_L2, 1, N, None, EScoreFunction::L2, None,
+        &m,
+        &der1,
+        &weight,
+        SCALED_L2,
+        1,
+        N,
+        None,
+        EScoreFunction::L2,
+        None,
     )
     .expect("grow");
 
@@ -347,7 +355,15 @@ fn float_only_levels_are_still_float_splits() {
         cat_bins: &no_cats,
     };
     let fused = greedy_tensor_search_oblivious_perturbed(
-        &m, &der1, &weight, SCALED_L2, 1, N, None, EScoreFunction::L2, None,
+        &m,
+        &der1,
+        &weight,
+        SCALED_L2,
+        1,
+        N,
+        None,
+        EScoreFunction::L2,
+        None,
     )
     .expect("grow");
     assert_eq!(
@@ -358,4 +374,3 @@ fn float_only_levels_are_still_float_splits() {
         }]
     );
 }
-

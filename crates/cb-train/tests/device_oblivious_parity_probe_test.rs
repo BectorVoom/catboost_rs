@@ -16,7 +16,13 @@
 //! `cpu` feature, so cpu/wgpu SKIP — the WR-01 anti-false-pass convention.
 //! Lives under `tests/` (integration) per the same dev-dep diamond note as
 //! `device_nonsym_fit_test.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -118,10 +124,16 @@ mod device {
             target: &[f64],
             _approx_dimension: usize,
         ) -> CbResult<Derivatives> {
-            let der1: Vec<f64> =
-                approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-            let der2: Vec<f64> =
-                approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+            let der1: Vec<f64> = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der1(a, t))
+                .collect();
+            let der2: Vec<f64> = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der2(a, t))
+                .collect();
             Ok(Derivatives { der1, der2 })
         }
     }
@@ -131,10 +143,26 @@ mod device {
         let params = oblivious_params(depth, iterations);
         let label = format!("n={n} nf={n_features} depth={depth} iters={iterations}");
 
-        let dev = train(&GpuBackend::default(), &columns, &borders, &target, &[], &params, None)
-            .unwrap_or_else(|e| panic!("[{label}] device oblivious train failed: {e:?}"));
-        let cpu = train(&CpuRefRuntime, &columns, &borders, &target, &[], &params, None)
-            .unwrap_or_else(|e| panic!("[{label}] cpu oblivious train failed: {e:?}"));
+        let dev = train(
+            &GpuBackend::default(),
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] device oblivious train failed: {e:?}"));
+        let cpu = train(
+            &CpuRefRuntime,
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] cpu oblivious train failed: {e:?}"));
 
         assert_eq!(
             dev.oblivious_trees.len(),
@@ -146,12 +174,19 @@ mod device {
         // prediction closeness, and tells us whether any Δ is pure arithmetic
         // round-off or an actual different tree.
         let mut split_mismatches = 0usize;
-        for (t, (d, c)) in dev.oblivious_trees.iter().zip(cpu.oblivious_trees.iter()).enumerate() {
+        for (t, (d, c)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(cpu.oblivious_trees.iter())
+            .enumerate()
+        {
             if d.splits != c.splits {
                 split_mismatches += 1;
                 if split_mismatches <= 3 {
-                    println!("[{label}] tree {t} SPLIT MISMATCH: device {:?} vs cpu {:?}",
-                             d.splits, c.splits);
+                    println!(
+                        "[{label}] tree {t} SPLIT MISMATCH: device {:?} vs cpu {:?}",
+                        d.splits, c.splits
+                    );
                 }
             }
         }
@@ -161,7 +196,12 @@ mod device {
         // functionally degenerate (a gain tie whose partition does not change any
         // object's value). If they differ, the trees are genuinely different models and
         // the summed agreement is boosting compensation instead — a far worse story.
-        for (t, (d, c)) in dev.oblivious_trees.iter().zip(cpu.oblivious_trees.iter()).enumerate() {
+        for (t, (d, c)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(cpu.oblivious_trees.iter())
+            .enumerate()
+        {
             if d.splits == c.splits {
                 continue;
             }
@@ -180,8 +220,11 @@ mod device {
             println!(
                 "[{label}]   tree {t} ALONE: max|Δcontribution|={tree_max:.3e} \
                  => {}",
-                if tree_max <= 1e-12 { "DEGENERATE TIE (same partition value)" }
-                else { "GENUINELY DIFFERENT TREE" }
+                if tree_max <= 1e-12 {
+                    "DEGENERATE TIE (same partition value)"
+                } else {
+                    "GENUINELY DIFFERENT TREE"
+                }
             );
         }
 

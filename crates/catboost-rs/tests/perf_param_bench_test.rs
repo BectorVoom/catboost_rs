@@ -29,14 +29,22 @@
 //!
 //! Timing discipline: an untimed warm fit first, best-of-`BREPS` reported, and the
 //! same corpus reused across cells so only the parameter varies.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::time::Instant;
 
 use catboost_rs::{CatBoostBuilder, IngestSource, Loss, OwnedColumns, Pool};
 
 fn envn(k: &str, d: usize) -> usize {
-    std::env::var(k).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(d)
+    std::env::var(k)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(d)
 }
 
 fn enabled() -> bool {
@@ -48,7 +56,9 @@ fn enabled() -> bool {
 fn gen(n: usize, nf: usize) -> (Vec<Vec<f64>>, Vec<f64>) {
     let mut s: u64 = 0x9E37_79B9_7F4A_7C15;
     let mut next = || {
-        s = s.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        s = s
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
         ((s >> 33) as f64) / ((1_u64 << 31) as f64)
     };
     let cols: Vec<Vec<f64>> = (0..nf)
@@ -136,15 +146,21 @@ fn thread_count_scaling() {
     let cells: Vec<(String, Box<dyn Fn() -> CatBoostBuilder>)> = counts
         .iter()
         .map(|&tc| {
-            let label = if tc == 0 { "0 (all)".to_owned() } else { tc.to_string() };
-            let f: Box<dyn Fn() -> CatBoostBuilder> =
-                Box::new(move || builder().thread_count(tc));
+            let label = if tc == 0 {
+                "0 (all)".to_owned()
+            } else {
+                tc.to_string()
+            };
+            let f: Box<dyn Fn() -> CatBoostBuilder> = Box::new(move || builder().thread_count(tc));
             (label, f)
         })
         .collect();
     let secs = time_all(&pool, &cells);
     let base = secs[0];
-    println!("{:>10}  {:>10}  {:>10}  {:>10}  {:>10}", "threads", "secs", "speedup", "ideal", "efficiency");
+    println!(
+        "{:>10}  {:>10}  {:>10}  {:>10}  {:>10}",
+        "threads", "secs", "speedup", "ideal", "efficiency"
+    );
     for (i, &tc) in counts.iter().enumerate() {
         let ideal = if tc == 0 { cores } else { tc.min(cores) } as f64;
         let sp = base / secs[i];
@@ -192,12 +208,18 @@ fn rsm_cost() {
     let rmse = |b: CatBoostBuilder| -> f64 {
         let m = b.fit(&pool).expect("fit");
         let p = m.predict(&pool).expect("predict");
-        (p.iter().zip(target.iter()).map(|(a, t)| (a - t) * (a - t)).sum::<f64>()
+        (p.iter()
+            .zip(target.iter())
+            .map(|(a, t)| (a - t) * (a - t))
+            .sum::<f64>()
             / p.len() as f64)
             .sqrt()
     };
 
-    println!("{:>8}  {:>10}  {:>10}  {:>12}", "rsm", "secs", "vs unset", "train RMSE");
+    println!(
+        "{:>8}  {:>10}  {:>10}  {:>12}",
+        "rsm", "secs", "vs unset", "train RMSE"
+    );
     for (i, &v) in values.iter().enumerate() {
         let b = match v {
             None => builder(),

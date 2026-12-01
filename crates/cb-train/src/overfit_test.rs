@@ -16,7 +16,10 @@ fn inctodec_never_stops_on_improving_loss() {
     for k in 0..50 {
         let loss = 10.0 - 0.1 * f64::from(k);
         det.add_error(loss);
-        assert!(!det.is_need_stop(), "improving loss must not stop (iter {k})");
+        assert!(
+            !det.is_need_stop(),
+            "improving loss must not stop (iter {k})"
+        );
     }
 }
 
@@ -47,7 +50,10 @@ fn inctodec_stops_after_loss_climbs() {
     // Best (lowest loss) is iteration 9; the stop must come strictly after it,
     // and at least `od_wait` iterations past the local max.
     assert!(at > 9, "stop must be after the best iteration (got {at})");
-    assert!(at >= 9 + 5, "stop must be >= od_wait past the local max (got {at})");
+    assert!(
+        at >= 9 + 5,
+        "stop must be >= od_wait past the local max (got {at})"
+    );
 }
 
 /// IncToDec is INACTIVE when the threshold is 0 (the upstream default `od_pval`):
@@ -59,7 +65,11 @@ fn inctodec_inactive_when_threshold_zero() {
     assert!(!det.is_active(), "threshold 0 => inactive");
     for k in 0..40 {
         // A clearly-overfitting curve.
-        let loss = if k < 5 { 10.0 - f64::from(k) } else { 5.0 + f64::from(k) };
+        let loss = if k < 5 {
+            10.0 - f64::from(k)
+        } else {
+            5.0 + f64::from(k)
+        };
         det.add_error(loss);
         assert!(!det.is_need_stop(), "inactive detector must never stop");
     }
@@ -159,7 +169,10 @@ fn best_model_empty_has_no_best() {
 #[test]
 fn wilcoxon_without_test_and_positive_threshold_errors() {
     let res = OverfittingDetector::new(EOverfittingDetectorType::Wilcoxon, 0.5, 10, false);
-    assert!(res.is_err(), "Wilcoxon + positive threshold + no test must error");
+    assert!(
+        res.is_err(),
+        "Wilcoxon + positive threshold + no test must error"
+    );
 }
 
 /// The `None` detector type is always inactive and never stops.

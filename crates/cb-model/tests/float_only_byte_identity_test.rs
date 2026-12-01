@@ -12,7 +12,12 @@
 //!
 //! No later task may regenerate `float_only_byte_identity/`. The capture fn below
 //! is `#[ignore]`d precisely so a routine `cargo test` can never rewrite it.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -163,11 +168,7 @@ fn capture_float_only_baseline() {
         }
     }
     write_npy(inputs.join("X.npy"), &x).expect("write X.npy");
-    write_npy(
-        inputs.join("y.npy"),
-        &ndarray::Array1::from(target.clone()),
-    )
-    .expect("write y.npy");
+    write_npy(inputs.join("y.npy"), &ndarray::Array1::from(target.clone())).expect("write y.npy");
 
     let bytes = fit_and_serialize(&cols, &target);
     std::fs::write(dir.join("baseline.cbm"), &bytes).expect("write baseline.cbm");
@@ -374,8 +375,8 @@ fn frozen_baseline_records_its_plan_base_sha() {
 #[test]
 fn baseline_moved_its_borders_onto_the_catboost_oracle() {
     let dir = baseline_dir();
-    let new_model = cb_model::load_cbm(&dir.join("baseline.cbm"))
-        .expect("the re-captured baseline must load");
+    let new_model =
+        cb_model::load_cbm(&dir.join("baseline.cbm")).expect("the re-captured baseline must load");
     let old_model = cb_model::load_cbm(&dir.join("baseline_pre_border_tiebreak.cbm"))
         .expect("the preserved pre-fix baseline must load");
 
@@ -386,13 +387,15 @@ fn baseline_moved_its_borders_onto_the_catboost_oracle() {
         .join("fixtures")
         .join("border_types");
     let stem = "float_only_byte_identity.bc32.GreedyLogSum";
-    let flat: Vec<f64> = read_npy::<_, ndarray::Array1<f64>>(oracle_dir.join(format!("{stem}.borders.npy")))
-        .expect("oracle borders")
-        .to_vec();
-    let per_feature: Vec<f64> =
-        read_npy::<_, ndarray::Array1<f64>>(oracle_dir.join(format!("{stem}.borders_per_feature.npy")))
-            .expect("oracle per-feature counts")
+    let flat: Vec<f64> =
+        read_npy::<_, ndarray::Array1<f64>>(oracle_dir.join(format!("{stem}.borders.npy")))
+            .expect("oracle borders")
             .to_vec();
+    let per_feature: Vec<f64> = read_npy::<_, ndarray::Array1<f64>>(
+        oracle_dir.join(format!("{stem}.borders_per_feature.npy")),
+    )
+    .expect("oracle per-feature counts")
+    .to_vec();
 
     let mut expected: Vec<Vec<f64>> = Vec::new();
     let mut offset = 0usize;
@@ -451,8 +454,8 @@ fn baseline_only_differs_from_pre_lr_baseline_by_the_learning_rate_factor() {
     let dir = baseline_dir();
     let pre = cb_model::load_cbm(&dir.join("baseline_pre_lr_f32.cbm"))
         .expect("the preserved plan-base baseline must load");
-    let now = cb_model::load_cbm(&dir.join("baseline.cbm"))
-        .expect("the current baseline must load");
+    let now =
+        cb_model::load_cbm(&dir.join("baseline.cbm")).expect("the current baseline must load");
 
     // The fixture pins learning_rate = 0.3; the fix multiplies every leaf by
     // f32(0.3)/0.3 relative to the pre-fix bytes.
@@ -478,7 +481,11 @@ fn baseline_only_differs_from_pre_lr_baseline_by_the_learning_rate_factor() {
             "tree {t}: the SPLITS changed — the float-only search was disturbed by \
              something other than the learning-rate fix (SPEC-OH-31)"
         );
-        assert_eq!(a.leaf_values.len(), b.leaf_values.len(), "tree {t}: leaf count");
+        assert_eq!(
+            a.leaf_values.len(),
+            b.leaf_values.len(),
+            "tree {t}: leaf count"
+        );
 
         // VALUES: for the FIRST tree the relation is EXACT — its leaves are the
         // raw deltas times the rate, so scaling the rate scales them one-for-one.
@@ -501,6 +508,9 @@ fn baseline_only_differs_from_pre_lr_baseline_by_the_learning_rate_factor() {
                  {rel_tol:e} relative — the delta is not purely the learning-rate fix"
             );
         }
-        assert_eq!(a.leaf_weights, b.leaf_weights, "tree {t}: leaf weights changed");
+        assert_eq!(
+            a.leaf_weights, b.leaf_weights,
+            "tree {t}: leaf weights changed"
+        );
     }
 }

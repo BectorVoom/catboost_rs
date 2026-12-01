@@ -23,8 +23,8 @@ use crate::estimator::{
     scoring_data_to_pool, EstimatorBase,
 };
 use crate::params::{
-    validate_no_classifier_only_params,
-    make_builder, validate_eval_set_only_params, validate_params, EVAL_SET_REMEDY_FIT,
+    make_builder, validate_eval_set_only_params, validate_no_classifier_only_params,
+    validate_params, EVAL_SET_REMEDY_FIT,
 };
 
 /// CatBoost-mirror ranker. Reuses the shared estimator base, param registry, and
@@ -157,11 +157,7 @@ impl CatBoostRanker {
     /// # Errors
     /// Propagates any failure building the params dict.
     #[pyo3(signature = (deep = None))]
-    fn get_params<'py>(
-        &self,
-        py: Python<'py>,
-        deep: Option<bool>,
-    ) -> PyResult<Bound<'py, PyDict>> {
+    fn get_params<'py>(&self, py: Python<'py>, deep: Option<bool>) -> PyResult<Bound<'py, PyDict>> {
         self.base.get_params(py, deep)
     }
 

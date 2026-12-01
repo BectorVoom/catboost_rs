@@ -28,8 +28,8 @@ use catboost_rs::OwnedColumns;
 use numpy::{PyReadonlyArray1, PyReadonlyArray2, PyUntypedArrayMethods};
 use pyo3::intern;
 use pyo3::prelude::*;
-use rayon::prelude::*;
 use pyo3_arrow::input::AnyRecordBatch;
+use rayon::prelude::*;
 
 use crate::errors::CatBoostValueError;
 
@@ -444,12 +444,15 @@ fn arrow_to_owned(
                     schema.field(col_idx).name(),
                 )));
             }
-            let typed = column.as_any().downcast_ref::<Float32Array>().ok_or_else(|| {
-                CatBoostValueError::new_err(format!(
-                    "Arrow/Polars column '{}' could not be read as Float32",
-                    schema.field(col_idx).name(),
-                ))
-            })?;
+            let typed = column
+                .as_any()
+                .downcast_ref::<Float32Array>()
+                .ok_or_else(|| {
+                    CatBoostValueError::new_err(format!(
+                        "Arrow/Polars column '{}' could not be read as Float32",
+                        schema.field(col_idx).name(),
+                    ))
+                })?;
             let dst = &mut float_cols[col_idx];
             dst.reserve(typed.len());
             for v in typed.values().iter() {

@@ -6,7 +6,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`, mirroring
 //! `apply_oracle_test.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

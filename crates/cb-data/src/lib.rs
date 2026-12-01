@@ -39,8 +39,7 @@ pub use border_types::{select_borders, select_borders_f32, EBorderSelectionType}
 pub use borders::{
     penalty_maxsumlog, penalty_minentropy, sample_indices_for_build_borders,
     select_borders_greedy_logsum, select_borders_greedy_logsum_f32,
-    select_borders_greedy_logsum_f32_presampled, PenaltyType,
-    MAX_SUBSET_SIZE_FOR_BUILD_BORDERS,
+    select_borders_greedy_logsum_f32_presampled, PenaltyType, MAX_SUBSET_SIZE_FOR_BUILD_BORDERS,
 };
 pub use cat_hash::{
     calc_cat_feature_hash, city_hash_64, perfect_hash_bins, stringify_int_category, PerfectHash,
@@ -48,9 +47,7 @@ pub use cat_hash::{
 pub use nan_mode::{bin_of, insert_sentinel, nan_bin, NanMode};
 pub use pool::{Pair, Pool};
 pub use quantize::QuantizeParams;
-pub use quantized_pool::{
-    pack_bins, select_bin_width, ColumnBins, FeatureKind, QuantizedPool,
-};
+pub use quantized_pool::{pack_bins, select_bin_width, ColumnBins, FeatureKind, QuantizedPool};
 pub use weights::{
     auto_class_weights, balanced_class_weights, resolve_object_weights,
     sqrt_balanced_class_weights, summary_class_weights, AutoClassWeights, MINIMAL_CLASS_WEIGHT,

@@ -8,7 +8,12 @@
 //! (`Pool.quantize().save_quantization_borders()`), split per feature by
 //! `<dataset>.borders_per_feature.npy`. Integration test (under `tests/`) so it
 //! can depend on `cb-oracle`; the top-line allow mirrors `borders_oracle_test.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -58,10 +63,11 @@ fn numeric_nan_quantization_matches_oracle() {
         .expect("numeric_nan quantization must succeed");
 
     // Expected borders: flat f64, split per feature.
-    let expected_flat =
-        load_f64_vec(&fixture("borders_quant/numeric_nan.borders.npy")).unwrap();
-    let per_feature =
-        load_f64_vec(&fixture("borders_quant/numeric_nan.borders_per_feature.npy")).unwrap();
+    let expected_flat = load_f64_vec(&fixture("borders_quant/numeric_nan.borders.npy")).unwrap();
+    let per_feature = load_f64_vec(&fixture(
+        "borders_quant/numeric_nan.borders_per_feature.npy",
+    ))
+    .unwrap();
 
     let n_features = x.ncols();
     assert_eq!(qp.n_float_features(), n_features);

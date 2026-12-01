@@ -117,7 +117,11 @@ fn averaging_fold_permutation_is_first_seeded_draw() {
         .into_iter()
         .map(i64::from)
         .collect();
-    let actual: Vec<i64> = averaging.permutation.iter().map(|&v| i64::from(v)).collect();
+    let actual: Vec<i64> = averaging
+        .permutation
+        .iter()
+        .map(|&v| i64::from(v))
+        .collect();
 
     // Integer-exact (Stage::Permutation, D-03) — NOT a 1e-5 value tolerance.
     compare_permutation(&expected, &actual).unwrap_or_else(|e| {
@@ -141,7 +145,10 @@ fn learning_fold_is_identity_zero_draws() {
 
     // Integer-exact (Stage::Permutation, D-03): the structure fold draws nothing.
     compare_permutation(&identity, &actual).unwrap_or_else(|e| {
-        panic!("learning Folds[0] is not the identity [0..30] [{:?}]: {e}", Stage::Permutation)
+        panic!(
+            "learning Folds[0] is not the identity [0..30] [{:?}]: {e}",
+            Stage::Permutation
+        )
     });
 }
 
@@ -151,8 +158,14 @@ fn learning_fold_is_identity_zero_draws() {
 #[test]
 fn structure_and_leaf_value_permutations_are_distinct() {
     let folds = tensor_ctr_e2e_folds();
-    let learning = folds.iter().find(|f| !f.is_averaging).expect("learning fold");
-    let averaging = folds.iter().find(|f| f.is_averaging).expect("averaging fold");
+    let learning = folds
+        .iter()
+        .find(|f| !f.is_averaging)
+        .expect("learning fold");
+    let averaging = folds
+        .iter()
+        .find(|f| f.is_averaging)
+        .expect("averaging fold");
     assert_ne!(
         learning.permutation, averaging.permutation,
         "the structure (identity) and leaf-value (averaging) permutations must differ"

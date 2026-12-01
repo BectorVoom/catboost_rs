@@ -11,7 +11,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the other cb-model oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

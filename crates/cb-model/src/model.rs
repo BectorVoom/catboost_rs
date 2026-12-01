@@ -391,7 +391,8 @@ impl Model {
     /// apply with a typed error instead ([`Self::ctr_tables_present`]).
     #[must_use]
     pub fn has_ctr_splits(&self) -> bool {
-        let tree_has = |splits: &[ModelSplit]| splits.iter().any(|s| matches!(s, ModelSplit::Ctr(_)));
+        let tree_has =
+            |splits: &[ModelSplit]| splits.iter().any(|s| matches!(s, ModelSplit::Ctr(_)));
         self.oblivious_trees.iter().any(|t| tree_has(&t.splits))
             || self
                 .non_symmetric_trees

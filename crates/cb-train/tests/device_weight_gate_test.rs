@@ -4,7 +4,13 @@
 //! observed the anti-false-pass way: a counting wrapper around the real
 //! `GpuBackend` records one `grow_tree_on_device` `Some` per iteration (a silent
 //! CPU fallback records zero and fails loudly).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -123,8 +129,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -133,9 +150,11 @@ mod device {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -151,9 +170,15 @@ mod device {
         let (columns, borders, target) = fixture();
         let params = weighted_params(grow_policy);
         let w = weights(target.len());
-        assert!(w.iter().any(|&x| x != 1.0), "[{label}] weights must be non-uniform");
+        assert!(
+            w.iter().any(|&x| x != 1.0),
+            "[{label}] weights must be non-uniform"
+        );
 
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &columns, &borders, &target, &w, &params, None)
             .unwrap_or_else(|e| panic!("[{label}] weighted device train failed: {e:?}"));
 
@@ -164,7 +189,10 @@ mod device {
              grow per iteration) — zero means the removed weight clause silently \
              resurrected a CPU fallback"
         );
-        println!("[{label}] weighted fit committed to device: {} grows", gpu.grown.load(Ordering::Relaxed));
+        println!(
+            "[{label}] weighted fit committed to device: {} grows",
+            gpu.grown.load(Ordering::Relaxed)
+        );
     }
 }
 

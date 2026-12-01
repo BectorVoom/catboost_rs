@@ -364,7 +364,9 @@ pub(crate) fn launch_multi_newton_solve(
         })?;
         let packed = packed_len(k)?;
         let pack_total = batch.checked_mul(packed).ok_or_else(|| {
-            CbError::OutOfRange(format!("packed length overflows (k = {k}, batch = {batch})"))
+            CbError::OutOfRange(format!(
+                "packed length overflows (k = {k}, batch = {batch})"
+            ))
         })?;
         let scr_len = scratch_len(k)?;
 
@@ -375,8 +377,9 @@ pub(crate) fn launch_multi_newton_solve(
             .map_err(|_| CbError::OutOfRange(format!("batch ({batch}) exceeds u32")))?;
 
         let params_h = client.create(cubecl::bytes::Bytes::from_elems(vec![scaled_l2]));
-        let dims_h =
-            client.create(cubecl::bytes::Bytes::from_elems(vec![k_u32, batch_u32, mode]));
+        let dims_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            k_u32, batch_u32, mode,
+        ]));
         let out = client.empty(der_len * std::mem::size_of::<f64>());
         let scratch = client.empty(scr_len * std::mem::size_of::<f64>());
 

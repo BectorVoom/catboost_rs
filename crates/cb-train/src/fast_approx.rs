@@ -71,7 +71,10 @@ pub fn fast_exp(x: f64) -> f64 {
         // `bits >> 48` is provably `< 65536` (a u64 keeps 16 bits after the
         // shift), so the NAN fallback is unreachable — kept only to satisfy the
         // workspace `indexing_slicing` deny without a panic path.
-        let chk = table.get((bits >> 48) as usize).copied().unwrap_or(f64::NAN);
+        let chk = table
+            .get((bits >> 48) as usize)
+            .copied()
+            .unwrap_or(f64::NAN);
         let truncated = f64::from_bits(bits & 0xffff_0000_0000_0000);
         res *= chk;
         arg -= truncated;
@@ -111,7 +114,11 @@ fn expd_var() -> &'static ExpdVar {
             let v = (i as f64 * (1.0 / EXPD_S as f64)).exp2();
             *slot = v.to_bits() & ((1u64 << 52) - 1);
         }
-        ExpdVar { tbl, a, ra: 1.0 / a }
+        ExpdVar {
+            tbl,
+            a,
+            ra: 1.0 / a,
+        }
     })
 }
 
@@ -130,7 +137,11 @@ pub fn fmath_expd(x: f64) -> f64 {
     // order, with the vector loop's OWN constants (they differ from the scalar
     // `expd`'s in the 9th digit). Not `clamp()` — the explicit min-then-max
     // preserves the SSE/AVX NaN-propagation semantics verbatim.
-    #[allow(clippy::manual_clamp, clippy::excessive_precision, clippy::unreadable_literal)]
+    #[allow(
+        clippy::manual_clamp,
+        clippy::excessive_precision,
+        clippy::unreadable_literal
+    )]
     let x = x.min(709.78272569338397).max(-708.39641853226408);
     let d = x * c.a + EXPD_B;
     let di = d.to_bits();

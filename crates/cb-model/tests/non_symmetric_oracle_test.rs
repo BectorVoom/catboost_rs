@@ -25,7 +25,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the other cb-model oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -144,9 +149,8 @@ fn assert_non_symmetric_oracle(scenario: &str) {
         let mut act_sorted = act.clone();
         exp_sorted.sort_by(|a, b| a.partial_cmp(b).expect("finite leaf value"));
         act_sorted.sort_by(|a, b| a.partial_cmp(b).expect("finite leaf value"));
-        compare_stage(Stage::LeafValues, &exp_sorted, &act_sorted).unwrap_or_else(|e| {
-            panic!("{scenario} LEAF VALUES stage diverged (tree {ti}): {e:?}")
-        });
+        compare_stage(Stage::LeafValues, &exp_sorted, &act_sorted)
+            .unwrap_or_else(|e| panic!("{scenario} LEAF VALUES stage diverged (tree {ti}): {e:?}"));
     }
 
     // ── Stage 3: STAGED APPROX (per-iteration) ─────────────────────────────
@@ -159,15 +163,24 @@ fn assert_non_symmetric_oracle(scenario: &str) {
         staged.row(last).iter().copied().collect()
     };
     let actual_predictions = predict_raw(&model, &columns);
-    compare_stage(Stage::StagedApprox, &final_stage_expected, &actual_predictions)
-        .unwrap_or_else(|e| panic!("{scenario} STAGED APPROX stage diverged: {e:?}"));
+    compare_stage(
+        Stage::StagedApprox,
+        &final_stage_expected,
+        &actual_predictions,
+    )
+    .unwrap_or_else(|e| panic!("{scenario} STAGED APPROX stage diverged: {e:?}"));
 
     // ── Stage 4: PREDICTIONS (final) ────────────────────────────────────────
-    let expected_predictions =
-        load_f64_vec(&fixture(&format!("non_symmetric/{scenario}/predictions.npy")))
-            .unwrap_or_else(|e| panic!("{scenario}/predictions.npy must load: {e:?}"));
-    compare_stage(Stage::Predictions, &expected_predictions, &actual_predictions)
-        .unwrap_or_else(|e| panic!("{scenario} PREDICTIONS stage diverged: {e:?}"));
+    let expected_predictions = load_f64_vec(&fixture(&format!(
+        "non_symmetric/{scenario}/predictions.npy"
+    )))
+    .unwrap_or_else(|e| panic!("{scenario}/predictions.npy must load: {e:?}"));
+    compare_stage(
+        Stage::Predictions,
+        &expected_predictions,
+        &actual_predictions,
+    )
+    .unwrap_or_else(|e| panic!("{scenario} PREDICTIONS stage diverged: {e:?}"));
 
     // ── Stage 5: .cbm round-trip equality (D-6.6-02 — round-trip IS the gate) ─
     // Our save → load reproduces an identical model (bit-exact our-serialization
@@ -182,8 +195,12 @@ fn assert_non_symmetric_oracle(scenario: &str) {
         "{scenario} .cbm round-trip must reproduce an identical model"
     );
     let cbm_rt_predictions = predict_raw(&reloaded, &columns);
-    compare_stage(Stage::Predictions, &expected_predictions, &cbm_rt_predictions)
-        .unwrap_or_else(|e| panic!("{scenario} .cbm round-trip predictions diverged: {e:?}"));
+    compare_stage(
+        Stage::Predictions,
+        &expected_predictions,
+        &cbm_rt_predictions,
+    )
+    .unwrap_or_else(|e| panic!("{scenario} .cbm round-trip predictions diverged: {e:?}"));
 
     // ── Stage 6: model.json round-trip re-predict equality (D-6.6-02) ─────────
     // The nested `"trees"` json form EXPANDS one-sided `(d, 0)` halt nodes into
@@ -200,8 +217,12 @@ fn assert_non_symmetric_oracle(scenario: &str) {
         "{scenario} json round-trip must reload non_symmetric_trees"
     );
     let json_rt_predictions = predict_raw(&json_reloaded, &columns);
-    compare_stage(Stage::Predictions, &expected_predictions, &json_rt_predictions)
-        .unwrap_or_else(|e| panic!("{scenario} model.json round-trip predictions diverged: {e:?}"));
+    compare_stage(
+        Stage::Predictions,
+        &expected_predictions,
+        &json_rt_predictions,
+    )
+    .unwrap_or_else(|e| panic!("{scenario} model.json round-trip predictions diverged: {e:?}"));
 }
 
 /// SPLITS-only preflight for the SIMPLEST possible Depthwise fixture

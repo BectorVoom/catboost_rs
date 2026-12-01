@@ -83,7 +83,12 @@ pub(crate) struct NodeBestSplit {
 /// `cb_train::tree::BuiltNode`).
 enum BuiltNode {
     /// Interior node: its chosen `(feature, bin)` split and its left / right child ids.
-    Interior { feature: u32, bin: u32, left: usize, right: usize },
+    Interior {
+        feature: u32,
+        bin: u32,
+        left: usize,
+        right: usize,
+    },
     /// Terminal leaf node (distinct-leaf id assigned in node order at finalization).
     Leaf,
 }
@@ -114,10 +119,25 @@ fn host_split_score(leaves: &[LeafStats], scaled_l2: f64, score_fn: u32) -> f64 
 
 /// The single-leaf unsplit score over a document subset (the baseline the per-node gain
 /// subtracts), mirroring `cb_train::tree::unsplit_leaf_score`.
-fn unsplit_score(docs: &[usize], der1: &[f64], weight: &[f64], scaled_l2: f64, score_fn: u32) -> f64 {
-    let der_sub: Vec<f64> = docs.iter().map(|&i| der1.get(i).copied().unwrap_or(0.0)).collect();
-    let w_sub: Vec<f64> = docs.iter().map(|&i| weight.get(i).copied().unwrap_or(0.0)).collect();
-    let stats = LeafStats { sum_weighted_delta: sum_f64(&der_sub), sum_weight: sum_f64(&w_sub) };
+fn unsplit_score(
+    docs: &[usize],
+    der1: &[f64],
+    weight: &[f64],
+    scaled_l2: f64,
+    score_fn: u32,
+) -> f64 {
+    let der_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| der1.get(i).copied().unwrap_or(0.0))
+        .collect();
+    let w_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| weight.get(i).copied().unwrap_or(0.0))
+        .collect();
+    let stats = LeafStats {
+        sum_weighted_delta: sum_f64(&der_sub),
+        sum_weight: sum_f64(&w_sub),
+    };
     host_split_score(&[stats], scaled_l2, score_fn)
 }
 
@@ -146,12 +166,21 @@ pub(crate) fn device_best_split_for_node(
     // Slice this node's subset in ascending original-object order (the deterministic
     // reduction order the CPU reference uses). cindex is feature-major over the FULL n,
     // so the subset is re-packed feature-major over m.
-    let der_sub: Vec<f64> = docs.iter().map(|&i| der1.get(i).copied().unwrap_or(0.0)).collect();
-    let w_sub: Vec<f64> = docs.iter().map(|&i| weight.get(i).copied().unwrap_or(0.0)).collect();
+    let der_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| der1.get(i).copied().unwrap_or(0.0))
+        .collect();
+    let w_sub: Vec<f64> = docs
+        .iter()
+        .map(|&i| weight.get(i).copied().unwrap_or(0.0))
+        .collect();
     let mut cindex_sub: Vec<u32> = vec![0; n_features.saturating_mul(m)];
     for feature in 0..n_features {
         for (j, &obj) in docs.iter().enumerate() {
-            let src = cindex.get(feature.saturating_mul(n).saturating_add(obj)).copied().unwrap_or(0);
+            let src = cindex
+                .get(feature.saturating_mul(n).saturating_add(obj))
+                .copied()
+                .unwrap_or(0);
             if let Some(slot) = cindex_sub.get_mut(feature.saturating_mul(m).saturating_add(j)) {
                 *slot = src;
             }
@@ -162,7 +191,14 @@ pub(crate) fn device_best_split_for_node(
     // DEVICE split selection: the argmin over all (feature, bin) candidates for THIS
     // subset (histogram device-resident; only the O(1) BestSplit crosses back).
     let (best, _scores) = launch_find_optimal_split_pointwise(
-        &der_sub, &w_sub, &cindex_sub, &indices_sub, n_bins, n_features, scaled_l2, score_fn,
+        &der_sub,
+        &w_sub,
+        &cindex_sub,
+        &indices_sub,
+        n_bins,
+        n_features,
+        scaled_l2,
+        score_fn,
     )?;
     let Some(best) = best else { return Ok(None) };
     let feature = best.feature_id;
@@ -180,11 +216,7 @@ pub(crate) fn device_best_split_for_node(
     for &obj in docs {
         let d = der1.get(obj).copied().unwrap_or(0.0);
         let w = weight.get(obj).copied().unwrap_or(0.0);
-        let passes = cindex
-            .get(feature as usize * n + obj)
-            .copied()
-            .unwrap_or(0)
-            > bin;
+        let passes = cindex.get(feature as usize * n + obj).copied().unwrap_or(0) > bin;
         if passes {
             right_docs.push(obj);
             right_der.push(d);
@@ -196,8 +228,14 @@ pub(crate) fn device_best_split_for_node(
         }
     }
     let split_stats = [
-        LeafStats { sum_weighted_delta: sum_f64(&left_der), sum_weight: sum_f64(&left_w) },
-        LeafStats { sum_weighted_delta: sum_f64(&right_der), sum_weight: sum_f64(&right_w) },
+        LeafStats {
+            sum_weighted_delta: sum_f64(&left_der),
+            sum_weight: sum_f64(&left_w),
+        },
+        LeafStats {
+            sum_weighted_delta: sum_f64(&right_der),
+            sum_weight: sum_f64(&right_w),
+        },
     ];
     let split_sc = host_split_score(&split_stats, scaled_l2, score_fn);
     let baseline = unsplit_score(docs, der1, weight, scaled_l2, score_fn);
@@ -206,7 +244,13 @@ pub(crate) fn device_best_split_for_node(
         return Ok(None);
     }
 
-    Ok(Some(NodeBestSplit { feature, bin, gain, left_docs, right_docs }))
+    Ok(Some(NodeBestSplit {
+        feature,
+        bin,
+        gain,
+        left_docs,
+        right_docs,
+    }))
 }
 
 /// Grow ONE non-symmetric tree on the device (GPUT-18). Returns a [`DeviceGrownTree`] with
@@ -255,7 +299,9 @@ pub(crate) fn grow_nonsym_tree(
         ));
     }
     let cindex_stride = n_features.checked_mul(n).ok_or_else(|| {
-        CbError::OutOfRange(format!("n_features ({n_features}) * n ({n}) overflows usize"))
+        CbError::OutOfRange(format!(
+            "n_features ({n_features}) * n ({n}) overflows usize"
+        ))
     })?;
     if cindex.len() != cindex_stride {
         return Err(CbError::LengthMismatch {
@@ -271,10 +317,10 @@ pub(crate) fn grow_nonsym_tree(
     let mut node_depth: Vec<usize> = Vec::new();
 
     let new_node = |nodes: &mut Vec<BuiltNode>,
-                        node_docs: &mut Vec<Vec<usize>>,
-                        node_depth: &mut Vec<usize>,
-                        docs: Vec<usize>,
-                        depth: usize|
+                    node_docs: &mut Vec<Vec<usize>>,
+                    node_depth: &mut Vec<usize>,
+                    docs: Vec<usize>,
+                    depth: usize|
      -> usize {
         let id = nodes.len();
         nodes.push(BuiltNode::Leaf); // provisional; promoted to Interior on split
@@ -291,17 +337,22 @@ pub(crate) fn grow_nonsym_tree(
     // Split node `id` given its best split: register two children, route docs. Returns
     // (left_child_id, right_child_id). Mirrors leaf_wise_grower::do_split.
     let do_split = |nodes: &mut Vec<BuiltNode>,
-                        node_docs: &mut Vec<Vec<usize>>,
-                        node_depth: &mut Vec<usize>,
-                        leaf_owner: &mut [usize],
-                        id: usize,
-                        bs: &NodeBestSplit|
+                    node_docs: &mut Vec<Vec<usize>>,
+                    node_depth: &mut Vec<usize>,
+                    leaf_owner: &mut [usize],
+                    id: usize,
+                    bs: &NodeBestSplit|
      -> (usize, usize) {
         let depth = node_depth.get(id).copied().unwrap_or(0) + 1;
         let left = new_node(nodes, node_docs, node_depth, bs.left_docs.clone(), depth);
         let right = new_node(nodes, node_docs, node_depth, bs.right_docs.clone(), depth);
         if let Some(slot) = nodes.get_mut(id) {
-            *slot = BuiltNode::Interior { feature: bs.feature, bin: bs.bin, left, right };
+            *slot = BuiltNode::Interior {
+                feature: bs.feature,
+                bin: bs.bin,
+                left,
+                right,
+            };
         }
         for &obj in &bs.left_docs {
             if let Some(o) = leaf_owner.get_mut(obj) {
@@ -324,11 +375,24 @@ pub(crate) fn grow_nonsym_tree(
                 for &leaf in &current_level {
                     let docs = node_docs.get(leaf).cloned().unwrap_or_default();
                     if let Some(bs) = device_best_split_for_node(
-                        &docs, score_der1, score_weight, cindex, n, n_bins, n_features,
-                        min_data_in_leaf, scaled_l2, score_fn,
+                        &docs,
+                        score_der1,
+                        score_weight,
+                        cindex,
+                        n,
+                        n_bins,
+                        n_features,
+                        min_data_in_leaf,
+                        scaled_l2,
+                        score_fn,
                     )? {
                         let (l, r) = do_split(
-                            &mut nodes, &mut node_docs, &mut node_depth, &mut leaf_owner, leaf, &bs,
+                            &mut nodes,
+                            &mut node_docs,
+                            &mut node_depth,
+                            &mut leaf_owner,
+                            leaf,
+                            &bs,
                         );
                         next_level.push(l);
                         next_level.push(r);
@@ -359,7 +423,11 @@ pub(crate) fn grow_nonsym_tree(
             impl Ord for QItem {
                 fn cmp(&self, other: &Self) -> Ordering {
                     // Higher gain first; equal gain → EARLIER seq wins (reverse seq).
-                    match self.gain.partial_cmp(&other.gain).unwrap_or(Ordering::Equal) {
+                    match self
+                        .gain
+                        .partial_cmp(&other.gain)
+                        .unwrap_or(Ordering::Equal)
+                    {
                         Ordering::Equal => other.seq.cmp(&self.seq),
                         ord => ord,
                     }
@@ -383,10 +451,23 @@ pub(crate) fn grow_nonsym_tree(
                     if node_depth.get(node).copied().unwrap_or(0) < max_depth {
                         let docs = node_docs.get(node).cloned().unwrap_or_default();
                         if let Some(bs) = device_best_split_for_node(
-                            &docs, score_der1, score_weight, cindex, n, n_bins, n_features,
-                            min_data_in_leaf, scaled_l2, score_fn,
+                            &docs,
+                            score_der1,
+                            score_weight,
+                            cindex,
+                            n,
+                            n_bins,
+                            n_features,
+                            min_data_in_leaf,
+                            scaled_l2,
+                            score_fn,
                         )? {
-                            heap.push(QItem { gain: bs.gain, seq, node, best: bs });
+                            heap.push(QItem {
+                                gain: bs.gain,
+                                seq,
+                                node,
+                                best: bs,
+                            });
                             seq += 1;
                         }
                     }
@@ -400,7 +481,11 @@ pub(crate) fn grow_nonsym_tree(
                     break;
                 }
                 let (l, r) = do_split(
-                    &mut nodes, &mut node_docs, &mut node_depth, &mut leaf_owner, item.node,
+                    &mut nodes,
+                    &mut node_docs,
+                    &mut node_depth,
+                    &mut leaf_owner,
+                    item.node,
                     &item.best,
                 );
                 leaf_count += 1;
@@ -424,7 +509,12 @@ pub(crate) fn grow_nonsym_tree(
 
     for (id, node) in nodes.iter().enumerate() {
         match node {
-            BuiltNode::Interior { feature, bin, left, right } => {
+            BuiltNode::Interior {
+                feature,
+                bin,
+                left,
+                right,
+            } => {
                 splits.push((*feature, *bin, false));
                 if let Some(slot) = node_id_to_leaf_id.get_mut(id) {
                     *slot = u32::MAX;
@@ -455,10 +545,14 @@ pub(crate) fn grow_nonsym_tree(
                 }
                 // Leaf value via calc_average over this leaf's docs (UN-scaled by lr).
                 let docs = node_docs.get(id).cloned().unwrap_or_default();
-                let der_sub: Vec<f64> =
-                    docs.iter().map(|&i| der1.get(i).copied().unwrap_or(0.0)).collect();
-                let w_sub: Vec<f64> =
-                    docs.iter().map(|&i| weight.get(i).copied().unwrap_or(0.0)).collect();
+                let der_sub: Vec<f64> = docs
+                    .iter()
+                    .map(|&i| der1.get(i).copied().unwrap_or(0.0))
+                    .collect();
+                let w_sub: Vec<f64> = docs
+                    .iter()
+                    .map(|&i| weight.get(i).copied().unwrap_or(0.0))
+                    .collect();
                 leaf_values.push(calc_average(sum_f64(&der_sub), sum_f64(&w_sub), scaled_l2));
                 next_leaf_id += 1;
             }

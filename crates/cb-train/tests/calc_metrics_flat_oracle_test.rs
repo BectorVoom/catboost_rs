@@ -8,7 +8,12 @@
 //! and CI only READS the committed `.npy`. `label` is pinned to {0,1} so the one
 //! shared pair satisfies RMSE + Logloss + MSLE simultaneously; `approx > -1`
 //! satisfies the MSLE log-domain guard.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -88,7 +93,11 @@ fn mape_matches_upstream() {
 #[test]
 fn quantile_default_matches_upstream() {
     // Default alpha 0.5 (== 0.5·MAE).
-    gate(EvalMetric::Quantile { alpha: 0.5 }, "quantile_default.npy", &[]);
+    gate(
+        EvalMetric::Quantile { alpha: 0.5 },
+        "quantile_default.npy",
+        &[],
+    );
 }
 
 #[test]

@@ -56,7 +56,13 @@ fn arrow_columns_into_pool_produces_owned_columns() {
 fn non_float64_dtype_is_rejected() {
     let int_col: ArrayRef = Arc::new(Int64Array::from(vec![1_i64, 2, 3])) as ArrayRef;
     let err = arrow_f64_column(&int_col, 0, false).unwrap_err();
-    assert!(matches!(err, CbError::Dtype { expected: "Float64", .. }));
+    assert!(matches!(
+        err,
+        CbError::Dtype {
+            expected: "Float64",
+            ..
+        }
+    ));
 }
 
 #[test]

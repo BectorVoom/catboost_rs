@@ -28,7 +28,12 @@
 //! — fingerprint field 13 catches an auto-LR change — its self-consistency is
 //! simply out of this slice.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -42,8 +47,7 @@ use cb_train::{
 };
 
 fn snap_path(name: &str) -> PathBuf {
-    let p = std::env::temp_dir()
-        .join(format!("cbrs_resume_{}_{}.json", name, std::process::id()));
+    let p = std::env::temp_dir().join(format!("cbrs_resume_{}_{}.json", name, std::process::id()));
     let _ = std::fs::remove_file(&p);
     p
 }
@@ -55,8 +59,9 @@ fn corpus() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>, Vec<f64>) {
     let f0: Vec<f32> = (0..16).map(|i| i as f32).collect();
     let f1: Vec<f32> = (0..16).map(|i| ((i * 7) % 11) as f32).collect();
     let f2: Vec<f32> = (0..16).map(|i| ((i % 5) as f32) * 1.5).collect();
-    let target: Vec<f64> =
-        (0..16).map(|i| f64::from(i % 3) * 0.5 + if i % 2 == 0 { 1.0 } else { -1.0 }).collect();
+    let target: Vec<f64> = (0..16)
+        .map(|i| f64::from(i % 3) * 0.5 + if i % 2 == 0 { 1.0 } else { -1.0 })
+        .collect();
     let weights = vec![1.0_f64; 16];
     let borders = vec![
         vec![3.5, 7.5, 11.5],
@@ -120,17 +125,41 @@ fn assert_models_identical(a: &Model, b: &Model, context: &str) {
         b.oblivious_trees.len(),
         "[{context}] tree count differs"
     );
-    assert_eq!(a.bias.to_bits(), b.bias.to_bits(), "[{context}] bias differs");
-    for (i, (ta, tb)) in a.oblivious_trees.iter().zip(b.oblivious_trees.iter()).enumerate() {
-        assert_eq!(ta.splits, tb.splits, "[{context}] tree {i} split structure differs");
+    assert_eq!(
+        a.bias.to_bits(),
+        b.bias.to_bits(),
+        "[{context}] bias differs"
+    );
+    for (i, (ta, tb)) in a
+        .oblivious_trees
+        .iter()
+        .zip(b.oblivious_trees.iter())
+        .enumerate()
+    {
         assert_eq!(
-            ta.leaf_values.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
-            tb.leaf_values.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            ta.splits, tb.splits,
+            "[{context}] tree {i} split structure differs"
+        );
+        assert_eq!(
+            ta.leaf_values
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
+            tb.leaf_values
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
             "[{context}] tree {i} leaf values differ (not even bit-identical)"
         );
         assert_eq!(
-            ta.leaf_weights.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
-            tb.leaf_weights.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            ta.leaf_weights
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
+            tb.leaf_weights
+                .iter()
+                .map(|v| v.to_bits())
+                .collect::<Vec<_>>(),
             "[{context}] tree {i} leaf weights differ"
         );
     }
@@ -142,15 +171,27 @@ fn refingerprinted_k_run(name: &str, n_total: usize, k: usize) -> SnapshotConfig
 
     // 1. A genuine K-tree checkpoint.
     let k_path = snap_path(&format!("{name}_k"));
-    let k_cfg =
-        SnapshotConfig { snapshot_file: k_path.clone(), snapshot_interval: Duration::ZERO };
-    let (_, k_resume_from) =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params(k), &k_cfg)
-            .expect("the K-iteration run must succeed");
+    let k_cfg = SnapshotConfig {
+        snapshot_file: k_path.clone(),
+        snapshot_interval: Duration::ZERO,
+    };
+    let (_, k_resume_from) = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params(k),
+        &k_cfg,
+    )
+    .expect("the K-iteration run must succeed");
     assert_eq!(k_resume_from, 0, "the fixture-building run starts fresh");
 
     let mut snap = snapshot::read_from(&k_path).expect("the K-run must leave a checkpoint");
-    assert_eq!(snap.completed_iters, k, "the K-run's last write must be its K-th tree");
+    assert_eq!(
+        snap.completed_iters, k,
+        "the K-run's last write must be its K-th tree"
+    );
 
     // 2/3. Re-fingerprint for the N-iteration run and write the fixture.
     snap.fingerprint =
@@ -159,7 +200,10 @@ fn refingerprinted_k_run(name: &str, n_total: usize, k: usize) -> SnapshotConfig
     snapshot::write_atomic(&resume_path, &snap).expect("the fixture must be writable");
     let _ = std::fs::remove_file(&k_path);
 
-    SnapshotConfig { snapshot_file: resume_path, snapshot_interval: Duration::ZERO }
+    SnapshotConfig {
+        snapshot_file: resume_path,
+        snapshot_interval: Duration::ZERO,
+    }
 }
 
 /// AT-S6, the keystone: for several `(N, K)` splits, resuming at K yields EXACTLY
@@ -173,9 +217,16 @@ fn resume_equals_straight_through() {
         let context = format!("N={n_total}, K={k}");
 
         // The reference: a single uninterrupted run through the ordinary entry.
-        let straight =
-            train(&CpuBackend, &values, &borders, &target, &weights, &params(n_total), None)
-                .expect("the straight-through run must succeed");
+        let straight = train(
+            &CpuBackend,
+            &values,
+            &borders,
+            &target,
+            &weights,
+            &params(n_total),
+            None,
+        )
+        .expect("the straight-through run must succeed");
         assert_eq!(straight.oblivious_trees.len(), n_total);
 
         // The resumed run, pointed at a K-tree checkpoint.
@@ -190,14 +241,20 @@ fn resume_equals_straight_through() {
             &cfg,
         )
         .expect("the resumed run must succeed");
-        assert_eq!(resumed_from, k, "[{context}] the entry must report the resume point");
+        assert_eq!(
+            resumed_from, k,
+            "[{context}] the entry must report the resume point"
+        );
 
         assert_models_identical(&resumed, &straight, &context);
 
         // The checkpoint left behind reports the full run, proving the resumed run
         // really did grow the remaining trees rather than stopping early.
         let after = snapshot::read_from(&cfg.snapshot_file).expect("a final checkpoint");
-        assert_eq!(after.completed_iters, n_total, "[{context}] the resumed run must finish N");
+        assert_eq!(
+            after.completed_iters, n_total,
+            "[{context}] the resumed run must finish N"
+        );
 
         let _ = std::fs::remove_file(&cfg.snapshot_file);
     }
@@ -226,13 +283,26 @@ fn a_resume_genuinely_starts_at_k_rather_than_retraining() {
     }
     snapshot::write_atomic(&cfg.snapshot_file, &snap).unwrap();
 
-    let (resumed, resumed_from) =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params(n_total), &cfg)
-            .expect("the resumed run must succeed");
-    assert_eq!(resumed_from, k, "the corrupted checkpoint must still be resumed at K");
+    let (resumed, resumed_from) = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params(n_total),
+        &cfg,
+    )
+    .expect("the resumed run must succeed");
+    assert_eq!(
+        resumed_from, k,
+        "the corrupted checkpoint must still be resumed at K"
+    );
 
     assert!(
-        resumed.oblivious_trees[0].leaf_values.iter().all(|v| (*v - marker).abs() < 1e-12),
+        resumed.oblivious_trees[0]
+            .leaf_values
+            .iter()
+            .all(|v| (*v - marker).abs() < 1e-12),
         "the resumed model must carry the checkpoint's (corrupted) first tree verbatim — if it \
          does not, the loop retrained from iteration 0 and `resume_from` is not being honored"
     );
@@ -252,12 +322,30 @@ fn no_file_means_a_fresh_run() {
     };
     assert!(!cfg.snapshot_file.exists());
 
-    let (fresh, fresh_from) =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params(4), &cfg)
-            .expect("a fresh snapshot run must succeed");
-    assert_eq!(fresh_from, 0, "a missing file must not fabricate a resume point");
-    let straight = train(&CpuBackend, &values, &borders, &target, &weights, &params(4), None)
-        .expect("the straight-through run must succeed");
+    let (fresh, fresh_from) = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params(4),
+        &cfg,
+    )
+    .expect("a fresh snapshot run must succeed");
+    assert_eq!(
+        fresh_from, 0,
+        "a missing file must not fabricate a resume point"
+    );
+    let straight = train(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params(4),
+        None,
+    )
+    .expect("the straight-through run must succeed");
 
     assert_models_identical(&fresh, &straight, "no-file fresh run");
     let _ = std::fs::remove_file(&cfg.snapshot_file);
@@ -276,7 +364,15 @@ fn a_mismatched_fingerprint_is_refused() {
     let mut other = params(4);
     other.learning_rate = 0.7;
 
-    match train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &other, &cfg) {
+    match train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &other,
+        &cfg,
+    ) {
         Err(CbError::Snapshot(msg)) => {
             assert!(
                 msg.contains("fingerprint"),
@@ -301,27 +397,57 @@ fn train_with_snapshot_reports_where_it_resumed_from() {
         snapshot_file: snap_path("reports_fresh"),
         snapshot_interval: Duration::ZERO,
     };
-    let (fresh_model, fresh_from) =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params(4), &fresh_cfg)
-            .expect("a fresh run must succeed");
-    assert_eq!(fresh_from, 0, "with no prior checkpoint the run starts at iteration 0");
+    let (fresh_model, fresh_from) = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params(4),
+        &fresh_cfg,
+    )
+    .expect("a fresh run must succeed");
+    assert_eq!(
+        fresh_from, 0,
+        "with no prior checkpoint the run starts at iteration 0"
+    );
     assert_eq!(fresh_model.oblivious_trees.len(), 4);
 
     // A K-tree checkpoint: the entry reports K.
     let k = 3;
     let cfg = refingerprinted_k_run("reports_k", 6, k);
-    let (resumed, resumed_from) =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params(6), &cfg)
-            .expect("the resumed run must succeed");
-    assert_eq!(resumed_from, k, "the entry must report the checkpoint's completed_iters");
+    let (resumed, resumed_from) = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params(6),
+        &cfg,
+    )
+    .expect("the resumed run must succeed");
+    assert_eq!(
+        resumed_from, k,
+        "the entry must report the checkpoint's completed_iters"
+    );
     assert_eq!(resumed.oblivious_trees.len(), 6);
 
     // Calling it AGAIN now finds a complete 6-tree checkpoint and has nothing left
     // to do — the resume point equals the iteration count, and the model is the same.
-    let (again, again_from) =
-        train_with_snapshot(&CpuBackend, &values, &borders, &target, &weights, &params(6), &cfg)
-            .expect("a fully-completed checkpoint is still resumable (as a no-op)");
-    assert_eq!(again_from, 6, "a complete checkpoint leaves no iterations to run");
+    let (again, again_from) = train_with_snapshot(
+        &CpuBackend,
+        &values,
+        &borders,
+        &target,
+        &weights,
+        &params(6),
+        &cfg,
+    )
+    .expect("a fully-completed checkpoint is still resumable (as a no-op)");
+    assert_eq!(
+        again_from, 6,
+        "a complete checkpoint leaves no iterations to run"
+    );
     assert_models_identical(&again, &resumed, "re-resume of a complete checkpoint");
 
     let _ = std::fs::remove_file(&fresh_cfg.snapshot_file);

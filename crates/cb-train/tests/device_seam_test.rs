@@ -215,7 +215,10 @@ fn device_seam_folds_depth1_tree_via_bin_border_join() {
 
     // Staged approx = bias (0) + per-object leaf contribution, using the SAME
     // forward-bit leaf assignment (value > 1.5) the fold applied.
-    assert!(model.bias.abs() < 1e-12, "boost_from_average=false -> bias 0");
+    assert!(
+        model.bias.abs() < 1e-12,
+        "boost_from_average=false -> bias 0"
+    );
     assert_eq!(staged.len(), columns[0].len());
     for (i, &v) in columns[0].iter().enumerate() {
         let leaf = leaf_index(&[f64::from(v) > 1.5]);
@@ -248,10 +251,9 @@ fn device_all_or_nothing_rejects_none_after_begin() {
     )
     .expect_err("Ok(None) after a committed device fit must error");
     match err {
-        CbError::Degenerate(msg) => assert!(
-            msg.contains("all-or-nothing"),
-            "unexpected message: {msg}"
-        ),
+        CbError::Degenerate(msg) => {
+            assert!(msg.contains("all-or-nothing"), "unexpected message: {msg}")
+        }
         other => panic!("expected Degenerate all-or-nothing error, got {other:?}"),
     }
 }

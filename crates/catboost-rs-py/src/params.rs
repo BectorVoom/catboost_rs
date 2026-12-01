@@ -59,10 +59,10 @@ use std::collections::BTreeMap;
 
 use catboost_rs::{
     parse_metric, AutoClassWeights, CatBoostBuilder, CounterCalcMethod, EBoostingType,
-    EBootstrapType, EBorderSelectionType, ECtrType, EGrowPolicy, EOverfittingDetectorType,
-    ECtrHistoryUnit, EFinalCtrComputationMode, EModelShrinkMode, ERandomScoreType,
-    ESamplingFrequency, ESamplingUnit, EScoreFunction,
-    EvalMetric, LeafEstimationBacktracking, LeafMethod, Loss, NanMode,
+    EBootstrapType, EBorderSelectionType, ECtrHistoryUnit, ECtrType, EFinalCtrComputationMode,
+    EGrowPolicy, EModelShrinkMode, EOverfittingDetectorType, ERandomScoreType, ESamplingFrequency,
+    ESamplingUnit, EScoreFunction, EvalMetric, LeafEstimationBacktracking, LeafMethod, Loss,
+    NanMode,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyAny;
@@ -332,12 +332,7 @@ const EVAL_SET_ONLY: &[&str] = &[
 /// `FeatureFreq` are GPU-only (`catboost_options.cpp:504-509`); upstream rejects
 /// them on CPU and so does this crate's engine (the E02 guard), so accepting
 /// them here would manufacture a kwarg that fails deeper with a worse message.
-const CPU_LEGAL_CTR_TYPES: &[&str] = &[
-    "Borders",
-    "Buckets",
-    "BinarizedTargetMeanValue",
-    "Counter",
-];
+const CPU_LEGAL_CTR_TYPES: &[&str] = &["Borders", "Buckets", "BinarizedTargetMeanValue", "Counter"];
 
 /// The full upstream `CatBoostClassifier.__init__` vocabulary (the AUTHORITATIVE
 /// 119-name list transcribed verbatim from
@@ -822,7 +817,11 @@ fn is_set(params: &BTreeMap<String, Py<PyAny>>, py: Python<'_>, name: &str) -> b
 ///
 /// Skipping the param leaves the builder on its own default, which is exactly
 /// what "not set" means.
-fn get<'py, T>(params: &'py BTreeMap<String, Py<PyAny>>, py: Python<'py>, name: &str) -> PyResult<Option<T>>
+fn get<'py, T>(
+    params: &'py BTreeMap<String, Py<PyAny>>,
+    py: Python<'py>,
+    name: &str,
+) -> PyResult<Option<T>>
 where
     T: FromPyObject<'py, 'py>,
     PyErr: From<<T as FromPyObject<'py, 'py>>::Error>,
@@ -1243,10 +1242,17 @@ fn extract_monotone_constraints(
     }
 
     if let Ok(list) = bound.extract::<Vec<i64>>() {
-        return list.into_iter().map(to_constraint).collect::<PyResult<_>>().map(Some);
+        return list
+            .into_iter()
+            .map(to_constraint)
+            .collect::<PyResult<_>>()
+            .map(Some);
     }
     if let Ok(text) = bound.extract::<String>() {
-        let trimmed = text.trim().trim_start_matches(['(', '[']).trim_end_matches([')', ']']);
+        let trimmed = text
+            .trim()
+            .trim_start_matches(['(', '['])
+            .trim_end_matches([')', ']']);
         let mut out = Vec::new();
         for token in trimmed.split(',') {
             let token = token.trim();
@@ -1334,7 +1340,11 @@ fn parse_leaf_method(name: &str) -> PyResult<LeafMethod> {
 /// CatBoost's at-construction range checks). A non-finite value (NaN/inf) is also
 /// rejected.
 fn check_range(name: &str, value: f64, lo: f64, hi: f64, lo_inclusive: bool) -> PyResult<()> {
-    let lo_ok = if lo_inclusive { value >= lo } else { value > lo };
+    let lo_ok = if lo_inclusive {
+        value >= lo
+    } else {
+        value > lo
+    };
     if value.is_finite() && lo_ok && value <= hi {
         Ok(())
     } else {
@@ -1411,7 +1421,11 @@ pub(crate) fn make_builder(
                 "thread_count must be -1 (all cores) or a positive count; got {v}"
             )));
         }
-        let resolved = if v < 0 { 0 } else { usize::try_from(v).unwrap_or(0) };
+        let resolved = if v < 0 {
+            0
+        } else {
+            usize::try_from(v).unwrap_or(0)
+        };
         builder = builder.thread_count(resolved);
     }
     if let Some(v) = get_with_aliases::<f64>(params, py, "rsm")? {

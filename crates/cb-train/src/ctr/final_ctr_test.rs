@@ -35,7 +35,10 @@ fn counter_denominator_is_max_bucket_total() {
     // Counter: counts = bucket totals [3,2,1]; CounterDenominator = max = 3.
     let table = build_final_ctr(&acc(), ECtrType::Counter, true);
     assert_eq!(table.int_counts, vec![3, 2, 1]);
-    assert_eq!(table.counter_denominator, 3, "Counter denom = MAX bucket total");
+    assert_eq!(
+        table.counter_denominator, 3,
+        "Counter denom = MAX bucket total"
+    );
 }
 
 #[test]
@@ -64,7 +67,10 @@ fn binarized_target_mean_uses_class_over_border_count() {
     // target_border_count=2: bucket "a" classes 1,1,0 -> (0.5+0.5+0)=1.0/count3.
     assert!((table.mean_sum[0] - 1.0).abs() < 1e-6);
     assert_eq!(table.mean_count[0], 3);
-    assert!(table.int_counts.is_empty(), "mean type carries no int counts");
+    assert!(
+        table.int_counts.is_empty(),
+        "mean type carries no int counts"
+    );
 }
 
 #[test]
@@ -127,7 +133,8 @@ fn bake_emits_the_requested_type_and_denominator() {
 
     let (cats, tc, proj) = e11_fixture();
     let bake = |ty: ECtrType| {
-        bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ty, true, &[]).expect("bake must succeed")
+        bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ty, true, &[])
+            .expect("bake must succeed")
     };
 
     // --- Borders: per-bucket [N0, N1], no counter denominator, no mean. ------
@@ -192,8 +199,19 @@ fn borders_bake_bytes_are_unchanged() {
     // must be byte-identical after the per-type reshape. This is what keeps the
     // 11 CTR oracles green.
     let (cats, tc, proj) = e11_fixture();
-    let t = bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ECtrType::Borders, true, &[])
-        .expect("bake must succeed");
+    let t = bake_ctr_table(
+        &cats,
+        &proj,
+        &tc,
+        2,
+        15,
+        0.5,
+        1.0,
+        ECtrType::Borders,
+        true,
+        &[],
+    )
+    .expect("bake must succeed");
 
     assert_eq!(
         t.hashes,
@@ -229,7 +247,13 @@ fn btmv_bake_sums_class_one_documents_per_bucket() {
     // binclf, each bucket's Sum is EXACTLY its class-1 count.
     let (cats, tc, proj) = e11_fixture();
     let t = bake_ctr_table(
-        &cats, &proj, &tc, 2, 15, 0.5, 1.0,
+        &cats,
+        &proj,
+        &tc,
+        2,
+        15,
+        0.5,
+        1.0,
         ECtrType::BinarizedTargetMeanValue,
         true,
         &[],
@@ -238,8 +262,19 @@ fn btmv_bake_sums_class_one_documents_per_bucket() {
 
     // THE NON-FIAT STEP: tie the mean table to the INDEPENDENTLY FROZEN Borders
     // payload rather than to a literal chosen by the author.
-    let borders = bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ECtrType::Borders, true, &[])
-        .expect("borders bake must succeed");
+    let borders = bake_ctr_table(
+        &cats,
+        &proj,
+        &tc,
+        2,
+        15,
+        0.5,
+        1.0,
+        ECtrType::Borders,
+        true,
+        &[],
+    )
+    .expect("borders bake must succeed");
 
     for b in 0..t.mean.len() {
         assert_eq!(
@@ -269,7 +304,9 @@ fn btmv_bake_sums_class_one_documents_per_bucket() {
 
     // ANTI-VACUITY, both clauses.
     assert!(
-        t.mean.iter().any(|&(s, c)| f64::from(s) != c as f64 && s != 0.0),
+        t.mean
+            .iter()
+            .any(|&(s, c)| f64::from(s) != c as f64 && s != 0.0),
         "every bucket has Sum == Count or Sum == 0 — a degenerate corpus would \
          satisfy this test trivially; the corpus must contain a bucket with a \
          MIXED target (bucket 2: 3 of 4)"
@@ -321,7 +358,13 @@ fn bake_target_border_divisor_is_classes_minus_one_not_the_ctr_type_helper() {
     let proj = crate::projection::TProjection::from_features(&[0]);
 
     let t = bake_ctr_table(
-        &[col], &proj, &tc, 3, 15, 0.5, 1.0,
+        &[col],
+        &proj,
+        &tc,
+        3,
+        15,
+        0.5,
+        1.0,
         ECtrType::BinarizedTargetMeanValue,
         true,
         &[],
@@ -343,12 +386,20 @@ fn bake_target_border_divisor_is_classes_minus_one_not_the_ctr_type_helper() {
 fn btmv_bake_at_one_class_is_unchanged_and_does_not_error() {
     use crate::ctr::bake::bake_ctr_table;
 
-    let col: Vec<String> = (0..6).map(|i| cb_data::stringify_int_category(i % 2)).collect();
+    let col: Vec<String> = (0..6)
+        .map(|i| cb_data::stringify_int_category(i % 2))
+        .collect();
     let tc: Vec<usize> = vec![0; 6];
     let proj = crate::projection::TProjection::from_features(&[0]);
 
     let t = bake_ctr_table(
-        &[col], &proj, &tc, 1, 15, 0.5, 1.0,
+        &[col],
+        &proj,
+        &tc,
+        1,
+        15,
+        0.5,
+        1.0,
         ECtrType::BinarizedTargetMeanValue,
         true,
         &[],
@@ -397,7 +448,8 @@ fn buckets_and_counter_bake_bytes_are_unchanged() {
     // isolation has been broken — STOP AND REPORT.
     let (cats, tc, proj) = e11_fixture();
     let bake = |ty: ECtrType| {
-        bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ty, true, &[]).expect("bake must succeed")
+        bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ty, true, &[])
+            .expect("bake must succeed")
     };
 
     // The same frozen triple `borders_bake_bytes_are_unchanged` pins: the hash
@@ -470,7 +522,8 @@ fn the_divisor_is_unreachable_from_every_non_mean_payload() {
     // of any other type.
     let (cats, tc, proj) = e11_fixture();
     let bake = |ty: ECtrType| {
-        bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ty, true, &[]).expect("bake must succeed")
+        bake_ctr_table(&cats, &proj, &tc, 2, 15, 0.5, 1.0, ty, true, &[])
+            .expect("bake must succeed")
     };
 
     for ty in [ECtrType::Borders, ECtrType::Buckets, ECtrType::Counter] {
@@ -512,20 +565,42 @@ fn feature_freq_total_sample_count_ignores_counter_calc_method() {
     use crate::ctr::bake::bake_ctr_table;
     use crate::TProjection;
 
-    let learn: Vec<Vec<String>> =
-        vec![["a", "a", "b", "a", "b", "c"].iter().map(|s| (*s).to_owned()).collect()];
-    let eval_cols: Vec<Vec<String>> =
-        vec![["b", "c", "c", "c"].iter().map(|s| (*s).to_owned()).collect()];
+    let learn: Vec<Vec<String>> = vec![["a", "a", "b", "a", "b", "c"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect()];
+    let eval_cols: Vec<Vec<String>> = vec![["b", "c", "c", "c"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect()];
     let target_class = vec![1usize, 1, 0, 0, 1, 1];
     let proj = TProjection::from_features(&[0]);
 
     // Counter DIFFERS across the two settings (the eval docs join the tally)…
     let counter_skip = bake_ctr_table(
-        &learn, &proj, &target_class, 2, 15, 0.5, 1.0, ECtrType::Counter, true, &[],
+        &learn,
+        &proj,
+        &target_class,
+        2,
+        15,
+        0.5,
+        1.0,
+        ECtrType::Counter,
+        true,
+        &[],
     )
     .expect("Counter SkipTest bake");
     let counter_full = bake_ctr_table(
-        &learn, &proj, &target_class, 2, 15, 0.5, 1.0, ECtrType::Counter, false, &eval_cols,
+        &learn,
+        &proj,
+        &target_class,
+        2,
+        15,
+        0.5,
+        1.0,
+        ECtrType::Counter,
+        false,
+        &eval_cols,
     )
     .expect("Counter Full bake");
     assert_ne!(
@@ -540,11 +615,29 @@ fn feature_freq_total_sample_count_ignores_counter_calc_method() {
     // (`ctrType == ECtrType::Counter && counterCalcMethod == Full`,
     // online_ctr.cpp:956-960): a blanket implementation fails here.
     let freq_skip = bake_ctr_table(
-        &learn, &proj, &target_class, 2, 15, 0.5, 1.0, ECtrType::FeatureFreq, true, &[],
+        &learn,
+        &proj,
+        &target_class,
+        2,
+        15,
+        0.5,
+        1.0,
+        ECtrType::FeatureFreq,
+        true,
+        &[],
     )
     .expect("FeatureFreq SkipTest bake");
     let freq_full = bake_ctr_table(
-        &learn, &proj, &target_class, 2, 15, 0.5, 1.0, ECtrType::FeatureFreq, false, &eval_cols,
+        &learn,
+        &proj,
+        &target_class,
+        2,
+        15,
+        0.5,
+        1.0,
+        ECtrType::FeatureFreq,
+        false,
+        &eval_cols,
     )
     .expect("FeatureFreq Full bake");
     assert_eq!(
@@ -559,25 +652,57 @@ fn borders_and_btmv_tables_are_unchanged_by_counter_calc_method() {
     use crate::ctr::bake::bake_ctr_table;
     use crate::TProjection;
 
-    let learn: Vec<Vec<String>> =
-        vec![["a", "a", "b", "a", "b", "c"].iter().map(|s| (*s).to_owned()).collect()];
-    let eval_cols: Vec<Vec<String>> =
-        vec![["b", "c", "c", "c"].iter().map(|s| (*s).to_owned()).collect()];
+    let learn: Vec<Vec<String>> = vec![["a", "a", "b", "a", "b", "c"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect()];
+    let eval_cols: Vec<Vec<String>> = vec![["b", "c", "c", "c"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect()];
     let target_class = vec![1usize, 1, 0, 0, 1, 1];
     let proj = TProjection::from_features(&[0]);
 
     for ctr_type in [ECtrType::Borders, ECtrType::BinarizedTargetMeanValue] {
         let skip = bake_ctr_table(
-            &learn, &proj, &target_class, 2, 15, 0.5, 1.0, ctr_type, true, &[],
+            &learn,
+            &proj,
+            &target_class,
+            2,
+            15,
+            0.5,
+            1.0,
+            ctr_type,
+            true,
+            &[],
         )
         .expect("SkipTest bake");
         let full = bake_ctr_table(
-            &learn, &proj, &target_class, 2, 15, 0.5, 1.0, ctr_type, false, &eval_cols,
+            &learn,
+            &proj,
+            &target_class,
+            2,
+            15,
+            0.5,
+            1.0,
+            ctr_type,
+            false,
+            &eval_cols,
         )
         .expect("Full bake");
         assert_eq!(
-            (skip.int_counts, skip.mean, skip.hashes, skip.counter_denominator),
-            (full.int_counts, full.mean, full.hashes, full.counter_denominator),
+            (
+                skip.int_counts,
+                skip.mean,
+                skip.hashes,
+                skip.counter_denominator
+            ),
+            (
+                full.int_counts,
+                full.mean,
+                full.hashes,
+                full.counter_denominator
+            ),
             "{ctr_type:?} must be byte-identical under both settings — the flag is Counter-only"
         );
     }

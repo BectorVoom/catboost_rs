@@ -30,7 +30,8 @@ fn run_apply(approx: &[f64], leaf_of: &[u32], leaf_values: &[f64], lr: f64) -> V
     let approx_h = client.create(cubecl::bytes::Bytes::from_elems(approx.to_vec()));
     let leaf_of_h = client.create(cubecl::bytes::Bytes::from_elems(leaf_of.to_vec()));
 
-    let out = launch_apply_leaf_delta_into(&client, approx_h, leaf_of_h, leaf_values, lr, n).unwrap();
+    let out =
+        launch_apply_leaf_delta_into(&client, approx_h, leaf_of_h, leaf_values, lr, n).unwrap();
     let bytes = client.read_one(out).unwrap();
     bytemuck::cast_slice::<u8, f64>(&bytes).to_vec()
 }
@@ -94,7 +95,13 @@ fn apply_leaf_delta_grid_stride_large_n() {
 /// `approx[d * n + i] += lr * leaf_block[leaf_of[i] * k + d]` over a dimension-major approx
 /// buffer (length `k * n`) and a `leaf_count × k` row-major leaf block. At `k == 1` this is
 /// byte-identical to [`cpu_apply`] (the scalar path — GPUT-14 / D-04 no-regression).
-fn cpu_apply_block(approx: &[f64], leaf_of: &[u32], leaf_block: &[f64], lr: f64, k: usize) -> Vec<f64> {
+fn cpu_apply_block(
+    approx: &[f64],
+    leaf_of: &[u32],
+    leaf_block: &[f64],
+    lr: f64,
+    k: usize,
+) -> Vec<f64> {
     let n = approx.len() / k;
     let mut out = approx.to_vec();
     for d in 0..k {
@@ -111,7 +118,13 @@ fn cpu_apply_block(approx: &[f64], leaf_of: &[u32], leaf_block: &[f64], lr: f64,
 /// the per-dimension leaf column `leaf_col[l] = leaf_block[l * k + d]`, and applies the SAME device
 /// `apply_leaf_delta_kernel` the scalar path uses (multilogit.cu applies one dimension at a time).
 /// The K slices are reassembled into the dimension-major buffer — exactly the CPU block layout.
-fn run_apply_block(approx: &[f64], leaf_of: &[u32], leaf_block: &[f64], lr: f64, k: usize) -> Vec<f64> {
+fn run_apply_block(
+    approx: &[f64],
+    leaf_of: &[u32],
+    leaf_block: &[f64],
+    lr: f64,
+    k: usize,
+) -> Vec<f64> {
     let n = approx.len() / k;
     let n_leaves = leaf_block.len() / k;
     let mut out = vec![0.0_f64; approx.len()];
@@ -177,5 +190,8 @@ fn apply_leaf_delta_empty_is_noop() {
     let approx_h = client.empty(0);
     let leaf_of_h = client.empty(0);
     let res = launch_apply_leaf_delta_into(&client, approx_h, leaf_of_h, &[0.5_f64, -0.5], 0.1, 0);
-    assert!(res.is_ok(), "empty apply_leaf_delta must construct without faulting");
+    assert!(
+        res.is_ok(),
+        "empty apply_leaf_delta must construct without faulting"
+    );
 }

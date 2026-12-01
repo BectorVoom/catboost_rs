@@ -37,7 +37,10 @@ fn ctr_split(projection: cb_train::TProjection) -> CtrSplit {
     CtrSplit {
         projection,
         ctr_type: ECtrType::Borders,
-        prior: Prior { num: 0.0, denom: 1.0 },
+        prior: Prior {
+            num: 0.0,
+            denom: 1.0,
+        },
         target_border_idx: 0,
         border: 0.0,
         shift: 0.0,
@@ -53,7 +56,10 @@ fn cat_feature_count_zero_when_no_ctr_splits() {
     // kinds) has `cat_feature_count == 0`.
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
-        splits: vec![ModelSplit::Float(Split { feature: 0, border: 1.0 })],
+        splits: vec![ModelSplit::Float(Split {
+            feature: 0,
+            border: 1.0,
+        })],
         leaf_values: vec![0.0, 1.0],
         leaf_weights: vec![1.0, 1.0],
     });
@@ -78,7 +84,9 @@ fn cat_feature_count_combination_ctr_uses_max_member() {
     // index (`3 + 1 == 4`), NOT the member count (`2`).
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
-        splits: vec![ModelSplit::Ctr(ctr_split(cb_train::TProjection::from_features(&[0, 3])))],
+        splits: vec![ModelSplit::Ctr(ctr_split(
+            cb_train::TProjection::from_features(&[0, 3]),
+        ))],
         leaf_values: vec![0.0, 1.0],
         leaf_weights: vec![1.0, 1.0],
     });
@@ -101,8 +109,14 @@ fn cat_feature_count_max_across_both_tree_kinds() {
             ModelSplit::Ctr(ctr_split(cb_train::TProjection::single(4))),
             // Leaf placeholder splits (WR-04 sentinel), matching the real
             // shape a `Model::from_trained` lift would produce.
-            ModelSplit::Float(Split { feature: 0, border: 0.0 }),
-            ModelSplit::Float(Split { feature: 0, border: 0.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 0.0,
+            }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 0.0,
+            }),
         ],
         step_nodes: vec![(1, 2), (0, 0), (0, 0)],
         node_id_to_leaf_id: vec![0, 0, 1],
@@ -134,8 +148,14 @@ fn interaction_float_only_unchanged() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }),
-            ModelSplit::Float(Split { feature: 1, border: 2.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }),
+            ModelSplit::Float(Split {
+                feature: 1,
+                border: 2.0,
+            }),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.0],
         leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
@@ -154,7 +174,10 @@ fn interaction_float_ctr_pair_single_cat() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }),
             ModelSplit::Ctr(ctr_split(cb_train::TProjection::single(0))),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.0],
@@ -174,7 +197,10 @@ fn interaction_combination_ctr_splits_equally() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }),
             ModelSplit::Ctr(ctr_split(cb_train::TProjection::from_features(&[0, 1]))),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.0],
@@ -242,16 +268,21 @@ fn interaction_combination_ctr_splits_equally() {
 fn interaction_non_symmetric_two_ctr_splits_partial_overlap_self_pair() {
     let root_ctr = ctr_split(cb_train::TProjection::from_features(&[0, 1]));
     let deep_ctr = ctr_split(cb_train::TProjection::from_features(&[1, 2]));
-    let leaf_placeholder = || ModelSplit::Float(Split { feature: 0, border: 0.0 });
+    let leaf_placeholder = || {
+        ModelSplit::Float(Split {
+            feature: 0,
+            border: 0.0,
+        })
+    };
 
     let mut model = empty_model();
     model.non_symmetric_trees.push(NonSymmetricTree {
         tree_splits: vec![
-            ModelSplit::Ctr(root_ctr),  // node 0
-            ModelSplit::Ctr(deep_ctr),  // node 1
-            leaf_placeholder(),         // node 2 (terminal, R0)
-            leaf_placeholder(),         // node 3 (terminal, LL = L)
-            leaf_placeholder(),         // node 4 (terminal, LR = R)
+            ModelSplit::Ctr(root_ctr), // node 0
+            ModelSplit::Ctr(deep_ctr), // node 1
+            leaf_placeholder(),        // node 2 (terminal, R0)
+            leaf_placeholder(),        // node 3 (terminal, LL = L)
+            leaf_placeholder(),        // node 4 (terminal, LR = R)
         ],
         step_nodes: vec![(1, 2), (2, 3), (0, 0), (0, 0), (0, 0)],
         node_id_to_leaf_id: vec![0, 0, 0, 1, 2],
@@ -269,9 +300,21 @@ fn interaction_non_symmetric_two_ctr_splits_partial_overlap_self_pair() {
     assert_eq!(
         interaction(&model),
         vec![
-            (flat_cat_index(n_float, 0), flat_cat_index(n_float, 1), expected_score),
-            (flat_cat_index(n_float, 0), flat_cat_index(n_float, 2), expected_score),
-            (flat_cat_index(n_float, 1), flat_cat_index(n_float, 2), expected_score),
+            (
+                flat_cat_index(n_float, 0),
+                flat_cat_index(n_float, 1),
+                expected_score
+            ),
+            (
+                flat_cat_index(n_float, 0),
+                flat_cat_index(n_float, 2),
+                expected_score
+            ),
+            (
+                flat_cat_index(n_float, 1),
+                flat_cat_index(n_float, 2),
+                expected_score
+            ),
         ]
     );
 }
@@ -321,7 +364,10 @@ fn interaction_same_internal_ctr_borders_pair_skipped_entirely() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }),
             ModelSplit::Ctr(base),
             ModelSplit::Ctr(second_border),
         ],
@@ -332,9 +378,15 @@ fn interaction_same_internal_ctr_borders_pair_skipped_entirely() {
     let pairs = interaction(&model);
     // Every returned pair is (float 0, flat cat 1); the same-internal
     // (Ctr b=0.25, Ctr b=0.75) level pair contributed nothing anywhere.
-    assert!(pairs.iter().all(|&(a, b, _)| (a, b) == (0, 1)), "pairs: {pairs:?}");
+    assert!(
+        pairs.iter().all(|&(a, b, _)| (a, b) == (0, 1)),
+        "pairs: {pairs:?}"
+    );
     let total: f64 = pairs.iter().map(|&(_, _, s)| s).sum();
-    assert!((total - 100.0).abs() < 1e-12, "scores must sum to 100, got {total}");
+    assert!(
+        (total - 100.0).abs() < 1e-12,
+        "scores must sum to 100, got {total}"
+    );
 }
 
 // ── FIC-03: prediction_values_change() CTR-aware redistribution ────────────
@@ -351,8 +403,14 @@ fn pvc_float_only_unchanged() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }),
-            ModelSplit::Float(Split { feature: 1, border: 2.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }),
+            ModelSplit::Float(Split {
+                feature: 1,
+                border: 2.0,
+            }),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.0],
         leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
@@ -397,8 +455,14 @@ fn pvc_with_data_uses_recomputed_leaf_statistics() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }),
-            ModelSplit::Float(Split { feature: 1, border: 1.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }),
+            ModelSplit::Float(Split {
+                feature: 1,
+                border: 1.0,
+            }),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.0],
         leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
@@ -410,7 +474,10 @@ fn pvc_with_data_uses_recomputed_leaf_statistics() {
     assert_eq!(stats, vec![vec![1.0, 0.0, 1.0, 1.0]]);
 
     let expected = vec![4.5_f64 / 6.5 * 100.0, 2.0_f64 / 6.5 * 100.0];
-    assert_eq!(prediction_values_change_with_data(&model, &float_cols, &[]), expected);
+    assert_eq!(
+        prediction_values_change_with_data(&model, &float_cols, &[]),
+        expected
+    );
     // The stored-weights mode is UNCHANGED by the new plumbing (AT-FIC03a's
     // exact expectation, re-asserted here against the same model).
     assert_eq!(
@@ -430,7 +497,9 @@ fn pvc_with_data_uses_recomputed_leaf_statistics() {
 fn pvc_combination_ctr_equal_split() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
-        splits: vec![ModelSplit::Ctr(ctr_split(cb_train::TProjection::from_features(&[0, 1])))],
+        splits: vec![ModelSplit::Ctr(ctr_split(
+            cb_train::TProjection::from_features(&[0, 1]),
+        ))],
         leaf_values: vec![1.0, 4.0],
         leaf_weights: vec![1.0, 1.0],
     });
@@ -471,8 +540,14 @@ fn loss_change_uses_injected_final_error() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 1.0 }),
-            ModelSplit::Float(Split { feature: 1, border: 1.0 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 1.0,
+            }),
+            ModelSplit::Float(Split {
+                feature: 1,
+                border: 1.0,
+            }),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.5],
         leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
@@ -495,7 +570,8 @@ fn loss_change_uses_injected_final_error() {
         })
         .collect();
 
-    let got = loss_function_change(&model, &cols, &labels, n_features, rmse_final_error).expect("the fixture model is float-only");
+    let got = loss_function_change(&model, &cols, &labels, n_features, rmse_final_error)
+        .expect("the fixture model is float-only");
     assert_eq!(got.len(), n_features);
     for (f, (g, e)) in got.iter().zip(expected.iter()).enumerate() {
         assert!(
@@ -507,7 +583,8 @@ fn loss_change_uses_injected_final_error() {
     // Guard: the RMSE result must genuinely differ from the retained Logloss
     // wrapper's result (else the test could pass even if the closure were
     // ignored and Logloss hard-coded).
-    let logloss = loss_function_change_logloss(&model, &cols, &labels, n_features).expect("the fixture model is float-only");
+    let logloss = loss_function_change_logloss(&model, &cols, &labels, n_features)
+        .expect("the fixture model is float-only");
     assert!(
         got.iter().zip(logloss.iter()).any(|(r, l)| (r - l).abs() > 1e-9),
         "RMSE closure result must differ from the Logloss wrapper: rmse={got:?} logloss={logloss:?}"
@@ -523,22 +600,43 @@ fn loss_change_uses_injected_final_error() {
 /// cat column interned twice — silently backwards.
 #[test]
 fn two_one_hot_splits_on_the_same_cat_feature_are_one_internal_feature() {
-    let a = ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 1, value_hash: 111 });
-    let b = ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 1, value_hash: 222 });
-    let c = ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 2, value_hash: 111 });
+    let a = ModelSplit::OneHot(crate::OneHotModelSplit {
+        cat_feature: 1,
+        value_hash: 111,
+    });
+    let b = ModelSplit::OneHot(crate::OneHotModelSplit {
+        cat_feature: 1,
+        value_hash: 222,
+    });
+    let c = ModelSplit::OneHot(crate::OneHotModelSplit {
+        cat_feature: 2,
+        value_hash: 111,
+    });
 
     assert!(
         same_internal_feature(&a, &b),
         "the same cat column with different values is ONE internal feature"
     );
-    assert!(!same_internal_feature(&a, &c), "different cat columns are distinct");
     assert!(
-        !same_internal_feature(&a, &ModelSplit::Float(Split { feature: 1, border: 0.5 })),
+        !same_internal_feature(&a, &c),
+        "different cat columns are distinct"
+    );
+    assert!(
+        !same_internal_feature(
+            &a,
+            &ModelSplit::Float(Split {
+                feature: 1,
+                border: 0.5
+            })
+        ),
         "kinds never collide"
     );
 
     let n_float = 3;
-    assert_eq!(split_flat_indices(&a, n_float), vec![flat_cat_index(n_float, 1)]);
+    assert_eq!(
+        split_flat_indices(&a, n_float),
+        vec![flat_cat_index(n_float, 1)]
+    );
 }
 
 /// SPEC-OH-18 — `interaction()` over a depth-2 tree whose BOTH levels are
@@ -550,8 +648,14 @@ fn interaction_attributes_two_one_hot_splits_to_one_pair() {
     let mut model = empty_model();
     model.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 0, value_hash: 111 }),
-            ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 0, value_hash: 222 }),
+            ModelSplit::OneHot(crate::OneHotModelSplit {
+                cat_feature: 0,
+                value_hash: 111,
+            }),
+            ModelSplit::OneHot(crate::OneHotModelSplit {
+                cat_feature: 0,
+                value_hash: 222,
+            }),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.0],
         leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
@@ -566,14 +670,24 @@ fn interaction_attributes_two_one_hot_splits_to_one_pair() {
     let mut model2 = empty_model();
     model2.oblivious_trees.push(ObliviousTree {
         splits: vec![
-            ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 0, value_hash: 111 }),
-            ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 1, value_hash: 222 }),
+            ModelSplit::OneHot(crate::OneHotModelSplit {
+                cat_feature: 0,
+                value_hash: 111,
+            }),
+            ModelSplit::OneHot(crate::OneHotModelSplit {
+                cat_feature: 1,
+                value_hash: 222,
+            }),
         ],
         leaf_values: vec![1.0, 2.0, 3.0, 0.0],
         leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
     });
     let got = interaction(&model2);
-    assert_eq!(got.len(), 1, "two distinct cat columns form exactly one pair");
+    assert_eq!(
+        got.len(),
+        1,
+        "two distinct cat columns form exactly one pair"
+    );
     assert_eq!(
         (got[0].0, got[0].1),
         (flat_cat_index(0, 0), flat_cat_index(0, 1)),

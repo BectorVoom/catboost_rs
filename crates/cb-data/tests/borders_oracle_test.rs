@@ -11,7 +11,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors `per_stage_oracle_test.rs:9`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -47,8 +52,10 @@ fn check_dataset(dataset: &str, nan_sentinel_features: &[usize]) {
     let x = load_x(dataset);
     let expected_flat =
         load_f64_vec(&fixture(&format!("borders_quant/{dataset}.borders.npy"))).unwrap();
-    let per_feature =
-        load_f64_vec(&fixture(&format!("borders_quant/{dataset}.borders_per_feature.npy"))).unwrap();
+    let per_feature = load_f64_vec(&fixture(&format!(
+        "borders_quant/{dataset}.borders_per_feature.npy"
+    )))
+    .unwrap();
 
     let n_features = x.ncols();
     assert_eq!(

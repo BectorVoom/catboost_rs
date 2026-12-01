@@ -108,11 +108,9 @@ fn a_claimed_rule_carries_its_evidence_grade_and_caveats() {
 // `one_hot_with_inert_draws_still_trains` below keeps the gate narrow.
 
 use cb_backend::CpuBackend;
-use cb_core::CbError;
 use cb_compute::{LeafMethod, Loss};
-use cb_train::{
-    train_cat, BoostParams, EBoostingType, EBootstrapType, EOverfittingDetectorType,
-};
+use cb_core::CbError;
+use cb_train::{train_cat, BoostParams, EBoostingType, EBootstrapType, EOverfittingDetectorType};
 
 /// A draw-inert one-hot config: `one_hot_max_size = 2` so a binary cat column
 /// routes to the one-hot path, `max_ctr_complexity = 0` so nothing routes to
@@ -166,10 +164,21 @@ fn one_hot_pool() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<Vec<String>>, Vec<f64>) 
     let n = 16;
     let floats: Vec<f32> = (0..n).map(|i| i as f32 / n as f32).collect();
     let cats: Vec<String> = (0..n)
-        .map(|i| if i % 2 == 0 { "a".to_owned() } else { "b".to_owned() })
+        .map(|i| {
+            if i % 2 == 0 {
+                "a".to_owned()
+            } else {
+                "b".to_owned()
+            }
+        })
         .collect();
     let target: Vec<f64> = (0..n).map(|i| f64::from(i % 3 == 0)).collect();
-    (vec![floats], vec![vec![0.25, 0.5, 0.75]], vec![cats], target)
+    (
+        vec![floats],
+        vec![vec![0.25, 0.5, 0.75]],
+        vec![cats],
+        target,
+    )
 }
 
 /// SPEC-OH-27 (branch b) — an EXPLICIT bootstrap opt-in on a one-hot pool is
@@ -182,10 +191,25 @@ fn one_hot_with_active_draws_is_typed_rejected_until_ground_truth_exists() {
     params.bootstrap_type = EBootstrapType::Bayesian;
     params.bagging_temperature = 1.0;
 
-    match train_cat(&CpuBackend, &floats, &borders, &cats, &target, &[], &params, None) {
+    match train_cat(
+        &CpuBackend,
+        &floats,
+        &borders,
+        &cats,
+        &target,
+        &[],
+        &params,
+        None,
+    ) {
         Err(CbError::Unsupported(msg)) => {
-            assert!(msg.contains("one-hot"), "the error must name one-hot: {msg}");
-            assert!(msg.contains("bootstrap"), "the error must name bootstrap: {msg}");
+            assert!(
+                msg.contains("one-hot"),
+                "the error must name one-hot: {msg}"
+            );
+            assert!(
+                msg.contains("bootstrap"),
+                "the error must name bootstrap: {msg}"
+            );
         }
         Err(other) => panic!("expected CbError::Unsupported, got {other:?}"),
         Ok(_) => panic!("one-hot x active bootstrap must be typed-rejected, got Ok(model)"),
@@ -201,9 +225,21 @@ fn one_hot_with_random_strength_is_typed_rejected() {
     let mut params = one_hot_params();
     params.random_strength = 1.0;
 
-    match train_cat(&CpuBackend, &floats, &borders, &cats, &target, &[], &params, None) {
+    match train_cat(
+        &CpuBackend,
+        &floats,
+        &borders,
+        &cats,
+        &target,
+        &[],
+        &params,
+        None,
+    ) {
         Err(CbError::Unsupported(msg)) => {
-            assert!(msg.contains("one-hot"), "the error must name one-hot: {msg}");
+            assert!(
+                msg.contains("one-hot"),
+                "the error must name one-hot: {msg}"
+            );
             assert!(
                 msg.contains("random_strength"),
                 "the error must name random_strength: {msg}"
@@ -222,7 +258,16 @@ fn one_hot_with_inert_draws_still_trains() {
     let (floats, borders, cats, target) = one_hot_pool();
     let params = one_hot_params();
 
-    let got = train_cat(&CpuBackend, &floats, &borders, &cats, &target, &[], &params, None);
+    let got = train_cat(
+        &CpuBackend,
+        &floats,
+        &borders,
+        &cats,
+        &target,
+        &[],
+        &params,
+        None,
+    );
     assert!(
         got.is_ok(),
         "the draw-inert default one-hot path must still train, got {:?}",
@@ -242,7 +287,16 @@ fn active_draws_without_a_one_hot_column_are_unaffected() {
     params.bootstrap_type = EBootstrapType::Bayesian;
     params.bagging_temperature = 1.0;
 
-    let got = train_cat(&CpuBackend, &floats, &borders, &cats, &target, &[], &params, None);
+    let got = train_cat(
+        &CpuBackend,
+        &floats,
+        &borders,
+        &cats,
+        &target,
+        &[],
+        &params,
+        None,
+    );
     assert!(
         got.is_ok(),
         "a CTR-routed cat column with an active bootstrap must be unaffected, got {:?}",

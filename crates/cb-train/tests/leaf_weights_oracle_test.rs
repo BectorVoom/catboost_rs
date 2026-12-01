@@ -16,7 +16,12 @@
 //!     offline fixture follow-up regenerates the fixture).
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -136,11 +141,7 @@ fn leaf_weights_oracle_lock_vs_upstream_model_json() {
     let (model, _n) = train_regression_skeleton();
     let model_json = load_model_json(&fixture("regression_skeleton/model.json")).unwrap();
 
-    let expected: Vec<f64> = model_json
-        .leaf_weights()
-        .into_iter()
-        .flatten()
-        .collect();
+    let expected: Vec<f64> = model_json.leaf_weights().into_iter().flatten().collect();
     if expected.is_empty() {
         // Fixture predates the leaf_weights regeneration (offline follow-up).
         eprintln!(

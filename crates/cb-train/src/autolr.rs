@@ -129,9 +129,10 @@ pub fn guess(
         ));
     }
 
-    let [a, b, c, d] = coefficients(target, use_best_model, boost_from_average).ok_or_else(|| {
-        CbError::Degenerate("auto-LR: no coefficient row for this target/task key".to_string())
-    })?;
+    let [a, b, c, d] =
+        coefficients(target, use_best_model, boost_from_average).ok_or_else(|| {
+            CbError::Degenerate("auto-LR: no coefficient row for this target/task key".to_string())
+        })?;
 
     let object_count = learn_object_count as f64;
     let iterations = iter_count as f64;

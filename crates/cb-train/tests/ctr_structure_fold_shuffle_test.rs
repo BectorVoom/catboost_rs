@@ -21,7 +21,12 @@
 //! borders — which is sharper than the ≤1e-5 prediction gate: a border shift
 //! names the wrong bin directly instead of showing up as an opaque prediction
 //! diff.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -29,9 +34,7 @@ use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss};
 use cb_data::stringify_int_category;
 use cb_oracle::{load_f64_vec, load_model_json};
-use cb_train::{
-    train_cat, BoostParams, EBootstrapType, ECtrType, EOverfittingDetectorType,
-};
+use cb_train::{train_cat, BoostParams, EBootstrapType, ECtrType, EOverfittingDetectorType};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 

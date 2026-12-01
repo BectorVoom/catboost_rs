@@ -38,8 +38,16 @@ impl Runtime for CpuHostRuntime {
         target: &[f64],
         _approx_dimension: usize,
     ) -> CbResult<Derivatives> {
-        let der1 = approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-        let der2 = approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+        let der1 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der1(a, t))
+            .collect();
+        let der2 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der2(a, t))
+            .collect();
         Ok(Derivatives { der1, der2 })
     }
 }
@@ -63,8 +71,9 @@ fn gen(n: usize, nf: usize, nbins: usize) -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<
             .collect();
         cols.push(col);
     }
-    let borders: Vec<Vec<f64>> =
-        (0..nf).map(|_| (1..nbins).map(|k| k as f64 / nbins as f64).collect()).collect();
+    let borders: Vec<Vec<f64>> = (0..nf)
+        .map(|_| (1..nbins).map(|k| k as f64 / nbins as f64).collect())
+        .collect();
     let target: Vec<f64> = (0..n)
         .map(|i| {
             let mut acc = 0.0;

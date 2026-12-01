@@ -22,7 +22,12 @@
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`. The fixture
 //! is produced OFFLINE / frozen via
 //! `gen_ranking_fixtures.py --loss QuerySoftMax` (RUN-ONCE/COMMIT, D-08).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -159,10 +164,18 @@ fn querysoftmax_oracle_per_stage() {
     )
     .unwrap_or_else(|e| panic!("QuerySoftMax training failed: {e:?}"));
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("QuerySoftMax: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("QuerySoftMax: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("QuerySoftMax: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("QuerySoftMax: leaf values diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)
@@ -171,7 +184,8 @@ fn querysoftmax_oracle_per_stage() {
     let cb_model = CbModel::from_trained(&model, borders.clone());
     let predictions = predict_raw(&cb_model, &columns);
     assert_eq!(predictions.len(), N_ROWS);
-    let expected_predictions = load_f64_vec(&fixture(&format!("{scenario}/predictions.npy"))).unwrap();
+    let expected_predictions =
+        load_f64_vec(&fixture(&format!("{scenario}/predictions.npy"))).unwrap();
     compare_stage(Stage::Predictions, &expected_predictions, &predictions)
         .unwrap_or_else(|e| panic!("QuerySoftMax: raw predictions diverged: {e:?}"));
 }

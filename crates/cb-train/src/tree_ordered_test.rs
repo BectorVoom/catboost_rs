@@ -22,8 +22,8 @@ use cb_core::CbError;
 
 use crate::fold::{body_sum_weights, body_tail_segments};
 use crate::tree::{
-    greedy_tensor_search_oblivious, greedy_tensor_search_oblivious_ordered, score_candidate_ordered,
-    select_level_ordered, FeatureMatrix, Split,
+    greedy_tensor_search_oblivious, greedy_tensor_search_oblivious_ordered,
+    score_candidate_ordered, select_level_ordered, FeatureMatrix, Split,
 };
 
 /// A small numeric-only fixture: 6 objects, 2 float features, hand-chosen
@@ -74,7 +74,10 @@ fn single_full_span_segment_has_an_empty_tail_and_scores_zero() {
     let n = der1.len();
     let matrix = FeatureMatrix::new(&fv, &fb);
     let identity: Vec<i32> = (0..n as i32).collect();
-    let candidate = Split { feature: 0, border: 1.5 };
+    let candidate = Split {
+        feature: 0,
+        border: 1.5,
+    };
 
     let score = score_candidate_ordered(
         &matrix,
@@ -109,16 +112,31 @@ fn ordered_score_estimates_on_the_body_and_scores_on_the_tail() {
     // therefore never contributes to the leaf value that scores it.
     let (fv, fb, der1, weight) = fixture();
     let n = der1.len();
-    assert!(n >= 4, "fixture must have enough rows to split a body from a tail");
+    assert!(
+        n >= 4,
+        "fixture must have enough rows to split a body from a tail"
+    );
     let matrix = FeatureMatrix::new(&fv, &fb);
     let identity: Vec<i32> = (0..n as i32).collect();
-    let candidate = Split { feature: 0, border: 1.5 };
+    let candidate = Split {
+        feature: 0,
+        border: 1.5,
+    };
     let body_finish = n / 2;
     let l2 = 2.0;
     let bsw: f64 = cb_core::sum_f64(&weight[..body_finish]);
 
     let got = score_candidate_ordered(
-        &matrix, &[], candidate, &per_segment(&der1, 8), &weight, &identity, &[(body_finish, n)], &[bsw], l2, n,
+        &matrix,
+        &[],
+        candidate,
+        &per_segment(&der1, 8),
+        &weight,
+        &identity,
+        &[(body_finish, n)],
+        &[bsw],
+        l2,
+        n,
     )
     .expect("ordered score");
 
@@ -176,7 +194,10 @@ fn multi_segment_per_segment_scaled_l2_is_l2_times_bsw_over_body_finish() {
     // Weighted: w = [2,2,2,2,2,2] so body_sum_weight = 2 * body_finish.
     let weight = vec![2.0f64; n];
     let bsw = body_sum_weights(n, mult, &weight);
-    assert!(segments.len() >= 3, "need at least 3 segments, got {segments:?}");
+    assert!(
+        segments.len() >= 3,
+        "need at least 3 segments, got {segments:?}"
+    );
 
     let l2 = 3.0;
     // Segment 0: (1, 2), body_finish = 1, body_sum_weight = 2 → scaledL2 = 3 * (2/1) = 6.
@@ -209,11 +230,22 @@ fn multi_segment_ordered_search_runs_and_can_differ_from_plain() {
     let identity: Vec<i32> = (0..n as i32).collect();
 
     let ordered = greedy_tensor_search_oblivious_ordered(
-        &matrix, &per_segment(&der1, 8), &weight, &identity, 2.0, 2.0, 2, n,
+        &matrix,
+        &per_segment(&der1, 8),
+        &weight,
+        &identity,
+        2.0,
+        2.0,
+        2,
+        n,
     )
     .expect("ordered search");
     assert_eq!(ordered.splits.len(), 2, "depth-2 tree has 2 splits");
-    assert_eq!(ordered.leaf_of.len(), n, "leaf_of is object-order, length n");
+    assert_eq!(
+        ordered.leaf_of.len(),
+        n,
+        "leaf_of is object-order, length n"
+    );
     // leaf indices are within 0..2^depth.
     assert!(ordered.leaf_of.iter().all(|&l| l < 4));
 }
@@ -240,7 +272,14 @@ fn strict_first_wins_on_equal_score_pair() {
     let identity: Vec<i32> = (0..n as i32).collect();
 
     let tree = greedy_tensor_search_oblivious_ordered(
-        &matrix, &per_segment(&der1, 8), &weight, &identity, 1.0, 2.0, 1, n,
+        &matrix,
+        &per_segment(&der1, 8),
+        &weight,
+        &identity,
+        1.0,
+        2.0,
+        1,
+        n,
     )
     .expect("ordered search");
     assert_eq!(
@@ -264,7 +303,10 @@ fn permutation_index_out_of_range_returns_degenerate() {
     let err = score_candidate_ordered(
         &matrix,
         &[],
-        Split { feature: 0, border: 1.5 },
+        Split {
+            feature: 0,
+            border: 1.5,
+        },
         &per_segment(&der1, 8),
         &weight,
         &bad_perm,
@@ -293,7 +335,10 @@ fn negative_permutation_index_returns_degenerate() {
     let err = score_candidate_ordered(
         &matrix,
         &[],
-        Split { feature: 0, border: 1.5 },
+        Split {
+            feature: 0,
+            border: 1.5,
+        },
         &per_segment(&der1, 8),
         &weight,
         &bad_perm,

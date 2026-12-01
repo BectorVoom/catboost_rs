@@ -346,8 +346,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -358,7 +369,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -433,8 +446,19 @@ mod device {
         ) -> CbResult<bool> {
             self.begins.fetch_add(1, Ordering::Relaxed);
             let accepted = self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )?;
             if accepted {
                 self.accepted_begins.fetch_add(1, Ordering::Relaxed);
@@ -449,7 +473,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -674,7 +700,11 @@ mod device {
             .zip(host.oblivious_trees.iter())
             .enumerate()
         {
-            assert_eq!(d.leaf_values.len(), h.leaf_values.len(), "tree {ti} leaf count");
+            assert_eq!(
+                d.leaf_values.len(),
+                h.leaf_values.len(),
+                "tree {ti} leaf count"
+            );
             for (li, (&a, &b)) in d.leaf_values.iter().zip(h.leaf_values.iter()).enumerate() {
                 let abs = (a - b).abs();
                 max_leaf_delta = max_leaf_delta.max(abs);

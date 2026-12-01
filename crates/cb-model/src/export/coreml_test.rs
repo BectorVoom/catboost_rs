@@ -57,7 +57,10 @@ fn minimal_ctr_split() -> CtrSplit {
     CtrSplit {
         projection: cb_train::TProjection::single(0),
         ctr_type: ECtrType::Borders,
-        prior: Prior { num: 0.0, denom: 1.0 },
+        prior: Prior {
+            num: 0.0,
+            denom: 1.0,
+        },
         target_border_idx: 0,
         border: 0.0,
         shift: 0.0,
@@ -129,8 +132,11 @@ fn ensemble(model: &cm::Model) -> &cm::TreeEnsembleParameters {
 
 /// Index a decoded ensemble's nodes for one tree by `node_id`.
 fn nodes_of_tree(params: &cm::TreeEnsembleParameters, tree_id: u64) -> Vec<&cm::TreeNode> {
-    let mut v: Vec<&cm::TreeNode> =
-        params.nodes.iter().filter(|n| n.tree_id == tree_id).collect();
+    let mut v: Vec<&cm::TreeNode> = params
+        .nodes
+        .iter()
+        .filter(|n| n.tree_id == tree_id)
+        .collect();
     v.sort_by_key(|n| n.node_id);
     v
 }
@@ -362,7 +368,6 @@ fn coreml_feature_descriptors() {
         other => panic!("output expected multiArrayType, got {other:?}"),
     }
 }
-
 
 // ── SPEC-OH-16 — one-hot models are rejected, not silently mis-exported ─────
 

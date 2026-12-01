@@ -2,7 +2,12 @@
 //! `Pool` to float columns, delegates to `cb_model::predict_raw_staged`, applies
 //! `None` defaults, guards non-scalar/non-oblivious/CTR models, and maps a
 //! wrong-width pool to `FeatureMismatch`. Exercised through the PUBLISHED facade.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

@@ -16,7 +16,12 @@
 //!
 //! This is the authoritative neighbor-SET gate; the end-to-end XOR per-stage gate
 //! lives in `text_embedding_end_to_end_oracle_test.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -78,7 +83,10 @@ fn online_hnsw_prefix_neighbors_match_upstream_dump() {
     // first 16 of a block are the online prefix queries. Take the first block's
     // online prefix (identical across calcers — same corpus, same identity order).
     let dump = upstream_neighbor_dump();
-    let first_calcer = dump.first().map(|(c, _)| c.clone()).expect("dump non-empty");
+    let first_calcer = dump
+        .first()
+        .map(|(c, _)| c.clone())
+        .expect("dump non-empty");
     let block: Vec<Vec<usize>> = dump
         .iter()
         .filter(|(c, _)| *c == first_calcer)

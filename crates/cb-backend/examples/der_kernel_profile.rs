@@ -53,7 +53,9 @@ mod harness {
             ((state >> 11) as f64) / ((1u64 << 53) as f64)
         };
         let approx: Vec<f64> = (0..n).map(|_| next() * 4.0 - 2.0).collect();
-        let target: Vec<f64> = (0..n).map(|_| if next() > 0.5 { 1.0 } else { 0.0 }).collect();
+        let target: Vec<f64> = (0..n)
+            .map(|_| if next() > 0.5 { 1.0 } else { 0.0 })
+            .collect();
         (approx, target)
     }
 
@@ -73,7 +75,13 @@ mod harness {
             ("Logloss", Loss::Logloss),
             ("LogCosh", Loss::LogCosh),
             ("Huber", Loss::Huber { delta: 1.0 }),
-            ("Quantile", Loss::Quantile { alpha: 0.5, delta: 1e-6 }),
+            (
+                "Quantile",
+                Loss::Quantile {
+                    alpha: 0.5,
+                    delta: 1e-6,
+                },
+            ),
         ];
         // 1_000_003 is deliberately not a multiple of any vector width.
         for n in [100_000usize, 1_000_000, 1_000_003] {
@@ -93,7 +101,11 @@ mod harness {
             println!("\n== compute_gradients n={n} (median of {reps}) ms");
             for ((name, _), samples) in losses.iter().zip(&times) {
                 let min = samples.iter().min().copied().unwrap_or_default();
-                println!("  {name:<9} {:.3}  (min {:.3})", ms(median(samples)), ms(min));
+                println!(
+                    "  {name:<9} {:.3}  (min {:.3})",
+                    ms(median(samples)),
+                    ms(min)
+                );
             }
         }
         Ok(())
@@ -112,28 +124,66 @@ mod harness {
             let delta_h = upload(&client, &[0.05]);
             cubecl::future::block_on(client.sync())?;
 
-            let run = |kernel: usize, units: u32, vector: usize| -> Res<(Vec<u8>, Duration, Duration)> {
-                let out = client.empty(n * std::mem::size_of::<f64>());
-                let (count, dim) = geometry(n / vector, units);
-                let start = Instant::now();
-                let launch = || {
-                    let a = unsafe { ArrayArg::from_raw_parts(approx_h.clone(), n) };
-                    let t = unsafe { ArrayArg::from_raw_parts(target_h.clone(), n) };
-                    let o = unsafe { ArrayArg::from_raw_parts(out.clone(), n) };
-                    let p1 = unsafe { ArrayArg::from_raw_parts(alpha_h.clone(), 1) };
-                    let p2 = unsafe { ArrayArg::from_raw_parts(delta_h.clone(), 1) };
-                    match kernel {
-                        0 => gradient_kernel::launch::<f64, CpuRuntime>(&client, count.clone(), dim, vector, a, t, o),
-                        1 => huber_gradient_kernel::launch::<f64, CpuRuntime>(&client, count.clone(), dim, vector, a, t, o, p1),
-                        2 => quantile_gradient_kernel::launch::<f64, CpuRuntime>(&client, count.clone(), dim, vector, a, t, o, p1, p2),
-                        _ => logloss_gradient_kernel::launch::<f64, CpuRuntime>(&client, count.clone(), dim, vector, a, t, o),
-                    }
+            let run =
+                |kernel: usize, units: u32, vector: usize| -> Res<(Vec<u8>, Duration, Duration)> {
+                    let out = client.empty(n * std::mem::size_of::<f64>());
+                    let (count, dim) = geometry(n / vector, units);
+                    let start = Instant::now();
+                    let launch = || {
+                        let a = unsafe { ArrayArg::from_raw_parts(approx_h.clone(), n) };
+                        let t = unsafe { ArrayArg::from_raw_parts(target_h.clone(), n) };
+                        let o = unsafe { ArrayArg::from_raw_parts(out.clone(), n) };
+                        let p1 = unsafe { ArrayArg::from_raw_parts(alpha_h.clone(), 1) };
+                        let p2 = unsafe { ArrayArg::from_raw_parts(delta_h.clone(), 1) };
+                        match kernel {
+                            0 => gradient_kernel::launch::<f64, CpuRuntime>(
+                                &client,
+                                count.clone(),
+                                dim,
+                                vector,
+                                a,
+                                t,
+                                o,
+                            ),
+                            1 => huber_gradient_kernel::launch::<f64, CpuRuntime>(
+                                &client,
+                                count.clone(),
+                                dim,
+                                vector,
+                                a,
+                                t,
+                                o,
+                                p1,
+                            ),
+                            2 => quantile_gradient_kernel::launch::<f64, CpuRuntime>(
+                                &client,
+                                count.clone(),
+                                dim,
+                                vector,
+                                a,
+                                t,
+                                o,
+                                p1,
+                                p2,
+                            ),
+                            _ => logloss_gradient_kernel::launch::<f64, CpuRuntime>(
+                                &client,
+                                count.clone(),
+                                dim,
+                                vector,
+                                a,
+                                t,
+                                o,
+                            ),
+                        }
+                    };
+                    let (_, profile) = client
+                        .profile(launch, "der")
+                        .map_err(|e| format!("{e:?}"))?;
+                    let kernel_time = cubecl::future::block_on(profile.resolve()).duration();
+                    let bytes = client.read_one(out)?;
+                    Ok((bytes.to_vec(), kernel_time, start.elapsed()))
                 };
-                let (_, profile) = client.profile(launch, "der").map_err(|e| format!("{e:?}"))?;
-                let kernel_time = cubecl::future::block_on(profile.resolve()).duration();
-                let bytes = client.read_one(out)?;
-                Ok((bytes.to_vec(), kernel_time, start.elapsed()))
-            };
 
             let mut configs = Vec::new();
             for kernel in 0..kernels.len() {
@@ -161,14 +211,22 @@ mod harness {
             let mut kernel_times: Vec<Vec<Duration>> = vec![Vec::new(); configs.len()];
             let mut total_times: Vec<Vec<Duration>> = vec![Vec::new(); configs.len()];
             for _ in 0..reps {
-                for (config, (kt, tt)) in configs.iter().zip(kernel_times.iter_mut().zip(total_times.iter_mut())) {
+                for (config, (kt, tt)) in configs
+                    .iter()
+                    .zip(kernel_times.iter_mut().zip(total_times.iter_mut()))
+                {
                     let (_, kernel_time, total) = run(config.0, config.1, config.2)?;
                     kt.push(kernel_time);
                     tt.push(total);
                 }
             }
-            println!("\n== n={n} (median of {reps}; all configurations bit-identical to scalar w=1)");
-            println!("{:<9} {:>3} {:>3} | {:>9} {:>9}", "kernel", "w", "vec", "kern ms", "total ms");
+            println!(
+                "\n== n={n} (median of {reps}; all configurations bit-identical to scalar w=1)"
+            );
+            println!(
+                "{:<9} {:>3} {:>3} | {:>9} {:>9}",
+                "kernel", "w", "vec", "kern ms", "total ms"
+            );
             for (config, (kt, tt)) in configs.iter().zip(kernel_times.iter().zip(&total_times)) {
                 println!(
                     "{:<9} {:>3} {:>3} | {:>9.3} {:>9.3}",

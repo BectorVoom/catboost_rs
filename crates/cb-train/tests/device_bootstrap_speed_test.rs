@@ -25,15 +25,18 @@
 //! precise cross-implementation numbers come from the CUDA bench harness.
 //!
 //! rocm/cuda only; cpu/wgpu print a SKIP line.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 #[cfg(any(feature = "rocm", feature = "cuda"))]
 mod device {
     use cb_backend::GpuBackend;
     use cb_compute::{EScoreFunction, LeafMethod, Loss};
-    use cb_train::{
-        train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType,
-    };
+    use cb_train::{train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
     use std::time::Instant;
 
     /// The pre-WR-01 CPU-fallback penalty was ~8.4× the `No` row. A sampled fit that
@@ -47,7 +50,11 @@ mod device {
         let mut columns = Vec::with_capacity(nf);
         let mut borders = Vec::with_capacity(nf);
         for f in 0..nf {
-            columns.push((0..n).map(|i| ((i * 7 + f * 13) % 32) as f32).collect::<Vec<f32>>());
+            columns.push(
+                (0..n)
+                    .map(|i| ((i * 7 + f * 13) % 32) as f32)
+                    .collect::<Vec<f32>>(),
+            );
             borders.push((0..31).map(|k| k as f64 + 0.5).collect::<Vec<f64>>());
         }
         let target = (0..n)
@@ -111,13 +118,33 @@ mod device {
             let p = params(bt, ss, tp);
             // Warm run absorbs kernel JIT / allocator warm-up so the timed run measures
             // steady-state training, not first-launch compilation.
-            let _ = train(&GpuBackend::default(), &columns, &borders, &target, &[], &p, None)
-                .expect("warm fit must succeed");
+            let _ = train(
+                &GpuBackend::default(),
+                &columns,
+                &borders,
+                &target,
+                &[],
+                &p,
+                None,
+            )
+            .expect("warm fit must succeed");
             let t0 = Instant::now();
-            let m = train(&GpuBackend::default(), &columns, &borders, &target, &[], &p, None)
-                .expect("timed fit must succeed");
+            let m = train(
+                &GpuBackend::default(),
+                &columns,
+                &borders,
+                &target,
+                &[],
+                &p,
+                None,
+            )
+            .expect("timed fit must succeed");
             let s = t0.elapsed().as_secs_f64();
-            assert_eq!(m.oblivious_trees.len(), p.iterations, "all trees must be grown");
+            assert_eq!(
+                m.oblivious_trees.len(),
+                p.iterations,
+                "all trees must be grown"
+            );
             s
         };
 

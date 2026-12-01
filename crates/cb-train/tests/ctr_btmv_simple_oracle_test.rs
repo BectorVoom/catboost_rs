@@ -11,8 +11,12 @@
 //!    real v1 limitation, and E20 flips this test rather than deleting it.
 //! 4. The f32-vs-f64 `Sum` accumulation differential at fixture scale — a
 //!    REPORTING step, not a gate (the real gate is E07's accumulator test).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
-
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -138,7 +142,11 @@ fn btmv_simple_predictions_match_upstream_within_1e_minus_5() {
         .with_ctr_data(cb_model::CtrData::from_baked(&baked));
     let actual = cb_model::predict_raw_cat(&model, &[], &cat_cols);
 
-    assert_eq!(actual.len(), expected.len(), "prediction count must match upstream");
+    assert_eq!(
+        actual.len(),
+        expected.len(),
+        "prediction count must match upstream"
+    );
     assert!(
         actual.iter().any(|v| *v != actual[0]),
         "predictions are constant — the gate would be vacuous"
@@ -170,7 +178,11 @@ fn btmv_baked_table_carries_a_non_empty_mean_vector() {
         "CtrData::from_baked used to hard-code mean: Vec::new(), silently \
          discarding every mean table"
     );
-    assert_eq!(table.mean.len(), table.hashes.len(), "one (Sum, Count) per bucket");
+    assert_eq!(
+        table.mean.len(),
+        table.hashes.len(),
+        "one (Sum, Count) per bucket"
+    );
     assert!(
         table.int_counts.is_empty(),
         "the mean types carry (Sum, Count) pairs, not class counts"

@@ -54,7 +54,12 @@
 //! This is the same degeneracy class the BoW oracle (06.5-03) canonicalizes, here
 //! made orientation-invariant for the mixed layout. NO weakened tolerance — the
 //! ≤1e-5 magnitudes are exact; only the (genuinely ambiguous) leaf ORDER is freed.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -109,7 +114,10 @@ fn corpus() -> (Vec<String>, Vec<Vec<f32>>, Vec<f32>, Vec<f64>, Vec<f32>) {
         .iter()
         .map(|&v| v as f32)
         .collect();
-    let targets: Vec<f32> = labels.iter().map(|&y| if y > 0.5 { 1.0 } else { 0.0 }).collect();
+    let targets: Vec<f32> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1.0 } else { 0.0 })
+        .collect();
     (texts, embeddings, numeric, labels, targets)
 }
 
@@ -220,7 +228,10 @@ fn canonical_leaf_pairs(model: &CbTrainModel, feats: &MixedEstimatedFeatures) ->
         let mut distinct: Vec<(usize, f64)> = Vec::new();
         for s in &tree.splits {
             let key = (s.feature, s.border);
-            if !distinct.iter().any(|&(f, b)| f == key.0 && (b - key.1).abs() <= 1e-12) {
+            if !distinct
+                .iter()
+                .any(|&(f, b)| f == key.0 && (b - key.1).abs() <= 1e-12)
+            {
                 distinct.push(key);
             }
         }
@@ -284,8 +295,7 @@ fn sorted(mut v: Vec<f64>) -> Vec<f64> {
 #[test]
 fn mixed_oracle_staged_approx_match_upstream() {
     let (_model, _feats, staged) = train_mixed();
-    let expected =
-        load_f64_vec(&fixture("text_embedding_mixed/staged.npy")).expect("staged.npy");
+    let expected = load_f64_vec(&fixture("text_embedding_mixed/staged.npy")).expect("staged.npy");
     compare_stage(Stage::StagedApprox, &expected, &staged)
         .unwrap_or_else(|e| panic!("mixed staged approx diverged from upstream: {e:?}"));
 }
@@ -298,7 +308,10 @@ fn mixed_oracle_predictions_match_upstream() {
     let expected =
         load_f64_vec(&fixture("text_embedding_mixed/predictions.npy")).expect("predictions.npy");
     let n = expected.len();
-    assert!(staged.len() >= n, "staged buffer covers the final iteration");
+    assert!(
+        staged.len() >= n,
+        "staged buffer covers the final iteration"
+    );
     let actual = &staged[staged.len() - n..];
     compare_stage(Stage::Predictions, &expected, actual)
         .unwrap_or_else(|e| panic!("mixed predictions diverged from upstream: {e:?}"));
@@ -320,22 +333,35 @@ fn mixed_oracle_predictions_match_upstream() {
 #[test]
 fn mixed_oracle_split_structure_matches_upstream() {
     let (model, _feats, _staged) = train_mixed();
-    let expected =
-        load_f64_vec(&fixture("text_embedding_mixed/splits.npy")).expect("splits.npy");
+    let expected = load_f64_vec(&fixture("text_embedding_mixed/splits.npy")).expect("splits.npy");
     // Upstream stores 1 distinct split per tree.
-    assert_eq!(expected.len(), model.oblivious_trees.len(), "1 distinct split/tree");
+    assert_eq!(
+        expected.len(),
+        model.oblivious_trees.len(),
+        "1 distinct split/tree"
+    );
     for (t, tree) in model.oblivious_trees.iter().enumerate() {
         let mut distinct: Vec<(usize, f64)> = Vec::new();
         for s in &tree.splits {
-            if !distinct.iter().any(|&(f, b)| f == s.feature && (b - s.border).abs() <= 1e-12) {
+            if !distinct
+                .iter()
+                .any(|&(f, b)| f == s.feature && (b - s.border).abs() <= 1e-12)
+            {
                 distinct.push((s.feature, s.border));
             }
         }
-        assert_eq!(distinct.len(), 1, "tree {t}: exactly one distinct split (depth-1)");
+        assert_eq!(
+            distinct.len(),
+            1,
+            "tree {t}: exactly one distinct split (depth-1)"
+        );
         // The chosen border is a valid separating border for THIS mixed corpus.
         let b = distinct[0].1;
         let valid = (b - 0.0).abs() <= 1e-5 || (b - 0.5).abs() <= 1e-5;
-        assert!(valid, "tree {t}: border {b} is one of the valid separating borders {{0.0, 0.5}}");
+        assert!(
+            valid,
+            "tree {t}: border {b} is one of the valid separating borders {{0.0, 0.5}}"
+        );
     }
     // Upstream's stored borders are themselves drawn from the same valid set.
     for &b in &expected {
@@ -365,7 +391,11 @@ fn mixed_oracle_leaf_value_multiset_matches_upstream() {
         // Upstream's tree-t leaf pair, sorted to its canonical multiset.
         let up_pair = sorted(vec![expected[2 * t], expected[2 * t + 1]]);
         let my_pair = sorted(mine.clone());
-        assert_eq!(my_pair.len(), 2, "tree {t}: a depth-1 tree has 2 reachable leaves");
+        assert_eq!(
+            my_pair.len(),
+            2,
+            "tree {t}: a depth-1 tree has 2 reachable leaves"
+        );
         compare_stage(Stage::LeafValues, &up_pair, &my_pair)
             .unwrap_or_else(|e| panic!("mixed tree {t} leaf-value multiset diverged: {e:?}"));
     }
@@ -394,7 +424,10 @@ fn mixed_oracle_estimated_feature_borders_via_existing_quantizer() {
     let (_model, feats, _staged) = train_mixed();
     assert!(feats.numeric_feature_count >= 1, "numeric block present");
     assert!(feats.text_feature_count >= 1, "BoW text block present");
-    assert!(feats.embedding_feature_count >= 1, "KNN embedding block present");
+    assert!(
+        feats.embedding_feature_count >= 1,
+        "KNN embedding block present"
+    );
 
     let text_base = feats.numeric_feature_count;
     let embed_base = feats.numeric_feature_count + feats.text_feature_count;
@@ -413,7 +446,10 @@ fn mixed_oracle_estimated_feature_borders_via_existing_quantizer() {
                 border[0]
             );
         } else {
-            assert!(border.is_empty(), "BoW feature {f}: degenerate -> no border");
+            assert!(
+                border.is_empty(),
+                "BoW feature {f}: degenerate -> no border"
+            );
         }
     }
 
@@ -475,7 +511,10 @@ fn xor_corpus() -> (Vec<String>, Vec<Vec<f32>>, Vec<f64>, Vec<f32>) {
         .collect();
 
     let labels = load_f64_vec(&fixture("text_embedding_xor/labels.npy")).expect("xor labels.npy");
-    let targets: Vec<f32> = labels.iter().map(|&y| if y > 0.5 { 1.0 } else { 0.0 }).collect();
+    let targets: Vec<f32> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1.0 } else { 0.0 })
+        .collect();
     (texts, embeddings, labels, targets)
 }
 
@@ -493,7 +532,10 @@ fn xor_corpus() -> (Vec<String>, Vec<Vec<f32>>, Vec<f64>, Vec<f32>) {
 /// uses the dimension-major `leaf_values[d * n_leaves + l]` layout; the assert makes
 /// a misuse fail loudly rather than silently reading dimension 0.
 fn staged_apply_offline(model: &CbTrainModel, apply_cols: &[Vec<f32>]) -> (Vec<f64>, Vec<f64>) {
-    assert_eq!(model.approx_dimension, 1, "staged_apply_offline is scalar-only");
+    assert_eq!(
+        model.approx_dimension, 1,
+        "staged_apply_offline is scalar-only"
+    );
     let n = apply_cols.first().map_or(0, Vec::len);
     let mut cumulative = vec![model.bias; n];
     let mut staged: Vec<f64> = Vec::with_capacity(model.oblivious_trees.len() * n);
@@ -501,7 +543,11 @@ fn staged_apply_offline(model: &CbTrainModel, apply_cols: &[Vec<f32>]) -> (Vec<f
         for (obj, cum) in cumulative.iter_mut().enumerate() {
             let mut leaf = 0usize;
             for (k, s) in tree.splits.iter().enumerate() {
-                let v = apply_cols.get(s.feature).and_then(|c| c.get(obj)).copied().unwrap_or(0.0);
+                let v = apply_cols
+                    .get(s.feature)
+                    .and_then(|c| c.get(obj))
+                    .copied()
+                    .unwrap_or(0.0);
                 if f64::from(v) > s.border {
                     leaf |= 1usize << k;
                 }
@@ -580,7 +626,10 @@ fn train_xor() -> (CbTrainModel, MixedEstimatedFeatures, Vec<f64>) {
 fn xor_oracle_knn_stored_border_is_half() {
     let (_model, feats, _staged) = train_xor();
     assert!(feats.text_feature_count >= 1, "BoW text block present");
-    assert!(feats.embedding_feature_count >= 1, "KNN embedding block present");
+    assert!(
+        feats.embedding_feature_count >= 1,
+        "KNN embedding block present"
+    );
 
     let text_base = feats.numeric_feature_count; // == 0 (no numeric)
     let embed_base = feats.numeric_feature_count + feats.text_feature_count;
@@ -617,11 +666,13 @@ fn xor_oracle_knn_stored_border_is_half() {
     // Upstream's stored borders are drawn from {0.5, 1.5} (the online {0,1,2}
     // distribution) — confirm the fixture itself never carries an offline 1.5-only
     // KNN border without a 0.5 partner.
-    let expected =
-        load_f64_vec(&fixture("text_embedding_xor/splits.npy")).expect("xor splits.npy");
+    let expected = load_f64_vec(&fixture("text_embedding_xor/splits.npy")).expect("xor splits.npy");
     for &b in &expected {
         let valid = (b - 0.5).abs() <= 1e-5 || (b - 1.5).abs() <= 1e-5;
-        assert!(valid, "upstream XOR border {b} in {{0.5, 1.5}} (online {{0,1,2}} grid)");
+        assert!(
+            valid,
+            "upstream XOR border {b} in {{0.5, 1.5}} (online {{0,1,2}} grid)"
+        );
     }
 }
 
@@ -648,7 +699,10 @@ fn xor_oracle_both_estimated_features_are_load_bearing() {
         }
     }
     assert!(used_text, "XOR fit must split on the BoW word feature");
-    assert!(used_embed, "XOR fit must split on the KNN embedding feature");
+    assert!(
+        used_embed,
+        "XOR fit must split on the KNN embedding feature"
+    );
 }
 
 // ===========================================================================
@@ -685,8 +739,7 @@ fn xor_oracle_both_estimated_features_are_load_bearing() {
 #[test]
 fn xor_oracle_staged_approx_match_upstream() {
     let (_model, _feats, staged) = train_xor();
-    let expected =
-        load_f64_vec(&fixture("text_embedding_xor/staged.npy")).expect("xor staged.npy");
+    let expected = load_f64_vec(&fixture("text_embedding_xor/staged.npy")).expect("xor staged.npy");
     compare_stage(Stage::StagedApprox, &expected, &staged)
         .unwrap_or_else(|e| panic!("xor staged approx diverged from upstream: {e:?}"));
 }
@@ -700,9 +753,11 @@ fn xor_oracle_predictions_match_upstream() {
     let expected =
         load_f64_vec(&fixture("text_embedding_xor/predictions.npy")).expect("xor predictions.npy");
     let n = expected.len();
-    assert!(staged.len() >= n, "staged buffer covers the final iteration");
+    assert!(
+        staged.len() >= n,
+        "staged buffer covers the final iteration"
+    );
     let actual = &staged[staged.len() - n..];
     compare_stage(Stage::Predictions, &expected, actual)
         .unwrap_or_else(|e| panic!("xor predictions diverged from upstream: {e:?}"));
 }
-

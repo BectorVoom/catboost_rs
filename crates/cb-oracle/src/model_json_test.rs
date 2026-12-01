@@ -146,7 +146,10 @@ fn ctr_data_counter_table_exposes_single_count_and_denominator() {
     }"#;
 
     let model: ModelJson = serde_json::from_str(json).expect("counter ctr_data parses");
-    let table = model.ctr_data().get("0/Counter").expect("counter table keyed");
+    let table = model
+        .ctr_data()
+        .get("0/Counter")
+        .expect("counter table keyed");
     assert_eq!(table.counter_denominator, 9);
     let counts = table.bucket_counts().expect("counter counts parse");
     assert_eq!(counts, vec![vec![7_i64], vec![2]]);
@@ -203,7 +206,10 @@ fn non_symmetric_depthwise_parses_into_non_empty_flat_triple() {
     // Pitfall-3 warning sign: a zero-length triple means the nested schema was
     // mis-parsed as oblivious. Every tree must have nodes + distinct leaves.
     for (i, t) in flat.iter().enumerate() {
-        assert!(!t.step_nodes.is_empty(), "tree {i}: empty step_nodes (Pitfall 3)");
+        assert!(
+            !t.step_nodes.is_empty(),
+            "tree {i}: empty step_nodes (Pitfall 3)"
+        );
         assert_eq!(
             t.split_borders.len(),
             t.step_nodes.len(),
@@ -214,15 +220,26 @@ fn non_symmetric_depthwise_parses_into_non_empty_flat_triple() {
             t.step_nodes.len(),
             "tree {i}: per-node leaf-id length mismatch"
         );
-        assert!(!t.leaf_values.is_empty(), "tree {i}: zero distinct leaves (Pitfall 3)");
+        assert!(
+            !t.leaf_values.is_empty(),
+            "tree {i}: zero distinct leaves (Pitfall 3)"
+        );
         assert_eq!(
             t.leaf_values.len(),
             t.leaf_weights.len(),
             "tree {i}: leaf value/weight length mismatch"
         );
         // Leaf count == number of terminal (0,0) step nodes.
-        let terminal = t.step_nodes.iter().filter(|&&(l, r)| l == 0 && r == 0).count();
-        assert_eq!(terminal, t.leaf_values.len(), "tree {i}: leaf count mismatch");
+        let terminal = t
+            .step_nodes
+            .iter()
+            .filter(|&&(l, r)| l == 0 && r == 0)
+            .count();
+        assert_eq!(
+            terminal,
+            t.leaf_values.len(),
+            "tree {i}: leaf count mismatch"
+        );
     }
 }
 
@@ -317,11 +334,7 @@ fn upstream_one_hot_model_json_parses_and_yields_float_borders_only() {
         "float_feature_borders() must return exactly the float features' borders"
     );
 
-    let splits = &model
-        .oblivious_trees
-        .first()
-        .expect("one tree")
-        .splits;
+    let splits = &model.oblivious_trees.first().expect("one tree").splits;
     assert_eq!(splits.len(), 2, "both splits must survive the parse");
     assert!(
         !splits[0].is_one_hot(),

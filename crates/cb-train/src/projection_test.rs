@@ -50,13 +50,21 @@ fn projection_enumeration_count_complexity_two_includes_pairs() {
 fn projection_enumeration_count_complexity_three_includes_triples() {
     // max_ctr_complexity == 3 over 3 features → 3 simple + 3 pairs + 1 triple = 7.
     let projs = enumerate_projections(3, 3);
-    assert_eq!(projs.len(), 7, "3 simple + 3 pairs + 1 triple at complexity 3");
+    assert_eq!(
+        projs.len(),
+        7,
+        "3 simple + 3 pairs + 1 triple at complexity 3"
+    );
     let triples: Vec<&[usize]> = projs
         .iter()
         .filter(|p| p.full_projection_length() == 3)
         .map(TProjection::cat_features)
         .collect();
-    assert_eq!(triples, vec![&[0usize, 1, 2][..]], "the single 3-feature combination");
+    assert_eq!(
+        triples,
+        vec![&[0usize, 1, 2][..]],
+        "the single 3-feature combination"
+    );
 }
 
 #[test]
@@ -75,8 +83,14 @@ fn projection_gate_bounds_length_by_complexity() {
 
 #[test]
 fn projection_complexity_zero_emits_nothing() {
-    assert!(enumerate_projections(4, 0).is_empty(), "complexity 0 → no CTRs");
-    assert!(enumerate_projections(0, 4).is_empty(), "no features → no CTRs");
+    assert!(
+        enumerate_projections(4, 0).is_empty(),
+        "complexity 0 → no CTRs"
+    );
+    assert!(
+        enumerate_projections(0, 4).is_empty(),
+        "no features → no CTRs"
+    );
 }
 
 #[test]
@@ -173,7 +187,7 @@ fn projection_combined_hash_skips_out_of_range_members() {
     // (checked .get) — no panic, no OOB.
     let proj = TProjection::from_features(&[0, 5]);
     let h = [7u32]; // only feature 0 present
-    // Folds only feature 0; feature 5 is skipped.
+                    // Folds only feature 0; feature 5 is skipped.
     let expected = TProjection::single(0).combined_hash(&h);
     assert_eq!(proj.combined_hash(&h), expected);
 }

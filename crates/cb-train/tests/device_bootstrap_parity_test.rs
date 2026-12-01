@@ -134,9 +134,8 @@ mod device {
     use super::{fixture, params_with, EPS};
     use cb_backend::GpuBackend;
     use cb_compute::{
-        FamilyTreeArgs,
         rmse_der1, rmse_der2, Derivatives, DeviceGrownTree, DeviceTrainConfig, EScoreFunction,
-        Loss, Runtime,
+        FamilyTreeArgs, Loss, Runtime,
     };
     use cb_core::{CbError, CbResult};
     use cb_model::Model as CbModel;
@@ -160,8 +159,16 @@ mod device {
             _approx_dimension: usize,
         ) -> CbResult<Derivatives> {
             Ok(Derivatives {
-                der1: approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect(),
-                der2: approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect(),
+                der1: approx
+                    .iter()
+                    .zip(target)
+                    .map(|(&a, &t)| rmse_der1(a, t))
+                    .collect(),
+                der2: approx
+                    .iter()
+                    .zip(target)
+                    .map(|(&a, &t)| rmse_der2(a, t))
+                    .collect(),
             })
         }
     }
@@ -201,7 +208,8 @@ mod device {
             target: &[f64],
             approx_dimension: usize,
         ) -> CbResult<Derivatives> {
-            self.inner.compute_gradients(loss, approx, target, approx_dimension)
+            self.inner
+                .compute_gradients(loss, approx, target, approx_dimension)
         }
 
         #[allow(clippy::too_many_arguments)]
@@ -247,10 +255,12 @@ mod device {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
             self.last_sample_len.store(sample.len(), Ordering::Relaxed);
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -278,8 +288,16 @@ mod device {
         let gpu = CountingGpu::new();
         let dev = train(&gpu, &columns, &borders, &target, &[], params, None)
             .unwrap_or_else(|e| panic!("[{label}] device train failed: {e:?}"));
-        let cpu = train(&CpuRefRuntime, &columns, &borders, &target, &[], params, None)
-            .unwrap_or_else(|e| panic!("[{label}] cpu train failed: {e:?}"));
+        let cpu = train(
+            &CpuRefRuntime,
+            &columns,
+            &borders,
+            &target,
+            &[],
+            params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] cpu train failed: {e:?}"));
 
         // ── Anti-false-pass 1: the device really grew every tree. ──
         assert_eq!(
@@ -304,7 +322,12 @@ mod device {
         // Per-tree structural comparison + each divergent tree's OWN contribution
         // delta (the WR01-S12 evidence).
         let mut mismatches: Vec<(usize, f64)> = Vec::new();
-        for (t, (d, c)) in dev.oblivious_trees.iter().zip(cpu.oblivious_trees.iter()).enumerate() {
+        for (t, (d, c)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(cpu.oblivious_trees.iter())
+            .enumerate()
+        {
             if d.splits == c.splits {
                 continue;
             }
@@ -312,8 +335,10 @@ mod device {
             dev_one.oblivious_trees = vec![d.clone()];
             let mut cpu_one = cpu.clone();
             cpu_one.oblivious_trees = vec![c.clone()];
-            let dp = cb_model::predict_raw(&CbModel::from_trained(&dev_one, borders.clone()), &columns);
-            let cp = cb_model::predict_raw(&CbModel::from_trained(&cpu_one, borders.clone()), &columns);
+            let dp =
+                cb_model::predict_raw(&CbModel::from_trained(&dev_one, borders.clone()), &columns);
+            let cp =
+                cb_model::predict_raw(&CbModel::from_trained(&cpu_one, borders.clone()), &columns);
             let tree_max = dp
                 .iter()
                 .zip(cp.iter())
@@ -321,21 +346,32 @@ mod device {
             mismatches.push((t, tree_max));
         }
 
-        let dev_pred = cb_model::predict_raw(&CbModel::from_trained(&dev, borders.clone()), &columns);
-        let cpu_pred = cb_model::predict_raw(&CbModel::from_trained(&cpu, borders.clone()), &columns);
-        (dev_pred, cpu_pred, mismatches, gpu.last_sample_len.load(Ordering::Relaxed))
+        let dev_pred =
+            cb_model::predict_raw(&CbModel::from_trained(&dev, borders.clone()), &columns);
+        let cpu_pred =
+            cb_model::predict_raw(&CbModel::from_trained(&cpu, borders.clone()), &columns);
+        (
+            dev_pred,
+            cpu_pred,
+            mismatches,
+            gpu.last_sample_len.load(Ordering::Relaxed),
+        )
     }
 
     fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
         assert_eq!(a.len(), b.len(), "prediction lengths must agree");
-        a.iter().zip(b.iter()).fold(0.0_f64, |m, (&x, &y)| m.max((x - y).abs()))
+        a.iter()
+            .zip(b.iter())
+            .fold(0.0_f64, |m, (&x, &y)| m.max((x - y).abs()))
     }
 
     /// `WR01-S11` + `WR01-S12`: the base grower at `bootstrap_type = No`.
     pub fn base_grower_holds_1e5() {
-        for &(n, nf, depth, iters) in
-            &[(512usize, 4usize, 3usize, 5usize), (2048, 8, 6, 10), (20000, 16, 6, 20)]
-        {
+        for &(n, nf, depth, iters) in &[
+            (512usize, 4usize, 3usize, 5usize),
+            (2048, 8, 6, 10),
+            (20000, 16, 6, 20),
+        ] {
             let label = format!("BASE n={n} nf={nf} d={depth} it={iters}");
             let params = params_with(EBootstrapType::No, 1.0, 0.0, depth, iters);
             let (dev, cpu, mismatches, sample_len) = both(&label, &params, n, nf);
@@ -408,7 +444,11 @@ mod device {
                 "[{label}] max|Δpred(device,cpu)|={max_d:.3e} split_mismatched_trees={}/{iters} \
                  first_mismatched_trees={:?}",
                 mismatches.len(),
-                mismatches.iter().map(|(t, _)| *t).take(6).collect::<Vec<_>>(),
+                mismatches
+                    .iter()
+                    .map(|(t, _)| *t)
+                    .take(6)
+                    .collect::<Vec<_>>(),
             );
             assert!(
                 max_d <= EPS,
@@ -503,7 +543,11 @@ mod device {
             .expect("Poisson must TRAIN on the device backend (upstream's GPU task type does)");
         // The device really grew every tree — otherwise "it trained" would mean a CPU
         // fallback that cannot even express Poisson.
-        assert_eq!(gpu.begun.load(Ordering::Relaxed), 1, "the device session must be accepted for Poisson");
+        assert_eq!(
+            gpu.begun.load(Ordering::Relaxed),
+            1,
+            "the device session must be accepted for Poisson"
+        );
         assert_eq!(
             gpu.grown.load(Ordering::Relaxed),
             params.iterations,
@@ -518,17 +562,30 @@ mod device {
         );
         assert_eq!(dev.oblivious_trees.len(), params.iterations);
 
-        let cpu_err = train(&CpuRefRuntime, &columns, &borders, &target, &[], &params, None)
-            .expect_err("Poisson must be REFUSED on the CPU grower, as upstream refuses it");
+        let cpu_err = train(
+            &CpuRefRuntime,
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .expect_err("Poisson must be REFUSED on the CPU grower, as upstream refuses it");
         assert!(
             matches!(cpu_err, CbError::Degenerate(_)),
             "CPU Poisson rejection must stay CbError::Degenerate, got {cpu_err:?}"
         );
         assert!(
-            cpu_err.to_string().contains("poisson bootstrap is not supported on CPU"),
+            cpu_err
+                .to_string()
+                .contains("poisson bootstrap is not supported on CPU"),
             "the CPU rejection should carry upstream's wording, got: {cpu_err}"
         );
-        println!("[poisson] device trained {} trees; CPU refused: {cpu_err}", gpu.grown.load(Ordering::Relaxed));
+        println!(
+            "[poisson] device trained {} trees; CPU refused: {cpu_err}",
+            gpu.grown.load(Ordering::Relaxed)
+        );
     }
 }
 

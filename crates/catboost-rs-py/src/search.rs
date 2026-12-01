@@ -108,8 +108,7 @@ pub(crate) fn expand_param_grid(
         let mut next: Vec<Vec<Py<PyAny>>> = Vec::with_capacity(combos.len() * values.len());
         for combo in &combos {
             for value in values {
-                let mut extended: Vec<Py<PyAny>> =
-                    combo.iter().map(|p| p.clone_ref(py)).collect();
+                let mut extended: Vec<Py<PyAny>> = combo.iter().map(|p| p.clone_ref(py)).collect();
                 extended.push(value.clone_ref(py));
                 next.push(extended);
             }
@@ -251,8 +250,9 @@ fn parse_error_score(obj: Option<&Bound<'_, PyAny>>) -> PyResult<ErrorScore> {
 fn warn_fit_failed(py: Python<'_>, failures: &[(usize, String)], total: usize) -> PyResult<()> {
     let n = failures.len();
     let first = failures.first().map_or("", |(_, m)| m.as_str());
-    let msg =
-        format!("{n} of {total} candidate fits failed and were assigned error_score; first error: {first}");
+    let msg = format!(
+        "{n} of {total} candidate fits failed and were assigned error_score; first error: {first}"
+    );
     let category = py.get_type::<FitFailedWarning>();
     py.import("warnings")?
         .getattr("warn")?

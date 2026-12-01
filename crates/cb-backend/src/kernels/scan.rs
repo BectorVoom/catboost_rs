@@ -58,7 +58,10 @@ where
     let in_handle = client.create(cubecl::bytes::Bytes::from_elems(input.to_vec()));
     // Single cube covers N <= CUBE_DIM (the documented oracle scope): the kernel maps
     // one unit to one element, so a wider input would be silently truncated.
-    assert!(n <= CUBE_DIM, "single-cube block-scan oracle scope: n <= {CUBE_DIM}, got {n}");
+    assert!(
+        n <= CUBE_DIM,
+        "single-cube block-scan oracle scope: n <= {CUBE_DIM}, got {n}"
+    );
     let width = crate::gpu_runtime::single_cube_dim(n);
     let num_cubes = n.div_ceil(width).max(1);
     let out_handle = client.empty(n * std::mem::size_of::<F>());
@@ -77,7 +80,10 @@ where
         // Same host-side capability query the production launcher uses: the plane arm
         // on a device that has planes, the plane-free arm on the CPU runtime (whose
         // plane ops do not compile). Both must produce the same scan.
-        client.features().plane.contains(cubecl::features::Plane::Ops),
+        client
+            .features()
+            .plane
+            .contains(cubecl::features::Plane::Ops),
     );
 
     let bytes = client.read_one(out_handle).unwrap();
@@ -137,7 +143,11 @@ fn block_scan_inclusive_matches_cpu_prefix_sum_f64() {
     let device = run_scan(&input, true);
     let baseline = cpu_inclusive_scan(&input);
 
-    assert_eq!(device.len(), input.len(), "scan output length must equal input length");
+    assert_eq!(
+        device.len(),
+        input.len(),
+        "scan output length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[scan f64 inclusive n=24] max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -161,7 +171,10 @@ fn block_scan_exclusive_matches_cpu_prefix_sum_f64() {
         device[0]
     );
     let (abs, rel) = max_divergence(&device, &baseline);
-    println!("[scan f64 exclusive n=24] device[0]={} max abs_div={abs:.3e} rel_div={rel:.3e}", device[0]);
+    println!(
+        "[scan f64 exclusive n=24] device[0]={} max abs_div={abs:.3e} rel_div={rel:.3e}",
+        device[0]
+    );
     assert!(
         rel <= F64_REL_TOL || abs <= F64_REL_TOL,
         "f64 exclusive scan diverged too far: abs={abs:.3e} rel={rel:.3e}"
@@ -170,7 +183,9 @@ fn block_scan_exclusive_matches_cpu_prefix_sum_f64() {
 
 #[test]
 fn block_scan_inclusive_matches_cpu_prefix_sum_f32() {
-    let input: Vec<f32> = (0..30).map(|k| ((k % 7) as f32) - 3.0 + 0.25 * (k as f32)).collect();
+    let input: Vec<f32> = (0..30)
+        .map(|k| ((k % 7) as f32) - 3.0 + 0.25 * (k as f32))
+        .collect();
 
     let device_f32 = run_scan(&input, true);
     let device: Vec<f64> = device_f32.iter().map(|&v| f64::from(v)).collect();
@@ -234,10 +249,18 @@ fn full_scan_behaviour_example_small() {
     let input = vec![3.0_f64, 1.0, 4.0, 1.0, 5.0];
 
     let incl = crate::kernels::full_scan(&input, true).unwrap();
-    assert_eq!(incl, vec![3.0, 4.0, 8.0, 9.0, 14.0], "inclusive scan of [3,1,4,1,5]");
+    assert_eq!(
+        incl,
+        vec![3.0, 4.0, 8.0, 9.0, 14.0],
+        "inclusive scan of [3,1,4,1,5]"
+    );
 
     let excl = crate::kernels::full_scan(&input, false).unwrap();
-    assert_eq!(excl, vec![0.0, 3.0, 4.0, 8.0, 9.0], "exclusive scan of [3,1,4,1,5]");
+    assert_eq!(
+        excl,
+        vec![0.0, 3.0, 4.0, 8.0, 9.0],
+        "exclusive scan of [3,1,4,1,5]"
+    );
 }
 
 /// `full_scan` empty / n=1 edge cases short-circuit unchanged (Task 1 behaviour).
@@ -250,7 +273,10 @@ fn full_scan_edge_cases() {
     let one = vec![42.5_f64];
     let incl = crate::kernels::full_scan(&one, true).unwrap();
     assert_eq!(incl.len(), 1);
-    assert!((incl[0] - 42.5).abs() <= F64_ABS_TOL_TIGHT, "n=1 inclusive = [x]");
+    assert!(
+        (incl[0] - 42.5).abs() <= F64_ABS_TOL_TIGHT,
+        "n=1 inclusive = [x]"
+    );
     let excl = crate::kernels::full_scan(&one, false).unwrap();
     assert_eq!(excl.len(), 1);
     assert!(excl[0].abs() <= F64_ABS_TOL_TIGHT, "n=1 exclusive = [0]");
@@ -267,7 +293,11 @@ fn full_scan_inclusive_matches_serial_large_n() {
     let device = crate::kernels::full_scan(&input, true).unwrap();
     let baseline = cpu_inclusive_scan(&input);
 
-    assert_eq!(device.len(), n, "scan output length must equal input length");
+    assert_eq!(
+        device.len(),
+        n,
+        "scan output length must equal input length"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[full_scan f64 inclusive n={n}] max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -286,7 +316,10 @@ fn full_scan_exclusive_matches_serial_large_n() {
     let baseline = cpu_exclusive_scan(&input);
 
     assert_eq!(device.len(), n);
-    assert!(device[0].abs() <= F64_ABS_TOL_TIGHT, "exclusive scan[0] must be 0.0");
+    assert!(
+        device[0].abs() <= F64_ABS_TOL_TIGHT,
+        "exclusive scan[0] must be 0.0"
+    );
     let (abs, rel) = max_divergence(&device, &baseline);
     println!("[full_scan f64 exclusive n={n}] max abs_div={abs:.3e} rel_div={rel:.3e}");
     assert!(
@@ -322,7 +355,13 @@ fn block_scan_empty_input_short_circuits() {
     // both the inclusive and exclusive comptime flags.
     let empty: Vec<f64> = Vec::new();
     let incl = crate::gpu_runtime::launch_block_scan_f64(&empty, true).unwrap();
-    assert!(incl.is_empty(), "launch_block_scan_f64(&[], true) must return Ok(vec![])");
+    assert!(
+        incl.is_empty(),
+        "launch_block_scan_f64(&[], true) must return Ok(vec![])"
+    );
     let excl = crate::gpu_runtime::launch_block_scan_f64(&empty, false).unwrap();
-    assert!(excl.is_empty(), "launch_block_scan_f64(&[], false) must return Ok(vec![])");
+    assert!(
+        excl.is_empty(),
+        "launch_block_scan_f64(&[], false) must return Ok(vec![])"
+    );
 }

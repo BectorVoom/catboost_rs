@@ -88,7 +88,9 @@ pub enum CoreMlExportError {
     /// MultiQuantile). This first slice exports a SCALAR regressor only; a
     /// multi-dimension model would need a per-class leaf channel this exporter
     /// does not emit, so it is rejected rather than silently flattened.
-    #[error("model is multi-dimensional (approx_dimension > 1), which CoreML export does not support")]
+    #[error(
+        "model is multi-dimensional (approx_dimension > 1), which CoreML export does not support"
+    )]
     MultiDimUnsupported,
 
     /// Failed to encode the built CoreML model to protobuf bytes.
@@ -186,9 +188,7 @@ fn build_tree_nodes(tree: &ObliviousTree, tree_id: u64) -> Vec<cm::TreeNode> {
     for level in (0..k).rev() {
         let first_id = first_internal_id(k, level);
         // Level L tests splits[k-1-L] (reversed split order — module doc).
-        let split_idx = k
-            .checked_sub(1)
-            .and_then(|m| m.checked_sub(level));
+        let split_idx = k.checked_sub(1).and_then(|m| m.checked_sub(level));
         let split = split_idx
             .and_then(|idx| tree.splits.get(idx))
             .and_then(ModelSplit::as_float);
@@ -209,9 +209,7 @@ fn build_tree_nodes(tree: &ObliviousTree, tree_id: u64) -> Vec<cm::TreeNode> {
         };
         for p in 0..n_at_level {
             let node_id = first_id.saturating_add(u64::try_from(p).unwrap_or(u64::MAX));
-            let two_p = u64::try_from(p)
-                .unwrap_or(u64::MAX)
-                .saturating_mul(2);
+            let two_p = u64::try_from(p).unwrap_or(u64::MAX).saturating_mul(2);
             let false_child = children_base.saturating_add(two_p);
             let true_child = false_child.saturating_add(1);
             nodes.push(cm::TreeNode {
@@ -277,10 +275,12 @@ fn build_model(model: &Model) -> cm::Model {
         name: "prediction".to_owned(),
         short_description: String::new(),
         r#type: Some(cm::FeatureType {
-            r#type: Some(cm::feature_type::Type::MultiArrayType(cm::ArrayFeatureType {
-                shape: vec![1],
-                data_type: cm::ArrayDataType::Double as i32,
-            })),
+            r#type: Some(cm::feature_type::Type::MultiArrayType(
+                cm::ArrayFeatureType {
+                    shape: vec![1],
+                    data_type: cm::ArrayDataType::Double as i32,
+                },
+            )),
         }),
     };
 
@@ -294,7 +294,9 @@ fn build_model(model: &Model) -> cm::Model {
         specification_version: 1,
         description: Some(description),
         is_updatable: false,
-        r#type: Some(cm::model::Type::TreeEnsembleRegressor(build_regressor(model))),
+        r#type: Some(cm::model::Type::TreeEnsembleRegressor(build_regressor(
+            model,
+        ))),
     }
 }
 

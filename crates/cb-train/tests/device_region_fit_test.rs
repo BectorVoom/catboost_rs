@@ -16,7 +16,13 @@
 //! Kaggle CUDA ε=1e-4 sign-off is deferred to Plan 09; the in-env oracle is the local gate.
 //! Lives under `tests/` (integration) so `cb_train` is the SAME external crate instance
 //! `cb_model` links (the dev-dep diamond a src test would hit, 12-02 SUMMARY Deviation 2).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -117,10 +123,16 @@ mod device {
             _approx_dimension: usize,
         ) -> CbResult<Derivatives> {
             // The fixture is RMSE / single-dimension: der1 = target - approx, der2 = -1.
-            let der1: Vec<f64> =
-                approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-            let der2: Vec<f64> =
-                approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+            let der1: Vec<f64> = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der1(a, t))
+                .collect();
+            let der2: Vec<f64> = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der2(a, t))
+                .collect();
             Ok(Derivatives { der1, der2 })
         }
     }
@@ -130,11 +142,27 @@ mod device {
         let params = region_params();
 
         // DEVICE fit (GpuBackend commits to the Plan-04 device Region PATH grow).
-        let dev = train(&GpuBackend::default(), &columns, &borders, &target, &[], &params, None)
-            .unwrap_or_else(|e| panic!("[region] device Region train failed: {e:?}"));
+        let dev = train(
+            &GpuBackend::default(),
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[region] device Region train failed: {e:?}"));
         // CPU reference fit (declines device → region_grower).
-        let cpu = train(&CpuRefRuntime, &columns, &borders, &target, &[], &params, None)
-            .unwrap_or_else(|e| panic!("[region] cpu Region train failed: {e:?}"));
+        let cpu = train(
+            &CpuRefRuntime,
+            &columns,
+            &borders,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[region] cpu Region train failed: {e:?}"));
 
         // The DEVICE fit folds into region_trees (NOT a degenerate ObliviousTree / NonSymmetric).
         assert!(
@@ -160,8 +188,14 @@ mod device {
         }
 
         // The CPU reference is likewise all-region.
-        assert!(cpu.oblivious_trees.is_empty(), "[region] cpu reference must be all-region");
-        assert!(cpu.non_symmetric_trees.is_empty(), "[region] cpu reference must be all-region");
+        assert!(
+            cpu.oblivious_trees.is_empty(),
+            "[region] cpu reference must be all-region"
+        );
+        assert!(
+            cpu.non_symmetric_trees.is_empty(),
+            "[region] cpu reference must be all-region"
+        );
         assert_eq!(cpu.region_trees.len(), params.iterations);
 
         // Predictions reproduce the CPU-grown model within ε=1e-4 (both lifted into cb_model).
@@ -192,8 +226,13 @@ mod device {
             .iter()
             .zip(target.iter())
             .all(|(&p, &t)| p == 0.0 || p.signum() == t.signum());
-        println!("[region] device vs cpu max |Δpred| = {max_abs:.3e}; sign_matches_target={sign_ok}");
-        assert!(sign_ok, "[region] device predictions must track the target sign (partial fit)");
+        println!(
+            "[region] device vs cpu max |Δpred| = {max_abs:.3e}; sign_matches_target={sign_ok}"
+        );
+        assert!(
+            sign_ok,
+            "[region] device predictions must track the target sign (partial fit)"
+        );
     }
 }
 

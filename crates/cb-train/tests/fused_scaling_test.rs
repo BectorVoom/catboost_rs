@@ -124,7 +124,17 @@ fn run_fused_level(
         .map_init(FusedFeatureScratch::new, |scratch, f| {
             let col = &bins[f * n..(f + 1) * n];
             fused_feature_scan_and_score(
-                scratch, col, der1, weight, leaf_of, n_leaves, nbins, dim, nbins - 1, sf, l2,
+                scratch,
+                col,
+                der1,
+                weight,
+                leaf_of,
+                n_leaves,
+                nbins,
+                dim,
+                nbins - 1,
+                sf,
+                l2,
             )
             .to_vec()
         })
@@ -167,11 +177,19 @@ fn primary_per_level_sweep() -> f64 {
 
     // Parity self-check: the fused per-level pass is byte-identical to two-pass.
     {
-        let fused = run_fused_level(&bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2);
-        let two = run_two_pass(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2);
+        let fused = run_fused_level(
+            &bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2,
+        );
+        let two = run_two_pass(
+            &bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2,
+        );
         assert_eq!(fused.len(), two.len(), "feature count mismatch");
         for f in 0..nf {
-            assert_eq!(fused[f].len(), two[f].len(), "border count mismatch at feature {f}");
+            assert_eq!(
+                fused[f].len(),
+                two[f].len(),
+                "border count mismatch at feature {f}"
+            );
             for b in 0..fused[f].len() {
                 assert_eq!(
                     fused[f][b].to_bits(),
@@ -190,24 +208,36 @@ fn primary_per_level_sweep() -> f64 {
         let pl = pool(threads);
         // warmup both inside this pool
         pl.install(|| {
-            black_box(run_fused_level(&bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2));
-            black_box(run_two_pass(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2));
+            black_box(run_fused_level(
+                &bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2,
+            ));
+            black_box(run_two_pass(
+                &bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2,
+            ));
         });
         let fused_ms = pl.install(|| {
             median_ms(reps, || {
-                black_box(run_fused_level(&bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2));
+                black_box(run_fused_level(
+                    &bins, &der1, &weight, &leaf_of, n_leaves, nf, n, nbins, dim, sf, l2,
+                ));
             })
         });
         let two_ms = pl.install(|| {
             median_ms(reps, || {
-                black_box(run_two_pass(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2));
+                black_box(run_two_pass(
+                    &bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim, sf, l2,
+                ));
             })
         });
         if threads == 1 {
             fused_base = fused_ms;
             two_base = two_ms;
         }
-        let fused_sp = if fused_ms > 0.0 { fused_base / fused_ms } else { 0.0 };
+        let fused_sp = if fused_ms > 0.0 {
+            fused_base / fused_ms
+        } else {
+            0.0
+        };
         let two_sp = if two_ms > 0.0 { two_base / two_ms } else { 0.0 };
         if threads == 16 {
             fused_16 = fused_sp;
@@ -233,8 +263,16 @@ impl Runtime for CpuHostRuntime {
         target: &[f64],
         _approx_dimension: usize,
     ) -> CbResult<Derivatives> {
-        let der1 = approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-        let der2 = approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+        let der1 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der1(a, t))
+            .collect();
+        let der2 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der2(a, t))
+            .collect();
         Ok(Derivatives { der1, der2 })
     }
 }

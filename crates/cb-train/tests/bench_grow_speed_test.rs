@@ -8,16 +8,22 @@
 //! INERT by default: does real work ONLY when the `CB_BENCH` env var is set, so a
 //! normal `cargo test` run just prints SKIP (this is a benchmark, not a gate).
 //! Runs on the real device backends only (rocm/cuda); cpu/wgpu skip.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 #[cfg(any(feature = "rocm", feature = "cuda"))]
 mod bench {
     use cb_backend::GpuBackend;
-    use cb_compute::{rmse_der1, rmse_der2, Derivatives, EScoreFunction, LeafMethod, Loss, Runtime};
-    use cb_core::CbResult;
-    use cb_train::{
-        train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType,
+    use cb_compute::{
+        rmse_der1, rmse_der2, Derivatives, EScoreFunction, LeafMethod, Loss, Runtime,
     };
+    use cb_core::CbResult;
+    use cb_train::{train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
     use std::time::Instant;
 
     /// CPU reference runtime: declines the device grow (trait defaults → `Ok(None)`),
@@ -32,8 +38,16 @@ mod bench {
             target: &[f64],
             _approx_dimension: usize,
         ) -> CbResult<Derivatives> {
-            let der1 = approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-            let der2 = approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+            let der1 = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der1(a, t))
+                .collect();
+            let der2 = approx
+                .iter()
+                .zip(target)
+                .map(|(&a, &t)| rmse_der2(a, t))
+                .collect();
             Ok(Derivatives { der1, der2 })
         }
     }
@@ -46,7 +60,9 @@ mod bench {
         for f in 0..nf {
             let col: Vec<f32> = (0..n)
                 .map(|i| {
-                    let h = i.wrapping_mul(2_654_435_761).wrapping_add(f.wrapping_mul(40_503));
+                    let h = i
+                        .wrapping_mul(2_654_435_761)
+                        .wrapping_add(f.wrapping_mul(40_503));
                     (h % nbins) as f32
                 })
                 .collect();
@@ -58,7 +74,11 @@ mod bench {
             .map(|i| {
                 let a = cols[0][i] as f64;
                 let b = cols[1 % nf][i] as f64;
-                if a + 0.5 * b > thresh { 1.0 } else { -1.0 }
+                if a + 0.5 * b > thresh {
+                    1.0
+                } else {
+                    -1.0
+                }
             })
             .collect();
         (cols, borders, target)
@@ -151,8 +171,16 @@ mod bench {
                 // warm-run device: JIT the kernels (excluded from the timed run).
                 let mut pw = p.clone();
                 pw.iterations = 1;
-                let _ = train(&GpuBackend::default(), &cols, &borders, &target, &[], &pw, None)
-                    .unwrap_or_else(|e| panic!("[{label} n={n}] device warm-run failed: {e:?}"));
+                let _ = train(
+                    &GpuBackend::default(),
+                    &cols,
+                    &borders,
+                    &target,
+                    &[],
+                    &pw,
+                    None,
+                )
+                .unwrap_or_else(|e| panic!("[{label} n={n}] device warm-run failed: {e:?}"));
                 let (dev_s, dtrees) =
                     time_train(&GpuBackend::default(), &cols, &borders, &target, &p);
                 let (cpu_s, ctrees) = time_train(&CpuRefRuntime, &cols, &borders, &target, &p);

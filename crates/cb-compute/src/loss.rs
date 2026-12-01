@@ -707,7 +707,12 @@ pub fn lambdamart_pair_grad(approx_diff: f64, delta: f64, sigma: f64) -> (f64, f
 /// Returns `(der1[2], der2_diag[2])` for the single object, both indexed `[mean,
 /// log-scale]`.
 #[must_use]
-pub fn rmse_with_uncertainty_ders(approx0: f64, approx1: f64, target: f64, weight: f64) -> ([f64; 2], [f64; 2]) {
+pub fn rmse_with_uncertainty_ders(
+    approx0: f64,
+    approx1: f64,
+    target: f64,
+    weight: f64,
+) -> ([f64; 2], [f64; 2]) {
     let diff = target - approx0;
     let prec = (-2.0 * approx1).exp();
     let diff_sq_prec = diff * diff * prec;

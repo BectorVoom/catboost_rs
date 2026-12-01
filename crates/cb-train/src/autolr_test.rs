@@ -83,10 +83,16 @@ fn assert_fixture(name: &str, target: TargetType) {
     let cfg: serde_json::Value = serde_json::from_str(&raw).expect("valid json");
 
     let use_best_model = cfg["use_best_model"].as_bool().expect("use_best_model");
-    let boost_from_average = cfg["boost_from_average"].as_bool().expect("boost_from_average");
-    let n = cfg["learn_object_count"].as_u64().expect("learn_object_count") as usize;
+    let boost_from_average = cfg["boost_from_average"]
+        .as_bool()
+        .expect("boost_from_average");
+    let n = cfg["learn_object_count"]
+        .as_u64()
+        .expect("learn_object_count") as usize;
     let iter = cfg["iterations"].as_u64().expect("iterations") as usize;
-    let expected = cfg["selected_learning_rate"].as_f64().expect("selected_learning_rate");
+    let expected = cfg["selected_learning_rate"]
+        .as_f64()
+        .expect("selected_learning_rate");
 
     let got = guess(target, use_best_model, boost_from_average, n, iter)
         .expect("guess on fixture inputs");

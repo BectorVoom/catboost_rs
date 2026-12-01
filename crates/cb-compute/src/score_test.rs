@@ -101,20 +101,47 @@ fn multi_dim_split_score_into_matches_alloc() {
     let mut den_scratch: Vec<f64> = Vec::new();
     for &sf in &[EScoreFunction::Cosine, EScoreFunction::L2] {
         let alloc_a = multi_dim_split_score(sf, &per_dim_a, scaled_l2);
-        let into_a =
-            multi_dim_split_score_into(&mut num_scratch, &mut den_scratch, sf, &per_dim_a, scaled_l2);
-        assert_eq!(into_a.to_bits(), alloc_a.to_bits(), "dim1 into vs alloc sf{sf:?}");
+        let into_a = multi_dim_split_score_into(
+            &mut num_scratch,
+            &mut den_scratch,
+            sf,
+            &per_dim_a,
+            scaled_l2,
+        );
+        assert_eq!(
+            into_a.to_bits(),
+            alloc_a.to_bits(),
+            "dim1 into vs alloc sf{sf:?}"
+        );
 
         let alloc_b = multi_dim_split_score(sf, &per_dim_b, scaled_l2);
-        let into_b =
-            multi_dim_split_score_into(&mut num_scratch, &mut den_scratch, sf, &per_dim_b, scaled_l2);
-        assert_eq!(into_b.to_bits(), alloc_b.to_bits(), "dim2 into vs alloc sf{sf:?}");
+        let into_b = multi_dim_split_score_into(
+            &mut num_scratch,
+            &mut den_scratch,
+            sf,
+            &per_dim_b,
+            scaled_l2,
+        );
+        assert_eq!(
+            into_b.to_bits(),
+            alloc_b.to_bits(),
+            "dim2 into vs alloc sf{sf:?}"
+        );
     }
     // Third pass on the SAME scratch confirms clear-then-refill stays bit-identical.
-    let again =
-        multi_dim_split_score_into(&mut num_scratch, &mut den_scratch, EScoreFunction::Cosine, &per_dim_a, scaled_l2);
+    let again = multi_dim_split_score_into(
+        &mut num_scratch,
+        &mut den_scratch,
+        EScoreFunction::Cosine,
+        &per_dim_a,
+        scaled_l2,
+    );
     let ref_again = multi_dim_split_score(EScoreFunction::Cosine, &per_dim_a, scaled_l2);
-    assert_eq!(again.to_bits(), ref_again.to_bits(), "reused scratch bit-identity");
+    assert_eq!(
+        again.to_bits(),
+        ref_again.to_bits(),
+        "reused scratch bit-identity"
+    );
 }
 
 #[test]
@@ -238,7 +265,8 @@ fn derivatives_std_dev_from_zero_multidim_divides_by_n_not_dim_n() {
     let wrong = (sum2 / wd.len() as f64).sqrt();
     assert!(
         (got - wrong).abs() > 1e-9,
-        "dsdz must not divide by dim*n={}", wd.len()
+        "dsdz must not divide by dim*n={}",
+        wd.len()
     );
 }
 
@@ -260,7 +288,10 @@ fn score_st_dev_first_tree_multiplier() {
     let wd = [1.0, -2.0, 3.0, -0.5];
     let dsdz = derivatives_std_dev_from_zero(&wd, wd.len());
     let got = score_st_dev(1.0, &wd, wd.len(), 0.0);
-    assert!((got - dsdz * 0.8).abs() < 1e-13, "first-tree scoreStDev: {got}");
+    assert!(
+        (got - dsdz * 0.8).abs() < 1e-13,
+        "first-tree scoreStDev: {got}"
+    );
 }
 
 #[test]
@@ -306,8 +337,14 @@ fn score_st_dev_masked_vector_biases_low_vs_full_fold_cr01() {
 
     // Concretely: full = sqrt((1+4+9+0.25)/4) = sqrt(3.5625); masked =
     // sqrt((1+0+9+0)/4) = sqrt(2.5). Both divide by the SAME n=4.
-    assert!((dsdz_full - 3.562_5_f64.sqrt()).abs() < 1e-13, "full: {dsdz_full}");
-    assert!((dsdz_masked - 2.5_f64.sqrt()).abs() < 1e-13, "masked: {dsdz_masked}");
+    assert!(
+        (dsdz_full - 3.562_5_f64.sqrt()).abs() < 1e-13,
+        "full: {dsdz_full}"
+    );
+    assert!(
+        (dsdz_masked - 2.5_f64.sqrt()).abs() < 1e-13,
+        "masked: {dsdz_masked}"
+    );
 
     // The model-size multiplier is identical for both (same n, same modelLength),
     // so the scoreStDev difference is carried entirely by the numerator: the

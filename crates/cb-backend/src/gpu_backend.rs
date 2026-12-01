@@ -34,7 +34,7 @@
 use std::sync::{Mutex, MutexGuard};
 
 use cb_compute::{
-    DeviceGrownTree, Derivatives, EScoreFunction, FamilyTreeArgs, Loss, Runtime, QUANTILE_ALPHA,
+    Derivatives, DeviceGrownTree, EScoreFunction, FamilyTreeArgs, Loss, Runtime, QUANTILE_ALPHA,
     QUANTILE_DELTA,
 };
 use cb_core::{CbError, CbResult};

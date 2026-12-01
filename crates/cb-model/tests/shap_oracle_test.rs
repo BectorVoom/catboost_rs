@@ -17,7 +17,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the other cb-model oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -57,10 +62,13 @@ fn model_from_json(mj: &ModelJson) -> Model {
             let splits = t
                 .splits
                 .iter()
-                .map(|s| ModelSplit::Float(Split {
-                    feature: usize::try_from(s.float_feature_index).expect("non-negative feature"),
-                    border: s.border,
-                }))
+                .map(|s| {
+                    ModelSplit::Float(Split {
+                        feature: usize::try_from(s.float_feature_index)
+                            .expect("non-negative feature"),
+                        border: s.border,
+                    })
+                })
                 .collect();
             ObliviousTree {
                 splits,
@@ -140,16 +148,28 @@ fn shap_local_accuracy_holds_in_env_no_fixture() {
     // realistic per-leaf weights.
     let tree0 = ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 0, border: 0.5 }),
-            ModelSplit::Float(Split { feature: 1, border: 1.5 }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 0.5,
+            }),
+            ModelSplit::Float(Split {
+                feature: 1,
+                border: 1.5,
+            }),
         ],
         leaf_values: vec![0.10, -0.20, 0.30, -0.05],
         leaf_weights: vec![10.0, 5.0, 8.0, 7.0],
     };
     let tree1 = ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: 1, border: 0.5 }),
-            ModelSplit::Float(Split { feature: 0, border: 2.5 }),
+            ModelSplit::Float(Split {
+                feature: 1,
+                border: 0.5,
+            }),
+            ModelSplit::Float(Split {
+                feature: 0,
+                border: 2.5,
+            }),
         ],
         leaf_values: vec![-0.01, 0.04, 0.02, 0.07],
         leaf_weights: vec![6.0, 9.0, 4.0, 11.0],
@@ -161,10 +181,7 @@ fn shap_local_accuracy_holds_in_env_no_fixture() {
     );
 
     // A spread of objects covering every leaf.
-    let cols: Vec<Vec<f32>> = vec![
-        vec![0.0, 1.0, 3.0, 0.2, 2.0],
-        vec![0.0, 2.0, 0.0, 1.0, 1.0],
-    ];
+    let cols: Vec<Vec<f32>> = vec![vec![0.0, 1.0, 3.0, 0.2, 2.0], vec![0.0, 2.0, 0.0, 1.0, 1.0]];
 
     let shap = shap_values(&model, &cols, 2).expect("the fixture model is float-only");
     let preds = predict_raw(&model, &cols);
@@ -232,16 +249,19 @@ fn non_symmetric_shap_matches_upstream_and_local_accuracy() {
 fn one_hot_depth2_model() -> Model {
     Model::new(
         vec![ObliviousTree {
-                splits: vec![
-                    ModelSplit::Float(Split { feature: 0, border: 0.5 }),
-                    ModelSplit::OneHot(cb_model::OneHotModelSplit {
-                        cat_feature: 0,
-                        value_hash: 1_296_865_003,
-                    }),
-                ],
-                leaf_values: vec![1.0, 2.0, 30.0, 40.0],
-                leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
-            }],
+            splits: vec![
+                ModelSplit::Float(Split {
+                    feature: 0,
+                    border: 0.5,
+                }),
+                ModelSplit::OneHot(cb_model::OneHotModelSplit {
+                    cat_feature: 0,
+                    value_hash: 1_296_865_003,
+                }),
+            ],
+            leaf_values: vec![1.0, 2.0, 30.0, 40.0],
+            leaf_weights: vec![1.0, 1.0, 1.0, 1.0],
+        }],
         0.0,
         vec![vec![0.5]],
     )
@@ -296,7 +316,10 @@ fn shap_values_rejects_ctr_models_too() {
     model.oblivious_trees[0].splits[1] = ModelSplit::Ctr(cb_model::CtrSplit {
         projection: cb_train::TProjection::from_features(&[0]),
         ctr_type: cb_model::ECtrType::Borders,
-        prior: cb_model::Prior { num: 0.0, denom: 1.0 },
+        prior: cb_model::Prior {
+            num: 0.0,
+            denom: 1.0,
+        },
         target_border_idx: 0,
         border: 0.5,
         shift: 0.0,

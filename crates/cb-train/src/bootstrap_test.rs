@@ -7,16 +7,19 @@
 //! [`crate::bootstrap::bootstrap`] output matches them across >= 2 reseed blocks
 //! for a fixed seed. Kept in a dedicated `*_test.rs` file (source/test
 //! separation, CLAUDE.md / AGENTS.md).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 // The fast-log reference transcribes upstream's verbatim C constants; same
 // rationale as the production helper (see bootstrap.rs `fast_log2f`).
 #![allow(clippy::excessive_precision, clippy::approx_constant)]
 
 use cb_core::TFastRng64;
 
-use crate::bootstrap::{
-    bootstrap, BootstrapResult, EBootstrapType, BAYESIAN_BLOCK_SIZE,
-};
+use crate::bootstrap::{bootstrap, BootstrapResult, EBootstrapType, BAYESIAN_BLOCK_SIZE};
 
 /// Re-derive the Bayesian per-block weight stream the way upstream does, using
 /// ONLY the validated RNG primitives, so the reference is independent of the
@@ -29,8 +32,10 @@ fn ref_fast_logf(value: f32) -> f32 {
     let mx = f32::from_bits((vx_i & 0x007F_FFFF) | 0x3f00_0000);
     let mut y = vx_i as f32;
     y *= 1.192_092_895_507_812_5e-7_f32;
-    let log2 =
-        y - 124.225_514_99_f32 - 1.498_030_302_f32 * mx - 1.725_879_99_f32 / (0.352_088_706_8_f32 + mx);
+    let log2 = y
+        - 124.225_514_99_f32
+        - 1.498_030_302_f32 * mx
+        - 1.725_879_99_f32 / (0.352_088_706_8_f32 + mx);
     0.693_147_18_f32 * log2
 }
 
@@ -72,7 +77,10 @@ fn bayesian_draw_sequence_matches_reference_across_two_blocks() {
 
     let expected = expected_bayesian(n, temp, seed);
     assert_eq!(sample_weights.len(), n);
-    assert_eq!(sample_weights, expected, "Bayesian weights must match the per-block reference");
+    assert_eq!(
+        sample_weights, expected,
+        "Bayesian weights must match the per-block reference"
+    );
     // Bayesian leaves control all-true (BernoulliSampleRate == 1, no draw).
     assert!(control.iter().all(|&c| c));
 
@@ -112,7 +120,15 @@ fn bernoulli_control_sequential_matches_reference() {
     let ders = vec![0.0_f64; n];
 
     let mut rng = TFastRng64::from_seed(seed);
-    let res = bootstrap(EBootstrapType::Bernoulli, &ders, subsample, 0.0, None, &mut rng).unwrap();
+    let res = bootstrap(
+        EBootstrapType::Bernoulli,
+        &ders,
+        subsample,
+        0.0,
+        None,
+        &mut rng,
+    )
+    .unwrap();
 
     let expected = expected_bernoulli_control(n, subsample, seed);
     assert_eq!(res.control, expected);
@@ -147,7 +163,11 @@ fn no_bootstrap_is_identity_and_draws_nothing() {
     let res = bootstrap(EBootstrapType::No, &ders, 1.0, 0.0, None, &mut rng).unwrap();
     assert!(res.sample_weights.iter().all(|&w| w == 1.0));
     assert!(res.control.iter().all(|&c| c));
-    assert_eq!(rng.gen_rand(), probe.gen_rand(), "No must not advance the RNG");
+    assert_eq!(
+        rng.gen_rand(),
+        probe.gen_rand(),
+        "No must not advance the RNG"
+    );
 }
 
 /// MVS with `subsample == 1.0` is all-`1.0` weights with no draw; with a real
@@ -156,14 +176,18 @@ fn no_bootstrap_is_identity_and_draws_nothing() {
 #[test]
 fn mvs_full_subsample_is_identity_and_real_subsample_is_importance_weighted() {
     let n = 2000; // single MVS block (< 8192).
-    // Varied gradient magnitudes so the threshold is non-degenerate.
+                  // Varied gradient magnitudes so the threshold is non-degenerate.
     let ders: Vec<f64> = (0..n).map(|i| (i as f64 % 13.0) - 6.0).collect();
 
     let mut rng_full = TFastRng64::from_seed(0);
     let mut probe = TFastRng64::from_seed(0);
     let full = bootstrap(EBootstrapType::Mvs, &ders, 1.0, 0.0, None, &mut rng_full).unwrap();
     assert!(full.sample_weights.iter().all(|&w| w == 1.0));
-    assert_eq!(rng_full.gen_rand(), probe.gen_rand(), "MVS subsample=1 draws nothing");
+    assert_eq!(
+        rng_full.gen_rand(),
+        probe.gen_rand(),
+        "MVS subsample=1 draws nothing"
+    );
 
     let mut rng = TFastRng64::from_seed(0);
     let res = bootstrap(EBootstrapType::Mvs, &ders, 0.5, 0.0, None, &mut rng).unwrap();
@@ -211,7 +235,7 @@ fn poisson_is_rejected_on_cpu() {
 #[test]
 fn mvs_bootstrap_consumes_exactly_one_main_stream_draw() {
     let n = 1500; // one MVS block (< 8192); the fixture's object count.
-    // Varied gradient magnitudes so the threshold is non-degenerate.
+                  // Varied gradient magnitudes so the threshold is non-degenerate.
     let ders: Vec<f64> = (0..n).map(|i| (i as f64 % 13.0) - 6.0).collect();
     let seed = 0_u64;
 

@@ -10,7 +10,12 @@
 //! divergence with no compile or shape error, so the params pin below is the
 //! discriminating assertion of this file, alongside the presence of a real `Counter`
 //! descriptor in the trained model.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

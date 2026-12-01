@@ -14,7 +14,12 @@
 //! `calc_normalization(prior)`, which is the identity `(0.0, 1.0)` only for priors in
 //! `[0, 1]` (DCTR-04/DCTR-05). A prior outside that range would make this fixture
 //! depend on Track E's correction rather than being inert under it.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

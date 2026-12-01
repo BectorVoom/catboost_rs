@@ -52,8 +52,14 @@ fn offline_projects_every_document() {
     let col = cols.first().expect("one column");
     assert_eq!(col.len(), emb.len());
     // The two class clouds are well-separated -> projections differ in sign by class.
-    let pos: Vec<f32> = (0..emb.len()).filter(|&i| lab[i] == 1).map(|i| col[i]).collect();
-    let neg: Vec<f32> = (0..emb.len()).filter(|&i| lab[i] == 0).map(|i| col[i]).collect();
+    let pos: Vec<f32> = (0..emb.len())
+        .filter(|&i| lab[i] == 1)
+        .map(|i| col[i])
+        .collect();
+    let neg: Vec<f32> = (0..emb.len())
+        .filter(|&i| lab[i] == 0)
+        .map(|i| col[i])
+        .collect();
     let pos_mean: f32 = pos.iter().sum::<f32>() / pos.len() as f32;
     let neg_mean: f32 = neg.iter().sum::<f32>() / neg.len() as f32;
     assert!(

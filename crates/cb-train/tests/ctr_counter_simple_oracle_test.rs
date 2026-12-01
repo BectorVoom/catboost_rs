@@ -12,7 +12,12 @@
 //!    could in principle be satisfied by the wrong type on a forgiving corpus.
 //! 3. **Counter is permutation-INdependent end to end**, with an anti-vacuity
 //!    companion proving the corpus can actually tell the two apart.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -230,7 +235,11 @@ fn counter_column_is_permutation_invariant_end_to_end() {
          a prefix implementation would differ here"
     );
     for (x, y) in a.ctr_value.iter().zip(b.ctr_value.iter()) {
-        assert_eq!(x.to_bits(), y.to_bits(), "Counter CTR values must be bit-equal");
+        assert_eq!(
+            x.to_bits(),
+            y.to_bits(),
+            "Counter CTR values must be bit-equal"
+        );
     }
 }
 

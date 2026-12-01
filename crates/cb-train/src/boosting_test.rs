@@ -10,17 +10,22 @@
 //! Dedicated test file (CLAUDE.md source/test separation — no inline
 //! `#[cfg(test)]` in production source). Mounted via `#[path]` from `boosting.rs`,
 //! so it can reach the private `compute_leaf_deltas`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::{
     exact_leaf_delta, GroupSpan, LeafMethod, Loss, RankingCompetitor, QUANTILE_ALPHA,
     QUANTILE_DELTA,
 };
 
-use super::{calc_pairwise_weights, compute_leaf_deltas, uses_pairwise_weights};
 use super::oblivious_from_grown;
-use crate::tree::{CtrSplitSpec, Split};
 use super::validate_score_function;
+use super::{calc_pairwise_weights, compute_leaf_deltas, uses_pairwise_weights};
+use crate::tree::{CtrSplitSpec, Split};
 use cb_compute::EScoreFunction;
 
 // WR-07 / CR-01: the second-order (Newton) split-score functions have no faithful
@@ -189,8 +194,14 @@ fn multiquantile_threads_per_dimension_alpha() {
     let weights = vec![1.0_f64; residuals.len()];
     let expected_d0 = exact_leaf_delta(&residuals_f32, &weights, 0.3, delta);
     let expected_d1 = exact_leaf_delta(&residuals_f32, &weights, 0.7, delta);
-    assert!((d0 - expected_d0).abs() < 1e-12, "dim 0 must thread alpha[0]=0.3");
-    assert!((d1 - expected_d1).abs() < 1e-12, "dim 1 must thread alpha[1]=0.7");
+    assert!(
+        (d0 - expected_d0).abs() < 1e-12,
+        "dim 0 must thread alpha[0]=0.3"
+    );
+    assert!(
+        (d1 - expected_d1).abs() < 1e-12,
+        "dim 1 must thread alpha[1]=0.7"
+    );
     assert!(
         (d0 - d1).abs() > 0.5,
         "the two quantile levels must produce distinct leaf deltas (got d0={d0}, d1={d1})"
@@ -787,7 +798,10 @@ fn ctr_splits_for_tree_routes_type_and_prior_by_is_simple() {
     // Still one prior per candidate and border index 0 — expansion is W3.
     for spec in &specs {
         assert_eq!(spec.prior_denom, 1.0, "CPU forbids a non-unit denominator");
-        assert_eq!(spec.target_border_idx, 0, "target_border_idx expansion is W3");
+        assert_eq!(
+            spec.target_border_idx, 0,
+            "target_border_idx expansion is W3"
+        );
     }
 }
 
@@ -837,10 +851,22 @@ fn ctr_splits_for_tree_defaults_are_byte_identical_to_the_e03_characterization()
 // order/alignment is the in-production one, not a test-local re-derivation.
 
 /// One shared 8-row categorical fixture for the expansion tests.
-fn expansion_fixture() -> (Vec<Vec<String>>, Vec<crate::TProjection>, Vec<crate::candidates::CtrCandidate>, Vec<i32>, Vec<usize>) {
+fn expansion_fixture() -> (
+    Vec<Vec<String>>,
+    Vec<crate::TProjection>,
+    Vec<crate::candidates::CtrCandidate>,
+    Vec<i32>,
+    Vec<usize>,
+) {
     let cat_columns = vec![
-        ["a", "b", "a", "c", "b", "a", "c", "b"].iter().map(|s| (*s).to_owned()).collect(),
-        ["x", "x", "y", "y", "x", "y", "x", "y"].iter().map(|s| (*s).to_owned()).collect(),
+        ["a", "b", "a", "c", "b", "a", "c", "b"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
+        ["x", "x", "y", "y", "x", "y", "x", "y"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect(),
     ];
     let projections = vec![
         crate::TProjection::from_features(&[0]),
@@ -858,7 +884,13 @@ fn expansion_fixture() -> (Vec<Vec<String>>, Vec<crate::TProjection>, Vec<crate:
     ];
     let identity_perm: Vec<i32> = (0..8).collect();
     let target_class = vec![0usize, 1, 0, 1, 1, 0, 1, 0];
-    (cat_columns, projections, candidates, identity_perm, target_class)
+    (
+        cat_columns,
+        projections,
+        candidates,
+        identity_perm,
+        target_class,
+    )
 }
 
 #[test]
@@ -910,9 +942,19 @@ fn candidate_expansion_emits_one_column_per_prior() {
     .expect("averaging materialization must succeed");
     assert_eq!(avg_cols.len(), cols.len(), "alignment: same column count");
     for (s, a) in cols.iter().zip(avg_cols.iter()) {
-        assert_eq!(s.projection, a.projection, "alignment: same projection order");
-        assert_eq!(s.target_border_idx, a.target_border_idx, "alignment: same border idx order");
-        assert_eq!(s.prior_num.to_bits(), a.prior_num.to_bits(), "alignment: same prior order");
+        assert_eq!(
+            s.projection, a.projection,
+            "alignment: same projection order"
+        );
+        assert_eq!(
+            s.target_border_idx, a.target_border_idx,
+            "alignment: same border idx order"
+        );
+        assert_eq!(
+            s.prior_num.to_bits(),
+            a.prior_num.to_bits(),
+            "alignment: same prior order"
+        );
     }
 }
 
@@ -939,9 +981,17 @@ fn buckets_expansion_emits_both_target_border_indices() {
     )
     .expect("materialization must succeed");
 
-    assert_eq!(cols.len(), 2, "Buckets at binclf: target_border_idx 0 AND 1");
+    assert_eq!(
+        cols.len(),
+        2,
+        "Buckets at binclf: target_border_idx 0 AND 1"
+    );
     let idxs: Vec<usize> = cols.iter().map(|c| c.target_border_idx).collect();
-    assert_eq!(idxs, vec![0, 1], "upstream (targetBorderIdx outer, prior inner) order");
+    assert_eq!(
+        idxs,
+        vec![0, 1],
+        "upstream (targetBorderIdx outer, prior inner) order"
+    );
     // Anti-vacuity: the index genuinely changes the column.
     assert_ne!(
         cols[0].bins, cols[1].bins,
@@ -959,7 +1009,11 @@ fn buckets_expansion_emits_both_target_border_indices() {
         1,
         "one bin column per CTR-ELIGIBLE CATEGORICAL FEATURE — never per emitted CTR column"
     );
-    assert_eq!(cols.len(), 2, "…while the (projection, b, prior) product HAS grown");
+    assert_eq!(
+        cols.len(),
+        2,
+        "…while the (projection, b, prior) product HAS grown"
+    );
     // Byte-unchanged against the un-expanded configuration: the bin columns are
     // a function of the raw categorical data alone, never of the CTR type or
     // the expansion.
@@ -996,6 +1050,10 @@ fn borders_expansion_emits_exactly_one_target_border_index() {
     // The D-04 no-op proof: `target_border_count(2) == 1` for Borders, so the
     // column count and the border index are byte-identical to the pre-E16
     // emission.
-    assert_eq!(cols.len(), 1, "Borders emits exactly one column per (projection, prior)");
+    assert_eq!(
+        cols.len(),
+        1,
+        "Borders emits exactly one column per (projection, prior)"
+    );
     assert_eq!(cols[0].target_border_idx, 0);
 }

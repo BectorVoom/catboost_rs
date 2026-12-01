@@ -12,11 +12,19 @@
 //!   (c) malformed JSON -> typed `ModelError`, never panic (Security V5).
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
-use cb_model::{decode_json, load_json, predict_raw, save_json, Model, ModelError, ModelSplit, ObliviousTree, Split};
+use cb_model::{
+    decode_json, load_json, predict_raw, save_json, Model, ModelError, ModelSplit, ObliviousTree,
+    Split,
+};
 use cb_oracle::{compare_stage, load_f64_vec, load_model_json, Stage};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
@@ -45,27 +53,39 @@ fn unique_tmp(tag: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!("cb_model_{tag}_{}_{nonce}.json", std::process::id()))
+    std::env::temp_dir().join(format!(
+        "cb_model_{tag}_{}_{nonce}.json",
+        std::process::id()
+    ))
 }
 
 /// A small Rust-built model for the export round-trip.
 fn rust_built_model() -> Model {
     Model::new(
         vec![
-                ObliviousTree {
-                    splits: vec![
-                        ModelSplit::Float(Split { feature: 0, border: 0.5 }),
-                        ModelSplit::Float(Split { feature: 1, border: 1.5 }),
-                    ],
-                    leaf_values: vec![0.1, -0.2, 0.3, -0.4],
-                    leaf_weights: vec![10.0, 5.0, 7.0, 3.0],
-                },
-                ObliviousTree {
-                    splits: vec![ModelSplit::Float(Split { feature: 0, border: 2.5 })],
-                    leaf_values: vec![0.05, -0.05],
-                    leaf_weights: vec![12.0, 13.0],
-                },
-            ],
+            ObliviousTree {
+                splits: vec![
+                    ModelSplit::Float(Split {
+                        feature: 0,
+                        border: 0.5,
+                    }),
+                    ModelSplit::Float(Split {
+                        feature: 1,
+                        border: 1.5,
+                    }),
+                ],
+                leaf_values: vec![0.1, -0.2, 0.3, -0.4],
+                leaf_weights: vec![10.0, 5.0, 7.0, 3.0],
+            },
+            ObliviousTree {
+                splits: vec![ModelSplit::Float(Split {
+                    feature: 0,
+                    border: 2.5,
+                })],
+                leaf_values: vec![0.05, -0.05],
+                leaf_weights: vec![12.0, 13.0],
+            },
+        ],
         0.25,
         vec![vec![0.5, 2.5], vec![1.5]],
     )
@@ -86,7 +106,12 @@ fn save_json_round_trips_through_oracle_parser() {
     let expected_borders: Vec<f64> = model
         .oblivious_trees
         .iter()
-        .flat_map(|t| t.splits.iter().filter_map(ModelSplit::as_float).map(|s| s.border))
+        .flat_map(|t| {
+            t.splits
+                .iter()
+                .filter_map(ModelSplit::as_float)
+                .map(|s| s.border)
+        })
         .collect();
     compare_stage(Stage::Splits, &expected_borders, &mj.split_borders())
         .unwrap_or_else(|e| panic!("split_borders diverged: {e:?}"));
@@ -102,7 +127,11 @@ fn save_json_round_trips_through_oracle_parser() {
 
     // bias matches scale_and_bias[1][0].
     let bias = mj.bias().expect("oracle must read bias");
-    assert!((bias - model.bias).abs() <= 1e-5, "bias diverged: {bias} vs {}", model.bias);
+    assert!(
+        (bias - model.bias).abs() <= 1e-5,
+        "bias diverged: {bias} vs {}",
+        model.bias
+    );
 }
 
 #[test]
@@ -116,18 +145,26 @@ fn save_json_nests_leaf_weights_per_tree_and_emits_scale_and_bias() {
     let v: serde_json::Value = serde_json::from_str(&raw).expect("emitted json must parse");
 
     // leaf_weights nested INSIDE each oblivious_trees[] entry (Pitfall 2).
-    let trees = v["oblivious_trees"].as_array().expect("oblivious_trees array");
+    let trees = v["oblivious_trees"]
+        .as_array()
+        .expect("oblivious_trees array");
     assert_eq!(trees.len(), 2);
     for (ti, t) in trees.iter().enumerate() {
-        let lw = t["leaf_weights"].as_array().unwrap_or_else(|| {
-            panic!("tree {ti} must carry a nested leaf_weights array")
-        });
+        let lw = t["leaf_weights"]
+            .as_array()
+            .unwrap_or_else(|| panic!("tree {ti} must carry a nested leaf_weights array"));
         let lv = t["leaf_values"].as_array().expect("leaf_values array");
-        assert_eq!(lw.len(), lv.len(), "tree {ti} leaf_weights/leaf_values length");
+        assert_eq!(
+            lw.len(),
+            lv.len(),
+            "tree {ti} leaf_weights/leaf_values length"
+        );
     }
 
     // scale_and_bias emitted as [1, [bias]] (Pitfall 6).
-    let sab = v["scale_and_bias"].as_array().expect("scale_and_bias array");
+    let sab = v["scale_and_bias"]
+        .as_array()
+        .expect("scale_and_bias array");
     assert_eq!(sab.len(), 2);
     assert_eq!(sab[0].as_f64(), Some(1.0));
     let bias_vec = sab[1].as_array().expect("bias vector");
@@ -142,7 +179,10 @@ fn save_json_load_json_full_round_trip() {
     save_json(&model, &path).expect("save_json must succeed");
     let reloaded = load_json(&path).expect("load_json must succeed");
     let _ = std::fs::remove_file(&path);
-    assert_eq!(model, reloaded, "save_json -> load_json must reproduce the Model");
+    assert_eq!(
+        model, reloaded,
+        "save_json -> load_json must reproduce the Model"
+    );
 }
 
 // ── (b) load_json on upstream model.json applies within tol ─────────────────
@@ -200,16 +240,19 @@ fn malformed_json_is_typed_error_not_panic() {
 fn save_json_rejects_one_hot_models_instead_of_shortening_splits() {
     let model = Model::new(
         vec![ObliviousTree {
-                splits: vec![
-                    ModelSplit::Float(Split { feature: 0, border: 0.5 }),
-                    ModelSplit::OneHot(cb_model::OneHotModelSplit {
-                        cat_feature: 0,
-                        value_hash: 1_296_865_003,
-                    }),
-                ],
-                leaf_values: vec![1.0, 2.0, 3.0, 4.0],
-                leaf_weights: vec![1.0; 4],
-            }],
+            splits: vec![
+                ModelSplit::Float(Split {
+                    feature: 0,
+                    border: 0.5,
+                }),
+                ModelSplit::OneHot(cb_model::OneHotModelSplit {
+                    cat_feature: 0,
+                    value_hash: 1_296_865_003,
+                }),
+            ],
+            leaf_values: vec![1.0, 2.0, 3.0, 4.0],
+            leaf_weights: vec![1.0; 4],
+        }],
         0.0,
         vec![vec![0.5]],
     );
@@ -272,7 +315,10 @@ fn json_load_still_rejects_a_float_split_with_no_border() {
 
     match decode_json(doc) {
         Err(ModelError::Deserialize(msg)) => {
-            assert!(msg.contains("border"), "the error must name the border, got {msg:?}");
+            assert!(
+                msg.contains("border"),
+                "the error must name the border, got {msg:?}"
+            );
         }
         other => panic!("a border-less float split must be a Deserialize error, got {other:?}"),
     }

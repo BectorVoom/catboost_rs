@@ -18,7 +18,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the other cb-train oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -77,7 +82,9 @@ fn focal_target() -> Vec<f64> {
     } else {
         sorted[n / 2]
     };
-    y.iter().map(|&v| if v > median { 1.0 } else { 0.0 }).collect()
+    y.iter()
+        .map(|&v| if v > median { 1.0 } else { 0.0 })
+        .collect()
 }
 
 fn base_params(loss: Loss) -> BoostParams {
@@ -153,10 +160,18 @@ fn check_scenario(loss: Loss, scenario: &str, target: &[f64]) {
     let (model, staged) = train_scenario(loss, target);
     let model_json = load_model_json(&fixture(&format!("{scenario}/model.json"))).unwrap();
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)
@@ -165,13 +180,20 @@ fn check_scenario(loss: Loss, scenario: &str, target: &[f64]) {
 
 #[test]
 fn loss_oracle_cross_entropy() {
-    check_scenario(Loss::CrossEntropy, "loss_extra/cross_entropy", &cross_entropy_target());
+    check_scenario(
+        Loss::CrossEntropy,
+        "loss_extra/cross_entropy",
+        &cross_entropy_target(),
+    );
 }
 
 #[test]
 fn loss_oracle_focal() {
     check_scenario(
-        Loss::Focal { alpha: 0.25, gamma: 2.0 },
+        Loss::Focal {
+            alpha: 0.25,
+            gamma: 2.0,
+        },
         "loss_extra/focal",
         &focal_target(),
     );

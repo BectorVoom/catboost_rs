@@ -40,8 +40,7 @@
 use cubecl::server::Handle;
 
 use cb_compute::{
-    DeviceBootstrapType, DeviceGrownTree, DeviceGrowPolicy, DeviceTrainConfig, EScoreFunction,
-    Loss,
+    DeviceBootstrapType, DeviceGrowPolicy, DeviceGrownTree, DeviceTrainConfig, EScoreFunction, Loss,
 };
 use cb_core::{CbError, CbResult, TFastRng64};
 use rayon::prelude::*;
@@ -51,24 +50,26 @@ use crate::gpu_runtime::cindex::{
 };
 use crate::gpu_runtime::{
     create_channel_const, grow_oblivious_tree_ordered_resident, grow_oblivious_tree_resident,
-    launch_der_binary_resident, launch_der_param_resident,
-    read_part_stats_f64, upload_channel_floats, DerBinaryKernel, DerParamKernel,
-    ResidentCtrSearch, PAIRWISE_BUCKET_WEIGHT_PRIOR_REG_DEFAULT,
+    launch_der_binary_resident, launch_der_param_resident, read_part_stats_f64,
+    upload_channel_floats, DerBinaryKernel, DerParamKernel, ResidentCtrSearch,
+    PAIRWISE_BUCKET_WEIGHT_PRIOR_REG_DEFAULT,
 };
 use crate::kernels::bootstrap_device::{
     create_poisson_seeds, fold_weights_resident, launch_bootstrap_weights_resident,
     launch_poisson_bootstrap_resident, DeviceBootstrapKind, POISSON_SEEDS_SIZE,
 };
-use crate::kernels::mvs_device::launch_mvs_weights_resident;
 use crate::kernels::ctr_device::{
     binarize_ctr_column_resident, combine_projection_bins, launch_btmv_ctr_resident,
     launch_counter_ctr_resident, launch_ordered_ctr_resident, BTMV_DIVISOR_BINCLF,
     CTR_TYPE_BORDERS, CTR_TYPE_BTMV, CTR_TYPE_BUCKETS, CTR_TYPE_COUNTER,
 };
 use crate::kernels::exact_quantile::device_exact_leaf_delta;
+use crate::kernels::mvs_device::launch_mvs_weights_resident;
 use crate::kernels::nonsym_grow::{grow_nonsym_tree, NonsymPolicy};
 use crate::kernels::region_device::grow_region_tree;
-use crate::kernels::{SCORE_FN_COSINE, SCORE_FN_L2, SCORE_FN_LOO_L2, SCORE_FN_SAT_L2, SCORE_FN_SOLAR_L2};
+use crate::kernels::{
+    SCORE_FN_COSINE, SCORE_FN_L2, SCORE_FN_LOO_L2, SCORE_FN_SAT_L2, SCORE_FN_SOLAR_L2,
+};
 use crate::SelectedRuntime;
 
 /// Map a host [`DeviceGrowPolicy`] to the device non-symmetric grow strategy, or `None`
@@ -351,9 +352,9 @@ fn build_ctr_cindex_columns(
             }
         };
         let bin_h = binarize_ctr_column_resident(client, &value, &col.borders, n)?;
-        let bytes = client
-            .read_one(bin_h)
-            .map_err(|e| CbError::Degenerate(format!("CTR cindex column read-back failed: {e:?}")))?;
+        let bytes = client.read_one(bin_h).map_err(|e| {
+            CbError::Degenerate(format!("CTR cindex column read-back failed: {e:?}"))
+        })?;
         columns.push(bytemuck::cast_slice::<u8, u32>(&bytes).to_vec());
     }
     Ok(columns)
@@ -610,12 +611,20 @@ fn map_ranking_coverage(
         }
         // Phase 13 Plan 05 (D-08): the stochastic pair. YetiRank → pointwise-leaf arm;
         // YetiRankPairwise → the PFound-F pairwise-leaf arm. Both share the sampled-pair device der.
-        Loss::YetiRank { permutations, decay } => {
-            crate::gpu_runtime::ranking::RankingObjective::YetiRank { permutations, decay }
-        }
-        Loss::YetiRankPairwise { permutations, decay } => {
-            crate::gpu_runtime::ranking::RankingObjective::PFoundF { permutations, decay }
-        }
+        Loss::YetiRank {
+            permutations,
+            decay,
+        } => crate::gpu_runtime::ranking::RankingObjective::YetiRank {
+            permutations,
+            decay,
+        },
+        Loss::YetiRankPairwise {
+            permutations,
+            decay,
+        } => crate::gpu_runtime::ranking::RankingObjective::PFoundF {
+            permutations,
+            decay,
+        },
         // Not a ranking loss with a landed device der driver.
         _ => return None,
     };
@@ -1186,9 +1195,11 @@ fn map_leaf_method(config: &DeviceTrainConfig, loss: &Loss) -> Option<DeviceLeaf
             delta: config.quantile_delta,
             mape: false,
         }),
-        Loss::Quantile { alpha, delta } => {
-            Some(DeviceLeafMethod::Exact { alpha, delta, mape: false })
-        }
+        Loss::Quantile { alpha, delta } => Some(DeviceLeafMethod::Exact {
+            alpha,
+            delta,
+            mape: false,
+        }),
         Loss::Mape => Some(DeviceLeafMethod::Exact {
             alpha: config.quantile_alpha,
             delta: config.quantile_delta,
@@ -1475,7 +1486,8 @@ impl GpuTrainSession {
         // structural seams — no covered-Langevin session is constructed here; the decision is recorded
         // and a covered pointwise fit proceeds on the byte-unchanged path (the AddLangevinNoise kernel +
         // self-oracle land THIS plan, exercised directly by the langevin self-oracle).
-        let _langevin = map_langevin_coverage(loss, config, depth, boosting_type_is_plain, fold_count);
+        let _langevin =
+            map_langevin_coverage(loss, config, depth, boosting_type_is_plain, fold_count);
         // Phase 12 Plan 03 (GPUT-18): the grow-policy arm. `map_grow_policy` returns the device
         // non-symmetric strategy for Depthwise / Lossguide (flipped ON this plan), or `None` for
         // the oblivious / symmetric path (which is the byte-unchanged Plan-01 resident loop) and
@@ -1542,8 +1554,7 @@ impl GpuTrainSession {
                             | DeviceBootstrapType::Mvs
                     )
                 } else {
-                    config.bootstrap_type == DeviceBootstrapType::No
-                        && config.mvs_lambda.is_none()
+                    config.bootstrap_type == DeviceBootstrapType::No && config.mvs_lambda.is_none()
                 };
                 let family_default = sampling_covered
                     && !config.exact_leaf
@@ -1648,11 +1659,9 @@ impl GpuTrainSession {
                             | DeviceBootstrapType::Mvs
                     )
                 } else {
-                    config.bootstrap_type == DeviceBootstrapType::No
-                        && config.mvs_lambda.is_none()
+                    config.bootstrap_type == DeviceBootstrapType::No && config.mvs_lambda.is_none()
                 };
-                let family_default =
-                    sampling_covered && !config.exact_leaf && config.ctr.is_none();
+                let family_default = sampling_covered && !config.exact_leaf && config.ctr.is_none();
                 if !family_default {
                     return Ok(None);
                 }
@@ -1900,9 +1909,7 @@ impl GpuTrainSession {
                             Ok(col
                                 .member_bins
                                 .first()
-                                .map(|b| {
-                                    b.iter().collect::<std::collections::BTreeSet<_>>().len()
-                                })
+                                .map(|b| b.iter().collect::<std::collections::BTreeSet<_>>().len())
                                 .unwrap_or(1)
                                 .max(1))
                         } else {
@@ -1922,7 +1929,11 @@ impl GpuTrainSession {
                     .iter()
                     .map(|col| col.projection_members.clone())
                     .collect();
-                let n_groups = weight_groups.iter().copied().max().map_or(0, |m| m as usize + 1);
+                let n_groups = weight_groups
+                    .iter()
+                    .copied()
+                    .max()
+                    .map_or(0, |m| m as usize + 1);
                 ctr_search = Some(CtrSearchState {
                     n_ctr: ctr_columns.len(),
                     bucket_counts,
@@ -2045,7 +2056,11 @@ impl GpuTrainSession {
         // GDC-02: frozen once per fit — see the field doc. The host copy is kept
         // only when non-uniform (the overflow guard's input); empty otherwise.
         let weights_uniform = weight.iter().all(|&w| w == 1.0);
-        let weight_host = if weights_uniform { Vec::new() } else { weight.to_vec() };
+        let weight_host = if weights_uniform {
+            Vec::new()
+        } else {
+            weight.to_vec()
+        };
         // The uniform (all-1.0) weight channel — every unweighted fit — is filled ON
         // device (O(1) bytes crossing) instead of uploading an n-length host constant;
         // `create_channel_const` produces the identical channel-typed buffer.
@@ -2089,7 +2104,12 @@ impl GpuTrainSession {
         // quantile per leaf, from the host residuals + this weight copy.
         let exact_leaf = match leaf_method {
             DeviceLeafMethod::Exact { alpha, delta, mape } if nonsym_policy.is_none() => {
-                Some(ExactLeafState { alpha, delta, mape, weight: weight.to_vec() })
+                Some(ExactLeafState {
+                    alpha,
+                    delta,
+                    mape,
+                    weight: weight.to_vec(),
+                })
             }
             _ => None,
         };
@@ -2154,8 +2174,7 @@ impl GpuTrainSession {
                             actual: oc.segment_scaled_l2.len(),
                         });
                     }
-                    let h = client
-                        .create(cubecl::bytes::Bytes::from_elems(oc.permutation.clone()));
+                    let h = client.create(cubecl::bytes::Bytes::from_elems(oc.permutation.clone()));
                     (
                         Some(h),
                         oc.segment_tail_finish.clone(),
@@ -2612,8 +2631,13 @@ impl GpuTrainSession {
                         DeviceBootstrapKind::Bayesian => bs.rng.gen_rand(),
                         _ => 0,
                     };
-                    bootstrap_params =
-                        Some((bs.kind, base, rand_seed, bs.sample_rate, bs.bagging_temperature));
+                    bootstrap_params = Some((
+                        bs.kind,
+                        base,
+                        rand_seed,
+                        bs.sample_rate,
+                        bs.bagging_temperature,
+                    ));
                     // Advance the continuous stream to the next tree's phase. IN-02: Bernoulli
                     // consumes exactly one `gen_rand` per object, so the `n`-draw advance is
                     // draw-faithful; Bayesian already advanced by its single `rand_seed` draw.
@@ -2804,39 +2828,39 @@ impl GpuTrainSession {
         let (tree, approx_next, der1_next) = match ordered_grow {
             Some(t) => t,
             None => grow_oblivious_tree_resident(
-            &self.client,
-            approx_h,
-            &der1_h,
-            &weighted_der1_h,
-            &self.weight_h,
-            &score_der1_h,
-            &score_weight_h,
-            &self.feat_offsets,
-            &self.feat_shifts,
-            &self.feat_masks,
-            &self.cindex_words_h,
-            &self.offsets_h,
-            &self.shifts_h,
-            &self.masks_h,
-            &self.indices_h,
-            &target_h,
-            self.num_words,
-            self.n,
-            self.n_bins_line,
-            self.n_bins,
-            self.n_features,
-            // SPEC-OH-22/24: the one-hot boundary + the real-cardinality bound, both
-            // frozen at `begin` from the host trainer's `DeviceTrainConfig`. On a
-            // float-only fit `n_float == n_features` (pass B empty) and `real_folds` is
-            // never read, so the scorer is byte-unchanged.
-            self.n_float,
-            &self.real_folds,
-            self.depth,
-            self.scaled_l2,
-            self.score_fn,
-            self.learning_rate,
-            self.der_kernel,
-            ctr_search_view.as_mut(),
+                &self.client,
+                approx_h,
+                &der1_h,
+                &weighted_der1_h,
+                &self.weight_h,
+                &score_der1_h,
+                &score_weight_h,
+                &self.feat_offsets,
+                &self.feat_shifts,
+                &self.feat_masks,
+                &self.cindex_words_h,
+                &self.offsets_h,
+                &self.shifts_h,
+                &self.masks_h,
+                &self.indices_h,
+                &target_h,
+                self.num_words,
+                self.n,
+                self.n_bins_line,
+                self.n_bins,
+                self.n_features,
+                // SPEC-OH-22/24: the one-hot boundary + the real-cardinality bound, both
+                // frozen at `begin` from the host trainer's `DeviceTrainConfig`. On a
+                // float-only fit `n_float == n_features` (pass B empty) and `real_folds` is
+                // never read, so the scorer is byte-unchanged.
+                self.n_float,
+                &self.real_folds,
+                self.depth,
+                self.scaled_l2,
+                self.score_fn,
+                self.learning_rate,
+                self.der_kernel,
+                ctr_search_view.as_mut(),
             )?,
         };
 
@@ -2857,9 +2881,13 @@ impl GpuTrainSession {
         // (≤1e-4 vs `exact_leaf_delta`, D-09). UNSCALED (learning_rate applied downstream — the
         // DeviceGrownTree contract), exactly like `exact_leaf_delta`.
         let leaf_values = match self.exact_leaf.as_ref() {
-            Some(ex) => {
-                compute_exact_leaf_values(&tree.leaf_of, tree.leaf_values.len(), approx, target, ex)?
-            }
+            Some(ex) => compute_exact_leaf_values(
+                &tree.leaf_of,
+                tree.leaf_values.len(),
+                approx,
+                target,
+                ex,
+            )?,
             None => tree.leaf_values,
         };
 

@@ -27,13 +27,18 @@
 //!      `[feature_i, feature_j, score]` triples) at <= 1e-5,
 //!   3. `prediction_values_change(&model)` matches
 //!      `prediction_values_change.npy` at <= 1e-5, and sums to 100.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
 use cb_data::stringify_int_category;
 use cb_model::{
-    interaction, load_cbm, prediction_values_change_with_data, predict_raw_cat, Model as CbModel,
+    interaction, load_cbm, predict_raw_cat, prediction_values_change_with_data, Model as CbModel,
     ModelSplit,
 };
 use cb_oracle::load_f64_vec;
@@ -103,7 +108,12 @@ fn assert_combination_ctr_present(model: &CbModel) {
         .oblivious_trees
         .iter()
         .flat_map(|t| t.splits.iter())
-        .chain(model.non_symmetric_trees.iter().flat_map(|t| t.tree_splits.iter()))
+        .chain(
+            model
+                .non_symmetric_trees
+                .iter()
+                .flat_map(|t| t.tree_splits.iter()),
+        )
         .any(|s| matches!(s, ModelSplit::Ctr(c) if c.projection.cat_features().len() >= 2));
     assert!(
         has_combination,
@@ -125,7 +135,11 @@ fn fstr_ctr_predictions_sanity_gate() {
     let actual = predict_raw_cat(&model, &float_cols, &cat_cols);
     let expected =
         load_f64_vec(&fixture("fstr_ctr/predictions.npy")).expect("predictions.npy must load");
-    assert_eq!(actual.len(), expected.len(), "prediction count must match upstream");
+    assert_eq!(
+        actual.len(),
+        expected.len(),
+        "prediction count must match upstream"
+    );
     for (i, (&got, &want)) in actual.iter().zip(expected.iter()).enumerate() {
         assert!(
             (got - want).abs() <= TOL,
@@ -202,5 +216,8 @@ fn pvc_matches_upstream_on_mixed_ctr_model() {
     }
 
     let total = cb_core::sum_f64(&pvc);
-    assert!((total - 100.0).abs() <= TOL, "PVC must sum to 100, got {total}");
+    assert!(
+        (total - 100.0).abs() <= TOL,
+        "PVC must sum to 100, got {total}"
+    );
 }

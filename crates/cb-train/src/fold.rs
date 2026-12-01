@@ -165,7 +165,10 @@ pub fn plain_fold_body_tail(n: usize) -> (usize, usize) {
 /// fold-count arithmetic. `permutation_count == 0` still yields at least `1`
 /// (the `max(1, …)` floor; `0 - 1` is guarded by `saturating_sub`).
 #[must_use]
-pub fn learning_fold_count(permutation_count: usize, permutation_needed_for_learning: bool) -> usize {
+pub fn learning_fold_count(
+    permutation_count: usize,
+    permutation_needed_for_learning: bool,
+) -> usize {
     if permutation_needed_for_learning {
         usize::max(1, permutation_count.saturating_sub(1))
     } else {
@@ -275,7 +278,14 @@ pub fn create_folds(
             .into_iter()
             .enumerate()
             .map(|(idx, permutation)| {
-                build_fold(idx, learning_folds, permutation, n, dynamic_body_tail, fold_len_multiplier)
+                build_fold(
+                    idx,
+                    learning_folds,
+                    permutation,
+                    n,
+                    dynamic_body_tail,
+                    fold_len_multiplier,
+                )
             })
             .collect();
     }
@@ -313,7 +323,14 @@ pub fn create_folds(
         // identity (Folds[0]) / an unconsumed placeholder (folds 1..learning_folds).
         rng.gen_rand();
         let permutation: Vec<i32> = (0..n).map(|i| i as i32).collect();
-        folds.push(build_fold(idx, learning_folds, permutation, n, dynamic_body_tail, fold_len_multiplier));
+        folds.push(build_fold(
+            idx,
+            learning_folds,
+            permutation,
+            n,
+            dynamic_body_tail,
+            fold_len_multiplier,
+        ));
     }
     // The AveragingFold (idx == learning_folds): its Fisher-Yates shuffle starts at
     // RNG call-count == learning_folds (the discovered rule).

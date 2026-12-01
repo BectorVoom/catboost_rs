@@ -110,7 +110,16 @@ pub fn launch_pairwise_hist_handle(
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
     launch_pairwise_hist_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features, bits, one_hot,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        bits,
+        one_hot,
     )
 }
 
@@ -223,7 +232,9 @@ fn launch_pairwise_hist_into(
     // typed error BEFORE launching, because an unsupported atomic does not fail
     // on the CPU runtime — it hangs a device worker or returns an all-zero buffer.
     if !device_supports_channel_atomic_add(client) {
-        return Err(channel_atomic_unsupported("pairwise non-binary histogram fill"));
+        return Err(channel_atomic_unsupported(
+            "pairwise non-binary histogram fill",
+        ));
     }
 
     let num_cubes = n_pairs.div_ceil(cube_dim()).max(1);
@@ -250,7 +261,10 @@ fn launch_pairwise_hist_into(
     {
         let weight_f32: Vec<f32> = pair_weight.iter().map(|&v| v as f32).collect();
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(weight_f32));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            bin_sums_len
+        ]));
         pairwise_hist_nonbinary_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -272,7 +286,10 @@ fn launch_pairwise_hist_into(
     #[cfg(not(feature = "wgpu"))]
     {
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(pair_weight.to_vec()));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            bin_sums_len
+        ]));
         pairwise_hist_nonbinary_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -348,7 +365,16 @@ pub fn launch_pairwise_hist(
     }
 
     let handle = launch_pairwise_hist_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features, bits, one_hot,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        bits,
+        one_hot,
     )?;
 
     read_pair_binsums_f64(&client, handle)
@@ -383,7 +409,15 @@ pub fn launch_pairwise_hist_8bit_handle(
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
     launch_pairwise_hist_8bit_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features, one_hot,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        one_hot,
     )
 }
 
@@ -506,7 +540,10 @@ fn launch_pairwise_hist_8bit_into(
     {
         let weight_f32: Vec<f32> = pair_weight.iter().map(|&v| v as f32).collect();
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(weight_f32));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            bin_sums_len
+        ]));
         pairwise_hist_8bit_atomics_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -527,7 +564,10 @@ fn launch_pairwise_hist_8bit_into(
     #[cfg(not(feature = "wgpu"))]
     {
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(pair_weight.to_vec()));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            bin_sums_len
+        ]));
         pairwise_hist_8bit_atomics_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -574,7 +614,15 @@ pub fn launch_pairwise_hist_8bit(
     }
 
     let handle = launch_pairwise_hist_8bit_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features, one_hot,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        one_hot,
     )?;
 
     read_pair_binsums_f64(&client, handle)
@@ -608,7 +656,14 @@ pub fn launch_pairwise_hist_half_byte_handle(
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
     launch_pairwise_hist_half_byte_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
     )
 }
 
@@ -707,7 +762,9 @@ fn launch_pairwise_hist_half_byte_into(
     // typed error BEFORE launching, because an unsupported atomic does not fail
     // on the CPU runtime — it hangs a device worker or returns an all-zero buffer.
     if !device_supports_channel_atomic_add(client) {
-        return Err(channel_atomic_unsupported("pairwise half-byte histogram fill"));
+        return Err(channel_atomic_unsupported(
+            "pairwise half-byte histogram fill",
+        ));
     }
 
     let num_cubes = n_pairs.div_ceil(cube_dim()).max(1);
@@ -730,7 +787,10 @@ fn launch_pairwise_hist_half_byte_into(
     {
         let weight_f32: Vec<f32> = pair_weight.iter().map(|&v| v as f32).collect();
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(weight_f32));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            bin_sums_len
+        ]));
         pairwise_hist_half_byte_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -750,7 +810,10 @@ fn launch_pairwise_hist_half_byte_into(
     #[cfg(not(feature = "wgpu"))]
     {
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(pair_weight.to_vec()));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            bin_sums_len
+        ]));
         pairwise_hist_half_byte_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -794,7 +857,14 @@ pub fn launch_pairwise_hist_half_byte(
     }
 
     let handle = launch_pairwise_hist_half_byte_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
     )?;
 
     read_pair_binsums_f64(&client, handle)
@@ -828,7 +898,14 @@ pub fn launch_pairwise_hist_binary_handle(
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
     launch_pairwise_hist_binary_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
     )
 }
 
@@ -949,7 +1026,10 @@ fn launch_pairwise_hist_binary_into(
     {
         let weight_f32: Vec<f32> = pair_weight.iter().map(|&v| v as f32).collect();
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(weight_f32));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            bin_sums_len
+        ]));
         pairwise_hist_binary_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -969,7 +1049,10 @@ fn launch_pairwise_hist_binary_into(
     #[cfg(not(feature = "wgpu"))]
     {
         let weight_handle = client.create(cubecl::bytes::Bytes::from_elems(pair_weight.to_vec()));
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; bin_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            bin_sums_len
+        ]));
         pairwise_hist_binary_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -1013,7 +1096,14 @@ pub fn launch_pairwise_hist_binary(
     }
 
     let handle = launch_pairwise_hist_binary_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
     )?;
 
     read_pair_binsums_f64(&client, handle)
@@ -1086,7 +1176,16 @@ pub fn launch_scan_update_pairwise(
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
     launch_scan_update_pairwise_into(
-        &client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features, bits, one_hot,
+        &client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        bits,
+        one_hot,
     )
 }
 
@@ -1146,14 +1245,25 @@ fn launch_scan_update_pairwise_into(
         ))
     })?;
     let num_cubes_u32 = u32::try_from(num_cubes).map_err(|_| {
-        CbError::OutOfRange(format!("pairwise scan cube count ({num_cubes}) exceeds u32"))
+        CbError::OutOfRange(format!(
+            "pairwise scan cube count ({num_cubes}) exceeds u32"
+        ))
     })?;
 
     // Fill the FROZEN 7.4 device-resident 4-channel histogram (this runs the FROZEN
     // length / value-range guards on pair_i/pair_j/pair_weight/cindex BEFORE any launch,
     // and returns a device HANDLE with NO read-back). The bulk histogram stays resident.
     let bin_sums = launch_pairwise_hist_into(
-        client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features, bits, one_hot,
+        client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        bits,
+        one_hot,
     )?;
 
     // Launch geometry: ONE cube per (feature, histId) scan axis, at the narrowest width
@@ -1176,8 +1286,10 @@ fn launch_scan_update_pairwise_into(
     // read_pair_binsums_f64. Zero-initialised (the kernel writes every real bin cell).
     #[cfg(feature = "wgpu")]
     let cumulative_handle = {
-        let cumulative_h =
-            client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; cumulative_len]));
+        let cumulative_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            cumulative_len
+        ]));
         scan_update_pairwise_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -1192,8 +1304,10 @@ fn launch_scan_update_pairwise_into(
 
     #[cfg(not(feature = "wgpu"))]
     let cumulative_handle = {
-        let cumulative_h =
-            client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; cumulative_len]));
+        let cumulative_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            cumulative_len
+        ]));
         scan_update_pairwise_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -1299,14 +1413,18 @@ fn launch_pairwise_make_derivatives_into(
 
     // The kernel needs n_bins as a comptime u32 (the per-feature line size).
     let n_bins_u32 = u32::try_from(n_bins).map_err(|_| {
-        CbError::OutOfRange(format!("n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"))
+        CbError::OutOfRange(format!(
+            "n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"
+        ))
     })?;
 
     // Capability gate (WR-02): this fill accumulates into `Atomic<F>`. Surface a
     // typed error BEFORE launching, because an unsupported atomic does not fail
     // on the CPU runtime — it hangs a device worker or returns an all-zero buffer.
     if !device_supports_channel_atomic_add(client) {
-        return Err(channel_atomic_unsupported("pairwise make-derivatives scatter"));
+        return Err(channel_atomic_unsupported(
+            "pairwise make-derivatives scatter",
+        ));
     }
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
@@ -1323,7 +1441,10 @@ fn launch_pairwise_make_derivatives_into(
 
     #[cfg(feature = "wgpu")]
     let der_sums_handle = {
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; der_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            der_sums_len
+        ]));
         pairwise_make_derivatives_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -1341,7 +1462,10 @@ fn launch_pairwise_make_derivatives_into(
 
     #[cfg(not(feature = "wgpu"))]
     let der_sums_handle = {
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; der_sums_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            der_sums_len
+        ]));
         pairwise_make_derivatives_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -1441,7 +1565,9 @@ pub fn launch_pairwise_assemble_system_into(
         .map(|p| p / 2)
         .ok_or_else(|| CbError::OutOfRange(format!("packed matrix length overflows (m = {m})")))?;
     let out_len = matrix_len.checked_add(m).ok_or_else(|| {
-        CbError::OutOfRange(format!("packed system length overflows (matrix {matrix_len} + m {m})"))
+        CbError::OutOfRange(format!(
+            "packed system length overflows (matrix {matrix_len} + m {m})"
+        ))
     })?;
 
     #[cfg(feature = "wgpu")]
@@ -1453,8 +1579,10 @@ pub fn launch_pairwise_assemble_system_into(
     {
         let ws_h = client.create(cubecl::bytes::Bytes::from_elems(weight_sums.to_vec()));
         let ds_h = client.create(cubecl::bytes::Bytes::from_elems(der_sums.to_vec()));
-        let params_h =
-            client.create(cubecl::bytes::Bytes::from_elems(vec![non_diag_reg, diag_reg]));
+        let params_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            non_diag_reg,
+            diag_reg,
+        ]));
         let out = client.empty(out_len * std::mem::size_of::<f64>());
         // Serial single-thread launch (unit 0 packs the small per-leaf system in fixed order).
         let count = CubeCount::Static(1, 1, 1);
@@ -1710,7 +1838,16 @@ fn launch_pairwise_split_score_into(
     //     (the scan path reads it back as the self-oracle; the score path proves the SAME
     //     statistics via the FROZEN cb_compute oracle below, the parity reference D-7.4-05).
     let _pair_hist = launch_pairwise_hist_into(
-        client, pair_i, pair_j, pair_weight, cindex, n_objects, n_bins, n_features, bits, one_hot,
+        client,
+        pair_i,
+        pair_j,
+        pair_weight,
+        cindex,
+        n_objects,
+        n_bins,
+        n_features,
+        bits,
+        one_hot,
     )?;
 
     // (1) DEVICE: scatter the pairwise-weighted der1 into the per-(feature, bucket)
@@ -1769,7 +1906,10 @@ fn launch_pairwise_split_score_into(
         // (the bounded device descriptor, leaf 0). Shaped [leaf_count][bucket_count].
         let mut feat_der_sums = vec![vec![0.0_f64; bucket_count]; leaf_count];
         for bucket in 0..bucket_count {
-            let v = der_sums_flat.get(feature * n_bins + bucket).copied().unwrap_or(0.0);
+            let v = der_sums_flat
+                .get(feature * n_bins + bucket)
+                .copied()
+                .unwrap_or(0.0);
             if let Some(cell) = feat_der_sums.get_mut(0).and_then(|row| row.get_mut(bucket)) {
                 *cell = v;
             }
@@ -1828,7 +1968,10 @@ fn launch_pairwise_split_score_into(
         )?;
 
         for border in 0..n_splits {
-            let s = feat_scores.get(border).copied().unwrap_or(f64::NEG_INFINITY);
+            let s = feat_scores
+                .get(border)
+                .copied()
+                .unwrap_or(f64::NEG_INFINITY);
             if let Some(slot) = scores.get_mut(feature * n_splits + border) {
                 *slot = s;
             }
@@ -1916,7 +2059,9 @@ fn select_best_split_over_scores(
         return Ok(None);
     }
     let n_candidates_u32 = u32::try_from(n_candidates).map_err(|_| {
-        CbError::OutOfRange(format!("n_candidates ({n_candidates}) exceeds u32 (argmin axis)"))
+        CbError::OutOfRange(format!(
+            "n_candidates ({n_candidates}) exceeds u32 (argmin axis)"
+        ))
     })?;
 
     // A SINGLE cube of CUBE_DIM units strides over all candidates and block-reduces to one
@@ -2135,7 +2280,9 @@ fn grow_oblivious_tree_pairwise_into(
         .ok_or_else(|| CbError::OutOfRange(format!("2^depth overflows usize (depth = {depth})")))?;
 
     let cindex_stride = n_features.checked_mul(n).ok_or_else(|| {
-        CbError::OutOfRange(format!("n_features ({n_features}) * n ({n}) overflows usize"))
+        CbError::OutOfRange(format!(
+            "n_features ({n_features}) * n ({n}) overflows usize"
+        ))
     })?;
     if cindex.len() != cindex_stride {
         return Err(CbError::LengthMismatch {

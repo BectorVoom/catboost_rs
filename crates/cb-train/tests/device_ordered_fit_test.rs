@@ -17,12 +17,15 @@
 //! `[(1,2),(2,4),(4,8),(8,16),(16,30)]` (`cb-train/src/fold.rs`), scored as the five
 //! permutation PREFIXES of length 2, 4, 8, 16, 30.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::{LeafMethod, Loss};
-use cb_train::{
-    BoostParams, EBootstrapType, EBoostingType, EOverfittingDetectorType,
-};
+use cb_train::{BoostParams, EBoostingType, EBootstrapType, EOverfittingDetectorType};
 
 /// The isolating ORDERED config — the SAME values `ordered_boost_e2e/config.json` pins and
 /// `ordered_boost_e2e_oracle_test::ordered_params` uses, so the device and CPU arms differ in

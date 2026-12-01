@@ -38,10 +38,7 @@ use crate::tree::{
 /// root level, so the candidate split's score is well-defined.
 fn fixture() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>, Vec<GroupSpan>) {
     // feature 0 splits {0,1} | {2,3}; feature 1 splits {0,1,2} | {3}.
-    let feature_values = vec![
-        vec![0.0_f32, 1.0, 2.0, 3.0],
-        vec![0.0_f32, 1.0, 2.0, 5.0],
-    ];
+    let feature_values = vec![vec![0.0_f32, 1.0, 2.0, 3.0], vec![0.0_f32, 1.0, 2.0, 5.0]];
     let feature_borders = vec![vec![1.5_f64], vec![3.5_f64]];
     // Per-object pairwise weighted der1 (hand-chosen, distinct so scores differ).
     let der1 = vec![0.7_f64, -0.3, 0.2, -0.6];
@@ -51,7 +48,10 @@ fn fixture() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>, Vec<GroupSpan>) {
         end: 4,
         weight: 1.0,
         competitors: vec![
-            vec![Competitor { id: 1, weight: 1.0 }, Competitor { id: 2, weight: 1.0 }],
+            vec![
+                Competitor { id: 1, weight: 1.0 },
+                Competitor { id: 2, weight: 1.0 },
+            ],
             vec![],
             vec![Competitor { id: 3, weight: 1.0 }],
             vec![],
@@ -120,7 +120,14 @@ fn pairwise_level_selects_border_maximizing_pairwise_score() {
 
     let chosen: Vec<Split> = Vec::new();
     let chosen_split = select_level_pairwise(
-        &matrix, &chosen, &leaf_of, &der1, &global_pairs, L2, NON_DIAG, n,
+        &matrix,
+        &chosen,
+        &leaf_of,
+        &der1,
+        &global_pairs,
+        L2,
+        NON_DIAG,
+        n,
     )
     .expect("pairwise level search must produce a split");
 
@@ -165,10 +172,20 @@ fn pairwise_strict_first_wins_on_tie() {
     let global_pairs = vec![(0usize, 1usize, 1.0_f64)];
     let chosen: Vec<Split> = Vec::new();
     let split = select_level_pairwise(
-        &matrix, &chosen, &leaf_of, &der1, &global_pairs, L2, NON_DIAG, 2,
+        &matrix,
+        &chosen,
+        &leaf_of,
+        &der1,
+        &global_pairs,
+        L2,
+        NON_DIAG,
+        2,
     )
     .expect("tie case must still select");
-    assert_eq!(split.feature, 0, "strict first-wins picks feature 0 on a tie");
+    assert_eq!(
+        split.feature, 0,
+        "strict first-wins picks feature 0 on a tie"
+    );
 }
 
 #[test]
@@ -186,16 +203,9 @@ fn d04_non_pairwise_plain_search_unchanged() {
     let weight = vec![1.0_f64; 6];
     let matrix = FeatureMatrix::new(&feature_values, &feature_borders);
 
-    let grown = greedy_tensor_search_oblivious(
-        &matrix,
-        &der1,
-        &weight,
-        L2,
-        1,
-        6,
-        EScoreFunction::Cosine,
-    )
-    .expect("plain non-pairwise search must grow");
+    let grown =
+        greedy_tensor_search_oblivious(&matrix, &der1, &weight, L2, 1, 6, EScoreFunction::Cosine)
+            .expect("plain non-pairwise search must grow");
     // The non-pairwise search must still produce a single well-formed split over
     // the float candidates; this is the byte-identity anchor (the value is whatever
     // the unchanged Cosine calcer picks — the load-bearing fact is that the plain
@@ -222,5 +232,8 @@ fn pairwise_out_of_range_competitor_surfaces_error() {
     let matrix = FeatureMatrix::new(&feature_values, &feature_borders);
     let result =
         greedy_tensor_search_oblivious_pairwise(&matrix, &der1, &groups, L2, NON_DIAG, 1, 2);
-    assert!(result.is_err(), "out-of-range competitor must surface a typed error, not panic");
+    assert!(
+        result.is_err(),
+        "out-of-range competitor must surface a typed error, not panic"
+    );
 }

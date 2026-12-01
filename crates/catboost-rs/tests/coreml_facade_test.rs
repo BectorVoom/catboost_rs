@@ -4,7 +4,12 @@
 //! typed `CatBoostError::CoreMlExport`. Reuses committed `cb-oracle` fixtures
 //! (no new fixture needed for a purely structural facade test), mirroring
 //! `onnx_facade_test.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -49,8 +54,8 @@ fn save_coreml_delegates_and_succeeds_regressor() {
 /// `CatBoostError::CoreMlExport(..)` and writes no file.
 #[test]
 fn save_coreml_rejects_ctr() {
-    let model = Model::load_cbm(&fixture("ctr_load/simple.cbm"))
-        .expect("ctr_load/simple.cbm loads");
+    let model =
+        Model::load_cbm(&fixture("ctr_load/simple.cbm")).expect("ctr_load/simple.cbm loads");
     let path = unique_tmp("facade_reject_ctr");
 
     match model.save_coreml(&path) {

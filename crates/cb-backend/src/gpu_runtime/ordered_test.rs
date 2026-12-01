@@ -28,9 +28,13 @@
 
 #![cfg(not(feature = "wgpu"))]
 
-use cb_compute::{gradient_leaf_delta, DeviceOrderedConfig, DeviceTrainConfig, EScoreFunction, Loss};
+use cb_compute::{
+    gradient_leaf_delta, DeviceOrderedConfig, DeviceTrainConfig, EScoreFunction, Loss,
+};
 
-use crate::gpu_runtime::ordered::{accumulate_ordered_trajectory, ordered_approx_delta, OrderedTree};
+use crate::gpu_runtime::ordered::{
+    accumulate_ordered_trajectory, ordered_approx_delta, OrderedTree,
+};
 use crate::gpu_runtime::GpuTrainSession;
 
 /// The ε=1e-4 device-vs-CPU bar (D-07; the GPU bar, looser than the CPU ref's own ≤1e-5).
@@ -148,7 +152,10 @@ fn device_trajectory_matches_frozen_cpu_reference() {
     assert_eq!(device.len(), fx.n, "device trajectory is length n");
     assert_eq!(reference.len(), fx.n, "reference trajectory is length n");
     for &v in &device {
-        assert!(v.is_finite(), "device trajectory value must be finite, got {v}");
+        assert!(
+            v.is_finite(),
+            "device trajectory value must be finite, got {v}"
+        );
     }
     let divergence = max_abs_divergence(&device, &reference);
     println!(
@@ -195,7 +202,10 @@ fn body_rows_keep_delta_zero() {
             .iter()
             .skip(fx.body_finish)
             .any(|&p| delta.get(p as usize).copied().unwrap_or(0.0) != 0.0);
-        assert!(any_tail_nonzero, "at least one tail row must take a non-zero historical delta");
+        assert!(
+            any_tail_nonzero,
+            "at least one tail row must take a non-zero historical delta"
+        );
     }
 }
 

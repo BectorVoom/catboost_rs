@@ -2,7 +2,12 @@
 //! a `Pool` to float columns, delegates to `cb_model::partial_dependence`, and maps
 //! errors — reproducing the committed upstream `catboost==1.2.10` fixtures
 //! (`cb-oracle/fixtures/partial_dependence/`) through the PUBLISHED facade.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

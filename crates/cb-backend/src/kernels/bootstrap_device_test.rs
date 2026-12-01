@@ -94,16 +94,14 @@ fn bernoulli_keep_mask_matches_frozen_cpu_sample_bit_for_bit() {
     }
     for (seed, subsample, n) in [(17u64, 0.5_f64, 37usize), (42, 0.7, 128), (123, 0.3, 250)] {
         let (base, expected) = cpu_bernoulli(seed, subsample, n);
-        let device = draw_bootstrap_weights_host(
-            DeviceBootstrapKind::Bernoulli,
-            base,
-            0,
-            subsample,
-            0.0,
-            n,
-        )
-        .unwrap();
-        assert_eq!(device.len(), expected.len(), "length mismatch (seed {seed})");
+        let device =
+            draw_bootstrap_weights_host(DeviceBootstrapKind::Bernoulli, base, 0, subsample, 0.0, n)
+                .unwrap();
+        assert_eq!(
+            device.len(),
+            expected.len(),
+            "length mismatch (seed {seed})"
+        );
         // Integer-exact: the keep-mask is 0/1, so bit-for-bit equality is required.
         let kept_dev: usize = device.iter().filter(|&&w| w > 0.5).count();
         let kept_cpu: usize = expected.iter().filter(|&&w| w > 0.5).count();
@@ -136,7 +134,11 @@ fn bayesian_weights_match_frozen_cpu_sample_within_epsilon() {
             n,
         )
         .unwrap();
-        assert_eq!(device.len(), expected.len(), "length mismatch (seed {seed})");
+        assert_eq!(
+            device.len(),
+            expected.len(),
+            "length mismatch (seed {seed})"
+        );
         let max_div = device
             .iter()
             .zip(expected.iter())
@@ -186,12 +188,13 @@ fn bernoulli_leaves_match_transitively_via_identical_mask() {
     let seed = 99u64;
     let n = 64usize;
     let subsample = 0.6;
-    let (base, cpu_mask) =
-        cpu_bernoulli(seed, subsample, n);
+    let (base, cpu_mask) = cpu_bernoulli(seed, subsample, n);
     let dev_mask =
         draw_bootstrap_weights_host(DeviceBootstrapKind::Bernoulli, base, 0, subsample, 0.0, n)
             .unwrap();
-    let residuals: Vec<f64> = (0..n).map(|k| ((k as f64) * 0.31).sin() * 3.0 - 0.5).collect();
+    let residuals: Vec<f64> = (0..n)
+        .map(|k| ((k as f64) * 0.31).sin() * 3.0 - 0.5)
+        .collect();
     let leaf = |mask: &[f64]| -> f64 {
         let mut num = 0.0;
         let mut den = 0.0;
@@ -207,8 +210,14 @@ fn bernoulli_leaves_match_transitively_via_identical_mask() {
     };
     let lv_dev = leaf(&dev_mask);
     let lv_cpu = leaf(&cpu_mask);
-    println!("[bootstrap leaves] device={lv_dev:.8} cpu={lv_cpu:.8} div={:.3e}", (lv_dev - lv_cpu).abs());
-    assert!((lv_dev - lv_cpu).abs() <= TOL, "device-sampled leaf value diverged from CPU-sampled");
+    println!(
+        "[bootstrap leaves] device={lv_dev:.8} cpu={lv_cpu:.8} div={:.3e}",
+        (lv_dev - lv_cpu).abs()
+    );
+    assert!(
+        (lv_dev - lv_cpu).abs() <= TOL,
+        "device-sampled leaf value diverged from CPU-sampled"
+    );
 }
 
 #[test]
@@ -225,7 +234,10 @@ fn score_stddev_is_deterministic_and_matches_population_stddev() {
     let mean = scores.iter().sum::<f64>() / n;
     let var = scores.iter().map(|s| (s - mean) * (s - mean)).sum::<f64>() / n;
     let expected = rs * var.sqrt();
-    assert!((a - expected).abs() <= 1e-9, "score stddev {a} != expected {expected}");
+    assert!(
+        (a - expected).abs() <= 1e-9,
+        "score stddev {a} != expected {expected}"
+    );
     // Degenerate: <2 scores or zero strength ⇒ no jitter.
     assert_eq!(device_score_stddev(&[1.0], rs), 0.0);
     assert_eq!(device_score_stddev(&scores, 0.0), 0.0);

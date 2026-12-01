@@ -1,5 +1,13 @@
 #![allow(clippy::manual_checked_ops, clippy::manual_is_multiple_of)]
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing
+    )
+)]
 //! `cb-model` — the canonical serializable model plus serialization and SHAP.
 //!
 //! Phase 4 re-homes the canonical [`Model`] here (RESEARCH Primary
@@ -38,12 +46,12 @@ pub use ctr_data::{
 };
 pub use error::ModelError;
 pub use export::{export_coreml, export_onnx, CoreMlExportError, OnnxExportError};
-pub use gpu_apply::{
-    check_gpu_apply_supported, flatten_oblivious_f64, FlatObliviousF64, GpuApplyUnsupported,
-};
 pub use fstr::{
     interaction, loss_function_change, loss_function_change_logloss, prediction_values_change,
     prediction_values_change_with_data, FeatureImportanceType,
+};
+pub use gpu_apply::{
+    check_gpu_apply_supported, flatten_oblivious_f64, FlatObliviousF64, GpuApplyUnsupported,
 };
 pub use json::{decode_json, load_json, save_json};
 pub use model::{

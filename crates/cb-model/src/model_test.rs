@@ -17,9 +17,19 @@ fn one_hot_split_has_no_float_identity() {
         value_hash: -1_438_285_038_i32,
     });
 
-    assert!(s.float_feature().is_none(), "a one-hot split has no float-feature index");
-    assert!(s.as_float().is_none(), "a one-hot split is not a float threshold split");
-    assert_eq!(s, s.clone(), "the one-hot variant round-trips through Clone");
+    assert!(
+        s.float_feature().is_none(),
+        "a one-hot split has no float-feature index"
+    );
+    assert!(
+        s.as_float().is_none(),
+        "a one-hot split is not a float threshold split"
+    );
+    assert_eq!(
+        s,
+        s.clone(),
+        "the one-hot variant round-trips through Clone"
+    );
 }
 
 /// SPEC-OH-08 — the value space is the raw upstream `i32` hash, so a negative

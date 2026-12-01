@@ -16,10 +16,18 @@
 //! Timing discipline: an untimed 1-iteration warm run absorbs CubeCL JIT, `train()`
 //! blocks on read-back so the lazy queue is drained inside the timed region, and the
 //! reported number is best-of-BREPS.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 fn envn(k: &str, d: usize) -> usize {
-    std::env::var(k).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(d)
+    std::env::var(k)
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .unwrap_or(d)
 }
 
 #[cfg(any(feature = "rocm", feature = "cuda"))]
@@ -37,7 +45,9 @@ mod bench {
         // makes histograms unrealistically uniform).
         let mut s: u64 = 0x9E3779B97F4A7C15;
         let mut next = || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 33) as f64) / ((1u64 << 31) as f64)
         };
         for _ in 0..nf {
@@ -113,18 +123,38 @@ mod bench {
         let mut pw = p.clone();
         pw.iterations = 1;
         let t_jit = Instant::now();
-        let _ = train(&GpuBackend::default(), &cols, &borders, &target, &[], &pw, None)
-            .unwrap_or_else(|e| panic!("device warm-run failed: {e:?}"));
+        let _ = train(
+            &GpuBackend::default(),
+            &cols,
+            &borders,
+            &target,
+            &[],
+            &pw,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("device warm-run failed: {e:?}"));
         let jit_s = t_jit.elapsed().as_secs_f64();
 
         let mut best = f64::INFINITY;
         let mut all = Vec::new();
         for _ in 0..reps {
             let t0 = Instant::now();
-            let m = train(&GpuBackend::default(), &cols, &borders, &target, &[], &p, None)
-                .unwrap_or_else(|e| panic!("device train failed: {e:?}"));
+            let m = train(
+                &GpuBackend::default(),
+                &cols,
+                &borders,
+                &target,
+                &[],
+                &p,
+                None,
+            )
+            .unwrap_or_else(|e| panic!("device train failed: {e:?}"));
             let s = t0.elapsed().as_secs_f64();
-            assert_eq!(m.oblivious_trees.len(), iters, "must grow one tree per iteration");
+            assert_eq!(
+                m.oblivious_trees.len(),
+                iters,
+                "must grow one tree per iteration"
+            );
             all.push(s);
             best = best.min(s);
         }

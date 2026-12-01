@@ -9,7 +9,12 @@
 //! frozen upstream prediction vectors, and asserts our own two runs genuinely
 //! differ (test fn 3 — without it, two identical wrong answers pass both
 //! parity gates).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -144,12 +149,14 @@ fn counter_full_with_eval_set_matches_upstream_within_1e_minus_5() {
 
 #[test]
 fn counter_skiptest_with_eval_set_matches_upstream_within_1e_minus_5() {
-    let expected =
-        load_f64_vec(&fixture(&format!("{SCENARIO}/predictions_skiptest.npy"))).unwrap();
+    let expected = load_f64_vec(&fixture(&format!("{SCENARIO}/predictions_skiptest.npy"))).unwrap();
     let (ours, _baked) = fit(CounterCalcMethod::SkipTest);
     assert_eq!(ours.len(), expected.len());
     let d = max_div(&ours, &expected);
-    assert!(d <= 1e-5, "SkipTest diverged from upstream: max |diff| = {d:e}");
+    assert!(
+        d <= 1e-5,
+        "SkipTest diverged from upstream: max |diff| = {d:e}"
+    );
     println!("counter SkipTest max |diff| = {d:e}");
 }
 

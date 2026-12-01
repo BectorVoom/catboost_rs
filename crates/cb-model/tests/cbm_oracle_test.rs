@@ -14,7 +14,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the apply/predict oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -58,10 +63,13 @@ fn model_from_json(mj: &ModelJson) -> Model {
             let splits = t
                 .splits
                 .iter()
-                .map(|s| ModelSplit::Float(Split {
-                    feature: usize::try_from(s.float_feature_index).expect("non-negative feature"),
-                    border: s.border,
-                }))
+                .map(|s| {
+                    ModelSplit::Float(Split {
+                        feature: usize::try_from(s.float_feature_index)
+                            .expect("non-negative feature"),
+                        border: s.border,
+                    })
+                })
                 .collect();
             let weights = leaf_weights
                 .get(ti)
@@ -88,20 +96,29 @@ fn model_from_json(mj: &ModelJson) -> Model {
 fn rust_built_model() -> Model {
     Model::new(
         vec![
-                ObliviousTree {
-                    splits: vec![
-                        ModelSplit::Float(Split { feature: 0, border: 0.5 }),
-                        ModelSplit::Float(Split { feature: 1, border: 1.5 }),
-                    ],
-                    leaf_values: vec![0.1, -0.2, 0.3, -0.4],
-                    leaf_weights: vec![10.0, 5.0, 7.0, 3.0],
-                },
-                ObliviousTree {
-                    splits: vec![ModelSplit::Float(Split { feature: 0, border: 2.5 })],
-                    leaf_values: vec![0.05, -0.05],
-                    leaf_weights: vec![12.0, 13.0],
-                },
-            ],
+            ObliviousTree {
+                splits: vec![
+                    ModelSplit::Float(Split {
+                        feature: 0,
+                        border: 0.5,
+                    }),
+                    ModelSplit::Float(Split {
+                        feature: 1,
+                        border: 1.5,
+                    }),
+                ],
+                leaf_values: vec![0.1, -0.2, 0.3, -0.4],
+                leaf_weights: vec![10.0, 5.0, 7.0, 3.0],
+            },
+            ObliviousTree {
+                splits: vec![ModelSplit::Float(Split {
+                    feature: 0,
+                    border: 2.5,
+                })],
+                leaf_values: vec![0.05, -0.05],
+                leaf_weights: vec![12.0, 13.0],
+            },
+        ],
         0.25,
         vec![vec![0.5, 2.5], vec![1.5]],
     )
@@ -125,7 +142,10 @@ fn cbm_round_trip_reproduces_model() {
     save_cbm(&model, &path).expect("save_cbm must succeed");
     let reloaded = load_cbm(&path).expect("load_cbm must succeed");
     let _ = std::fs::remove_file(&path);
-    assert_eq!(model, reloaded, "save_cbm -> load_cbm must reproduce the Model");
+    assert_eq!(
+        model, reloaded,
+        "save_cbm -> load_cbm must reproduce the Model"
+    );
 }
 
 #[test]
@@ -203,7 +223,9 @@ fn load_ctr_cat_columns() -> Vec<Vec<String>> {
                 .iter()
                 .map(|v| {
                     v.as_str()
-                        .unwrap_or_else(|| panic!("cat_cols.json column {col:?} entry not a string"))
+                        .unwrap_or_else(|| {
+                            panic!("cat_cols.json column {col:?} entry not a string")
+                        })
                         .to_owned()
                 })
                 .collect()
@@ -431,8 +453,10 @@ fn assert_upstream_one_hot_cbm(scenario: &str) {
         &one_hot_float_columns(scenario),
         &one_hot_cat_columns(scenario),
     );
-    let want = load_f64_vec(&fixture(&format!("one_hot_train/{scenario}/predictions.npy")))
-        .unwrap_or_else(|e| panic!("{scenario}/predictions.npy must load: {e:?}"));
+    let want = load_f64_vec(&fixture(&format!(
+        "one_hot_train/{scenario}/predictions.npy"
+    )))
+    .unwrap_or_else(|e| panic!("{scenario}/predictions.npy must load: {e:?}"));
 
     compare_stage(Stage::Predictions, &got, &want)
         .unwrap_or_else(|e| panic!("{scenario}: one-hot .cbm predictions diverge: {e:?}"));

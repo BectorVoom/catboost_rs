@@ -27,11 +27,7 @@ fn ttext(pairs: &[(u32, u32)]) -> TText {
 /// no-leakage anchor — doc 0's encoding does not depend on its own label).
 #[test]
 fn naive_bayes_first_prefix_is_half_identity_perm() {
-    let texts = vec![
-        ttext(&[(0, 1), (1, 1)]),
-        ttext(&[(0, 2)]),
-        ttext(&[(1, 3)]),
-    ];
+    let texts = vec![ttext(&[(0, 1), (1, 1)]), ttext(&[(0, 2)]), ttext(&[(1, 3)])];
     let classes = vec![1usize, 0, 1];
     let perm = vec![0i32, 1, 2];
     let out = online_text_prefix(OnlineTextCalcer::NaiveBayes, &perm, &texts, &classes, 2)
@@ -49,11 +45,7 @@ fn naive_bayes_first_prefix_is_half_identity_perm() {
 /// object 2's encoding.
 #[test]
 fn naive_bayes_object_indexed_under_nonidentity_perm() {
-    let texts = vec![
-        ttext(&[(0, 1)]),
-        ttext(&[(1, 1)]),
-        ttext(&[(0, 1), (1, 1)]),
-    ];
+    let texts = vec![ttext(&[(0, 1)]), ttext(&[(1, 1)]), ttext(&[(0, 1), (1, 1)])];
     let classes = vec![1usize, 0, 1];
     let perm = vec![2i32, 0, 1];
     let out = online_text_prefix(OnlineTextCalcer::NaiveBayes, &perm, &texts, &classes, 2)
@@ -73,8 +65,8 @@ fn bm25_first_prefix_all_zero_width_num_classes() {
     let texts = vec![ttext(&[(0, 1)]), ttext(&[(1, 1)])];
     let classes = vec![1usize, 0];
     let perm = vec![0i32, 1];
-    let out =
-        online_text_prefix(OnlineTextCalcer::Bm25, &perm, &texts, &classes, 2).expect("bm25 prefix");
+    let out = online_text_prefix(OnlineTextCalcer::Bm25, &perm, &texts, &classes, 2)
+        .expect("bm25 prefix");
     assert_eq!(out.columns.len(), 2);
     // doc 0 first -> empty prefix -> zero scores.
     assert!((out.columns[0][0]).abs() < 1e-12);
@@ -87,9 +79,7 @@ fn length_mismatch_is_error() {
     let texts = vec![ttext(&[(0, 1)])];
     let classes = vec![1usize];
     let perm = vec![0i32, 1]; // longer than texts/classes
-    assert!(
-        online_text_prefix(OnlineTextCalcer::NaiveBayes, &perm, &texts, &classes, 2).is_err()
-    );
+    assert!(online_text_prefix(OnlineTextCalcer::NaiveBayes, &perm, &texts, &classes, 2).is_err());
 }
 
 /// An out-of-range permutation index is a typed error, not a panic (V5).
@@ -98,9 +88,7 @@ fn out_of_range_permutation_index_is_error() {
     let texts = vec![ttext(&[(0, 1)]), ttext(&[(1, 1)])];
     let classes = vec![1usize, 0];
     let perm = vec![0i32, 5]; // index 5 out of range
-    assert!(
-        online_text_prefix(OnlineTextCalcer::Bm25, &perm, &texts, &classes, 2).is_err()
-    );
+    assert!(online_text_prefix(OnlineTextCalcer::Bm25, &perm, &texts, &classes, 2).is_err());
 }
 
 /// The prefix grows monotonically: under the identity permutation, the NaiveBayes
@@ -123,7 +111,11 @@ fn prefix_advances_between_computes() {
     assert!((out.columns[0][0] - 0.5).abs() < 1e-12);
     // doc 2: prefix has seen class-1 token 0 and class-0 token 1; its encoding
     // must differ from 0.5 (the prefix is informative).
-    assert!((out.columns[0][2] - 0.5).abs() > 1e-6, "doc2={}", out.columns[0][2]);
+    assert!(
+        (out.columns[0][2] - 0.5).abs() > 1e-6,
+        "doc2={}",
+        out.columns[0][2]
+    );
 }
 
 /// The OFFLINE whole-set estimate sees EVERY document (including the query) in
@@ -143,7 +135,11 @@ fn offline_whole_set_sees_every_document() {
     assert_eq!(cols[0].len(), 3);
     // doc 0 offline is computed against the COMPLETE state -> not the empty-prefix
     // 0.5 (token 0 is strongly class-1 in the whole set).
-    assert!((cols[0][0] - 0.5).abs() > 1e-6, "offline doc0={}", cols[0][0]);
+    assert!(
+        (cols[0][0] - 0.5).abs() > 1e-6,
+        "offline doc0={}",
+        cols[0][0]
+    );
 }
 
 /// Offline length mismatch is a typed error, not a panic (V5).

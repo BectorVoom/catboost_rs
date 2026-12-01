@@ -5,7 +5,12 @@
 //! `CatBoostError::UnsupportedLoss` (never a silent Logloss fallback). Parity is
 //! checked against the committed upstream `catboost==1.2.10` per-loss LFC fixtures
 //! (`cb-oracle/fixtures/fstr_loss_change/`) through the PUBLISHED facade.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -54,8 +59,10 @@ fn assert_facade_lfc(tag: &str, loss: &str) {
         .feature_importance_with_data(FeatureImportanceType::LossFunctionChange, &pool, loss)
         .unwrap_or_else(|e| panic!("{tag} facade LFC ok: {e:?}"));
     let got: Vec<f64> = scores.iter().map(|&(_, _, s)| s).collect();
-    let want = load_f64_vec(&fixture(&format!("fstr_loss_change/{tag}_loss_function_change.npy")))
-        .unwrap_or_else(|e| panic!("{tag}_loss_function_change.npy loads: {e:?}"));
+    let want = load_f64_vec(&fixture(&format!(
+        "fstr_loss_change/{tag}_loss_function_change.npy"
+    )))
+    .unwrap_or_else(|e| panic!("{tag}_loss_function_change.npy loads: {e:?}"));
     assert_eq!(got.len(), want.len(), "{tag} facade LFC length mismatch");
     for (i, (&g, &w)) in got.iter().zip(want.iter()).enumerate() {
         assert!(
@@ -117,7 +124,10 @@ fn loss_change_bad_param_message_carries_parse_reason() {
         "Quantile:beta=1",
     ) {
         Err(CatBoostError::UnsupportedLoss(m)) => {
-            assert!(m.contains("Quantile:beta=1"), "must echo the descriptor: {m}");
+            assert!(
+                m.contains("Quantile:beta=1"),
+                "must echo the descriptor: {m}"
+            );
             // The enriched message appends the parse_metric reason in parens,
             // distinguishing a bad-param from a genuinely unknown loss.
             assert!(m.contains('('), "must append the parse reason: {m}");
@@ -134,7 +144,15 @@ fn loss_change_bad_param_message_carries_parse_reason() {
 fn loss_change_rejects_max_metric() {
     let model = regression_model("rmse");
     let pool = regression_pool("rmse");
-    for bad in ["AUC", "Accuracy", "R2", "NDCG", "MSLE", "not_a_loss", "quantile:beta=1"] {
+    for bad in [
+        "AUC",
+        "Accuracy",
+        "R2",
+        "NDCG",
+        "MSLE",
+        "not_a_loss",
+        "quantile:beta=1",
+    ] {
         match model.feature_importance_with_data(
             FeatureImportanceType::LossFunctionChange,
             &pool,

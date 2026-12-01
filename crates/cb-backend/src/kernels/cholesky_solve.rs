@@ -296,12 +296,12 @@ fn wgpu_reject() -> CbError {
 /// The scratch length `m·m + 2·m + n` (`m = n - 1`) the kernel needs per system, overflow-checked.
 fn scratch_len(n: usize) -> CbResult<usize> {
     let m = n.saturating_sub(1);
-    let mm = m.checked_mul(m).ok_or_else(|| {
-        CbError::OutOfRange(format!("Cholesky scratch m·m overflows (m = {m})"))
-    })?;
-    let two_m = m.checked_mul(2).ok_or_else(|| {
-        CbError::OutOfRange(format!("Cholesky scratch 2·m overflows (m = {m})"))
-    })?;
+    let mm = m
+        .checked_mul(m)
+        .ok_or_else(|| CbError::OutOfRange(format!("Cholesky scratch m·m overflows (m = {m})")))?;
+    let two_m = m
+        .checked_mul(2)
+        .ok_or_else(|| CbError::OutOfRange(format!("Cholesky scratch 2·m overflows (m = {m})")))?;
     mm.checked_add(two_m)
         .and_then(|v| v.checked_add(n))
         .ok_or_else(|| CbError::OutOfRange(format!("Cholesky scratch length overflows (n = {n})")))
@@ -339,7 +339,9 @@ pub(crate) fn launch_cholesky_solve(
             .checked_mul(n)
             .and_then(|v| v.checked_mul(n))
             .ok_or_else(|| {
-                CbError::OutOfRange(format!("matrices length overflows (n = {n}, batch = {batch})"))
+                CbError::OutOfRange(format!(
+                    "matrices length overflows (n = {n}, batch = {batch})"
+                ))
             })?;
         let der_len = batch.checked_mul(n).ok_or_else(|| {
             CbError::OutOfRange(format!("ders length overflows (n = {n}, batch = {batch})"))
@@ -348,8 +350,8 @@ pub(crate) fn launch_cholesky_solve(
         let scr_len = scratch_len(n)?;
 
         let mode: u32 = if score_mode { 1 } else { 0 };
-        let n_u32 = u32::try_from(n)
-            .map_err(|_| CbError::OutOfRange(format!("n ({n}) exceeds u32")))?;
+        let n_u32 =
+            u32::try_from(n).map_err(|_| CbError::OutOfRange(format!("n ({n}) exceeds u32")))?;
         let batch_u32 = u32::try_from(batch)
             .map_err(|_| CbError::OutOfRange(format!("batch ({batch}) exceeds u32")))?;
 
@@ -357,8 +359,9 @@ pub(crate) fn launch_cholesky_solve(
             l2_diag_reg,
             pairwise_bucket_weight_prior_reg,
         ]));
-        let dims_h =
-            client.create(cubecl::bytes::Bytes::from_elems(vec![n_u32, batch_u32, mode]));
+        let dims_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            n_u32, batch_u32, mode,
+        ]));
         let out = client.empty(out_len * std::mem::size_of::<f64>());
         let scratch = client.empty(scr_len * std::mem::size_of::<f64>());
 

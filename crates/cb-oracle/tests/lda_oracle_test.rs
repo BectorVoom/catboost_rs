@@ -42,7 +42,12 @@
 //! stays byte-exact — gated via binarization stability above). NO `#[ignore]`, NO
 //! fabricated values, NO silent weakening. The tolerance + its rationale are
 //! pinned here and in `06.5-05-SUMMARY.md`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -88,8 +93,8 @@ fn gt_f32_vec(gt: &Value, key: &str) -> Vec<f32> {
 /// The frozen 16-row corpus embeddings + binary labels.
 fn corpus() -> (Vec<Vec<f32>>, Vec<usize>) {
     // embeddings.npy is 2D (n × DIM) row-major.
-    let arr: Array2<f64> = read_npy(fixture("text_embedding_inputs/embeddings.npy"))
-        .expect("embeddings.npy (2D)");
+    let arr: Array2<f64> =
+        read_npy(fixture("text_embedding_inputs/embeddings.npy")).expect("embeddings.npy (2D)");
     let labels = load_f64_vec(&fixture("text_embedding_inputs/labels.npy")).expect("labels.npy");
     let n = labels.len();
     assert_eq!(arr.nrows(), n, "embeddings row count == labels");
@@ -99,7 +104,10 @@ fn corpus() -> (Vec<Vec<f32>>, Vec<usize>) {
         .into_iter()
         .map(|row| row.iter().map(|&v| v as f32).collect())
         .collect();
-    let classes: Vec<usize> = labels.iter().map(|&y| if y > 0.5 { 1 } else { 0 }).collect();
+    let classes: Vec<usize> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1 } else { 0 })
+        .collect();
     (embeddings, classes)
 }
 
@@ -158,8 +166,14 @@ fn lda_oracle_projection_matches_upstream_documented_tolerance() {
     let upstream = gt_f32_vec(&gt, "final_projection_matrix");
     let (embeddings, classes) = corpus();
     let (clouds, size) = build_clouds(&embeddings, &classes);
-    let calcer = LdaCalcer::fit(&clouds, size, DIM, lda_projection_dim(NUM_CLASSES, DIM), REG)
-        .expect("fit ok");
+    let calcer = LdaCalcer::fit(
+        &clouds,
+        size,
+        DIM,
+        lda_projection_dim(NUM_CLASSES, DIM),
+        REG,
+    )
+    .expect("fit ok");
     let mut mine = calcer.projection_matrix().to_vec();
     // Eigenvector sign is a gauge freedom; align to upstream before comparing.
     let dot: f32 = mine.iter().zip(upstream.iter()).map(|(a, b)| a * b).sum();
@@ -176,7 +190,10 @@ fn lda_oracle_projection_matches_upstream_documented_tolerance() {
     );
     // The reference-faithfulness floor: the hand-roll must be CLOSER to reference
     // than upstream's own inconsistent dump (err is the 4.9e-2 regime, not random).
-    assert!(err > 1e-3, "projection unexpectedly bit-exact — recheck the GT");
+    assert!(
+        err > 1e-3,
+        "projection unexpectedly bit-exact — recheck the GT"
+    );
 }
 
 /// Stage 2 — binarization stability (HARD): the documented projection divergence
@@ -201,7 +218,14 @@ fn lda_oracle_projection_divergence_does_not_cross_border() {
     // Upstream-projection feature column (the byte-exact upstream projection).
     let up_feat: Vec<f64> = embeddings
         .iter()
-        .map(|e| f64::from(e.iter().zip(upstream_proj.iter()).map(|(a, b)| a * b).sum::<f32>()))
+        .map(|e| {
+            f64::from(
+                e.iter()
+                    .zip(upstream_proj.iter())
+                    .map(|(a, b)| a * b)
+                    .sum::<f32>(),
+            )
+        })
         .collect();
 
     // Hand-rolled offline projection feature column.
@@ -209,7 +233,11 @@ fn lda_oracle_projection_divergence_does_not_cross_border() {
     let mine_feat: Vec<f64> = cols[0].iter().map(|&v| f64::from(v)).collect();
 
     // Sign-align the hand-roll column to upstream (gauge freedom).
-    let dot: f64 = up_feat.iter().zip(mine_feat.iter()).map(|(a, b)| a * b).sum();
+    let dot: f64 = up_feat
+        .iter()
+        .zip(mine_feat.iter())
+        .map(|(a, b)| a * b)
+        .sum();
     let sign = if dot < 0.0 { -1.0 } else { 1.0 };
 
     let mut crossings = 0usize;
@@ -239,7 +267,13 @@ fn lda_oracle_projection_divergence_does_not_cross_border() {
 fn lda_oracle_rejects_dim_mismatch() {
     let (embeddings, classes) = corpus();
     let (clouds, size) = build_clouds(&embeddings, &classes);
-    let calcer = LdaCalcer::fit(&clouds, size, DIM, lda_projection_dim(NUM_CLASSES, DIM), REG)
-        .expect("fit ok");
+    let calcer = LdaCalcer::fit(
+        &clouds,
+        size,
+        DIM,
+        lda_projection_dim(NUM_CLASSES, DIM),
+        REG,
+    )
+    .expect("fit ok");
     assert!(calcer.compute(&[1.0, 2.0, 3.0]).is_err());
 }

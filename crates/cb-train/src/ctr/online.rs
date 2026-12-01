@@ -335,7 +335,9 @@ pub fn online_mean_prefix(
         let bucket = bin as usize;
 
         // READ before incrementing.
-        let (s, c) = hists.get(bucket).map_or((0.0f32, 0i64), |h| (h.sum, h.count));
+        let (s, c) = hists
+            .get(bucket)
+            .map_or((0.0f32, 0i64), |h| (h.sum, h.count));
         if let Some(slot) = sum.get_mut(doc) {
             *slot = s;
         }

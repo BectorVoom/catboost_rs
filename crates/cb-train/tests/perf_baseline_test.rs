@@ -32,8 +32,16 @@ impl Runtime for CpuHostRuntime {
         target: &[f64],
         _approx_dimension: usize,
     ) -> CbResult<Derivatives> {
-        let der1 = approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-        let der2 = approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+        let der1 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der1(a, t))
+            .collect();
+        let der2 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der2(a, t))
+            .collect();
         Ok(Derivatives { der1, der2 })
     }
 }

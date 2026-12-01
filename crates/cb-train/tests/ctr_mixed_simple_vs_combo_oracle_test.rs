@@ -9,7 +9,12 @@
 //! the bake, and prediction. Types and priors differ on BOTH axes, so any
 //! cross-routing (one side's config governing the other) fails both the baked
 //! table assertions and the numeric gate.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -18,9 +23,7 @@ use cb_compute::{LeafMethod, Loss};
 use cb_data::stringify_int_category;
 use cb_model::Model as CbModel;
 use cb_oracle::{compare_stage, load_f64_vec, load_model_json, Stage};
-use cb_train::{
-    train_cat, BoostParams, EBootstrapType, ECtrType, EOverfittingDetectorType,
-};
+use cb_train::{train_cat, BoostParams, EBootstrapType, ECtrType, EOverfittingDetectorType};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 

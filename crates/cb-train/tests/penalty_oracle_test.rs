@@ -15,7 +15,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle` / `cb-model`;
 //! the top-line `#![allow(...)]` mirrors `slice_first_oracle_test.rs:9`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -131,16 +136,23 @@ fn train_scenario(
 /// scenario against the committed catboost 1.2.10 fixture at <= 1e-5.
 fn check_scenario(scenario: &str, params: &BoostParams) {
     let (model, borders, columns, staged) = train_scenario(scenario, params);
-    let model_json =
-        load_model_json(&fixture(&format!("penalty/{scenario}/model.json"))).unwrap();
+    let model_json = load_model_json(&fixture(&format!("penalty/{scenario}/model.json"))).unwrap();
 
     // Stage::Splits — per-tree split borders (float feature + border).
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("penalty/{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("penalty/{scenario}: splits diverged: {e:?}"));
 
     // Stage::LeafValues — per-tree leaf values (already lr-scaled).
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("penalty/{scenario}: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("penalty/{scenario}: leaf values diverged: {e:?}"));
 
     // Stage::StagedApprox — per-iteration raw approximants.
     let expected_staged =

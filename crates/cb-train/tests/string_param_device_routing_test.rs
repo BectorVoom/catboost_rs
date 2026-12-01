@@ -16,10 +16,15 @@
 //!            --test string_param_device_routing_test`
 //! (a blanket `--features rocm` leaves the default `cpu` feature on and
 //! `SelectedRuntime` silently resolves to cubecl-cpu — a false negative).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
-use cb_train::{BoostParams, EBootstrapType, EBoostingType, EGrowPolicy, EOverfittingDetectorType};
+use cb_train::{BoostParams, EBoostingType, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
 
 /// A device-eligible baseline: plain, symmetric, unweighted, no sampling.
 fn base_params() -> BoostParams {
@@ -123,8 +128,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -178,7 +194,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }

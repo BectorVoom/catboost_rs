@@ -56,10 +56,7 @@ fn pairs_are_always_ascending_by_token() {
 
 #[test]
 fn token_count_is_copy_and_eq() {
-    let a = TokenCount {
-        token: 1,
-        count: 2,
-    };
+    let a = TokenCount { token: 1, count: 2 };
     let b = a;
     assert_eq!(a, b);
 }

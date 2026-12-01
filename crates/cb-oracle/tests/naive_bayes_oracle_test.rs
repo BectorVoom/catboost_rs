@@ -22,7 +22,12 @@
 //! fixture it is the identity `[0..15]`. The online prefix MUST visit documents
 //! in that order, so the per-prefix encodings reproduce the dump bit-for-bit
 //! (≤1e-5). NO `#[ignore]`, NO weakened tolerance, NO fabricated fixtures.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -159,7 +164,10 @@ fn train_nb() -> (CbTrainModel, OnlineTextEstimatedFeatures, Vec<f64>) {
     let (texts, labels) = corpus();
     let n = texts.len();
     // Binarized classes = the binary labels (Logloss class = label 0/1).
-    let classes: Vec<usize> = labels.iter().map(|&y| if y > 0.5 { 1 } else { 0 }).collect();
+    let classes: Vec<usize> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1 } else { 0 })
+        .collect();
     let perm = online_order();
 
     let feats = build_online_text_estimated_features(
@@ -315,7 +323,11 @@ fn naive_bayes_oracle_per_prefix_leakage_order_anchors() {
     for &p in &boundary_positions {
         let got = &feats.encoding_in_order[p];
         let want = &expected[p];
-        assert_eq!(got.len(), want.len(), "width mismatch at prefix position {p}");
+        assert_eq!(
+            got.len(),
+            want.len(),
+            "width mismatch at prefix position {p}"
+        );
         for (f, (&g, &w)) in got.iter().zip(want.iter()).enumerate() {
             assert!(
                 (g - w).abs() <= ENCODING_TOL,
@@ -364,7 +376,10 @@ fn naive_bayes_oracle_predictions_match_upstream() {
     let expected =
         load_f64_vec(&fixture("text_calcers/NaiveBayes/predictions.npy")).expect("predictions.npy");
     let n = expected.len();
-    assert!(staged.len() >= n, "staged buffer covers the final iteration");
+    assert!(
+        staged.len() >= n,
+        "staged buffer covers the final iteration"
+    );
     let actual = &staged[staged.len() - n..];
     compare_stage(Stage::Predictions, &expected, actual)
         .unwrap_or_else(|e| panic!("NaiveBayes predictions diverged from upstream: {e:?}"));

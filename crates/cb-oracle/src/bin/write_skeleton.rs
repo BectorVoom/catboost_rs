@@ -35,5 +35,9 @@ fn main() {
     let out_path = out_dir.join("predictions.npy");
     write_npy(&out_path, &arr).expect("write predictions.npy");
 
-    println!("wrote {} ({} values)", out_path.display(), SKELETON_VALUES.len());
+    println!(
+        "wrote {} ({} values)",
+        out_path.display(),
+        SKELETON_VALUES.len()
+    );
 }

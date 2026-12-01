@@ -99,7 +99,10 @@ fn coupled_k3_softmax_matches_solve_symmetric_newton() {
         .expect("device coupled K=3 block solve must not error on a covered SPD fixture");
 
     for &v in &device {
-        assert!(v.is_finite(), "device coupled block value must be finite, got {v}");
+        assert!(
+            v.is_finite(),
+            "device coupled block value must be finite, got {v}"
+        );
     }
     let divergence = max_abs_divergence(&device, &reference);
     println!(
@@ -135,7 +138,10 @@ fn diagonal_k2_matches_cpu_diagonal_path() {
         .expect("device diagonal K=2 block solve must not error");
 
     for &v in &device {
-        assert!(v.is_finite(), "device diagonal block value must be finite, got {v}");
+        assert!(
+            v.is_finite(),
+            "device diagonal block value must be finite, got {v}"
+        );
     }
     let divergence = max_abs_divergence(&device, &reference);
     println!(
@@ -171,7 +177,10 @@ fn non_pd_coupled_block_returns_zeros_both_paths() {
         .expect("device non-PD coupled block solve must not error");
     assert_eq!(device.len(), 3, "non-PD block still emits K deltas");
     for &v in &device {
-        assert!(v.is_finite(), "device non-PD block value must be finite (no NaN), got {v}");
+        assert!(
+            v.is_finite(),
+            "device non-PD block value must be finite (no NaN), got {v}"
+        );
     }
     // The zeros fallback is exact on both paths (non-positive pivot yields all-zeros before any
     // divergent arithmetic), so this holds even on the cpu backend.
@@ -201,7 +210,10 @@ fn scalar_k1_matches_prior_scalar_newton() {
         .expect("device K=1 diagonal block solve must not error");
 
     for &v in device_coupled.iter().chain(device_diagonal.iter()) {
-        assert!(v.is_finite(), "device K=1 block value must be finite, got {v}");
+        assert!(
+            v.is_finite(),
+            "device K=1 block value must be finite, got {v}"
+        );
     }
     // The two device paths must agree with each other at K=1 (structural — no device needed).
     let coupled_vs_diagonal = max_abs_divergence(&device_coupled, &device_diagonal);

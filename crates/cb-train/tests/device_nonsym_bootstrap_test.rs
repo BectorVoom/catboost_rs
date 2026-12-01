@@ -126,9 +126,8 @@ mod device {
     use super::{fixture, params_with, EPS};
     use cb_backend::GpuBackend;
     use cb_compute::{
-        FamilyTreeArgs,
         rmse_der1, rmse_der2, Derivatives, DeviceGrownTree, DeviceTrainConfig, EScoreFunction,
-        Loss, Runtime,
+        FamilyTreeArgs, Loss, Runtime,
     };
     use cb_core::{CbError, CbResult};
     use cb_model::Model as CbModel;
@@ -152,8 +151,16 @@ mod device {
             _approx_dimension: usize,
         ) -> CbResult<Derivatives> {
             Ok(Derivatives {
-                der1: approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect(),
-                der2: approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect(),
+                der1: approx
+                    .iter()
+                    .zip(target)
+                    .map(|(&a, &t)| rmse_der1(a, t))
+                    .collect(),
+                der2: approx
+                    .iter()
+                    .zip(target)
+                    .map(|(&a, &t)| rmse_der2(a, t))
+                    .collect(),
             })
         }
     }
@@ -193,7 +200,8 @@ mod device {
             target: &[f64],
             approx_dimension: usize,
         ) -> CbResult<Derivatives> {
-            self.inner.compute_gradients(loss, approx, target, approx_dimension)
+            self.inner
+                .compute_gradients(loss, approx, target, approx_dimension)
         }
 
         #[allow(clippy::too_many_arguments)]
@@ -239,10 +247,12 @@ mod device {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
             self.last_sample_len.store(sample.len(), Ordering::Relaxed);
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -270,8 +280,16 @@ mod device {
         let gpu = CountingGpu::new();
         let dev = train(&gpu, &columns, &borders, &target, &[], params, None)
             .unwrap_or_else(|e| panic!("[{label}] device train failed: {e:?}"));
-        let cpu = train(&CpuRefRuntime, &columns, &borders, &target, &[], params, None)
-            .unwrap_or_else(|e| panic!("[{label}] cpu train failed: {e:?}"));
+        let cpu = train(
+            &CpuRefRuntime,
+            &columns,
+            &borders,
+            &target,
+            &[],
+            params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] cpu train failed: {e:?}"));
 
         // ── Anti-false-pass 1: the device really grew every tree. ──
         assert_eq!(
@@ -296,7 +314,12 @@ mod device {
         // Per-tree structural comparison + each divergent tree's OWN contribution
         // delta (the WR01-S12 evidence).
         let mut mismatches: Vec<(usize, f64)> = Vec::new();
-        for (t, (d, c)) in dev.oblivious_trees.iter().zip(cpu.oblivious_trees.iter()).enumerate() {
+        for (t, (d, c)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(cpu.oblivious_trees.iter())
+            .enumerate()
+        {
             if d.splits == c.splits {
                 continue;
             }
@@ -304,8 +327,10 @@ mod device {
             dev_one.oblivious_trees = vec![d.clone()];
             let mut cpu_one = cpu.clone();
             cpu_one.oblivious_trees = vec![c.clone()];
-            let dp = cb_model::predict_raw(&CbModel::from_trained(&dev_one, borders.clone()), &columns);
-            let cp = cb_model::predict_raw(&CbModel::from_trained(&cpu_one, borders.clone()), &columns);
+            let dp =
+                cb_model::predict_raw(&CbModel::from_trained(&dev_one, borders.clone()), &columns);
+            let cp =
+                cb_model::predict_raw(&CbModel::from_trained(&cpu_one, borders.clone()), &columns);
             let tree_max = dp
                 .iter()
                 .zip(cp.iter())
@@ -313,16 +338,24 @@ mod device {
             mismatches.push((t, tree_max));
         }
 
-        let dev_pred = cb_model::predict_raw(&CbModel::from_trained(&dev, borders.clone()), &columns);
-        let cpu_pred = cb_model::predict_raw(&CbModel::from_trained(&cpu, borders.clone()), &columns);
-        (dev_pred, cpu_pred, mismatches, gpu.last_sample_len.load(Ordering::Relaxed))
+        let dev_pred =
+            cb_model::predict_raw(&CbModel::from_trained(&dev, borders.clone()), &columns);
+        let cpu_pred =
+            cb_model::predict_raw(&CbModel::from_trained(&cpu, borders.clone()), &columns);
+        (
+            dev_pred,
+            cpu_pred,
+            mismatches,
+            gpu.last_sample_len.load(Ordering::Relaxed),
+        )
     }
 
     fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
         assert_eq!(a.len(), b.len(), "prediction lengths must agree");
-        a.iter().zip(b.iter()).fold(0.0_f64, |m, (&x, &y)| m.max((x - y).abs()))
+        a.iter()
+            .zip(b.iter())
+            .fold(0.0_f64, |m, (&x, &y)| m.max((x - y).abs()))
     }
-
 
     /// FPP-14: every cell of the {Depthwise, Lossguide, Region} × {Bayesian, Bernoulli,
     /// Mvs} cross-product reproduces the CPU fit to ε, per ITERATION.
@@ -332,7 +365,11 @@ mod device {
         let depth = 3usize;
         let iters = 5usize;
 
-        for policy in [EGrowPolicy::Depthwise, EGrowPolicy::Lossguide, EGrowPolicy::Region] {
+        for policy in [
+            EGrowPolicy::Depthwise,
+            EGrowPolicy::Lossguide,
+            EGrowPolicy::Region,
+        ] {
             for (bootstrap, subsample, temp) in [
                 (EBootstrapType::Bayesian, 1.0_f64, 1.0_f32),
                 (EBootstrapType::Bernoulli, 0.66, 0.0),
@@ -345,30 +382,44 @@ mod device {
                 let gpu = CountingGpu::new();
                 let mut dev_staged: Vec<f64> = Vec::new();
                 let dev = train(
-                    &gpu, &columns, &borders, &target, &[], &params, Some(&mut dev_staged),
+                    &gpu,
+                    &columns,
+                    &borders,
+                    &target,
+                    &[],
+                    &params,
+                    Some(&mut dev_staged),
                 )
                 .unwrap_or_else(|e| panic!("[{label}] device train failed: {e:?}"));
                 let mut cpu_staged: Vec<f64> = Vec::new();
                 let _cpu = train(
-                    &CpuRefRuntime, &columns, &borders, &target, &[], &params,
+                    &CpuRefRuntime,
+                    &columns,
+                    &borders,
+                    &target,
+                    &[],
+                    &params,
                     Some(&mut cpu_staged),
                 )
                 .unwrap_or_else(|e| panic!("[{label}] cpu train failed: {e:?}"));
 
                 // ── Anti-false-pass 1: the device really grew every tree. ──
                 assert_eq!(
-                    gpu.begun.load(Ordering::Relaxed), 1,
+                    gpu.begun.load(Ordering::Relaxed),
+                    1,
                     "[{label}] the backend must ACCEPT exactly one device session; 0 means \
                      the eligibility gate declined and the 'device' fit is a CPU fit"
                 );
                 assert_eq!(
-                    gpu.grown.load(Ordering::Relaxed), params.iterations,
+                    gpu.grown.load(Ordering::Relaxed),
+                    params.iterations,
                     "[{label}] the device must grow every tree; a shortfall means the fit \
                      silently fell back to the CPU grower"
                 );
                 // ── Anti-false-pass 2: a length-n sample really crossed the seam. ──
                 assert_eq!(
-                    gpu.last_sample_len.load(Ordering::Relaxed), n,
+                    gpu.last_sample_len.load(Ordering::Relaxed),
+                    n,
                     "[{label}] a host-sampled fit must hand the seam a length-n multiplier; \
                      0 means the sample never crossed and the fit is effectively unsampled"
                 );
@@ -376,11 +427,13 @@ mod device {
                 // ── PER-ITERATION comparison: a tree-2 RNG-phase divergence must not be
                 //    hidden behind later trees. ──
                 assert_eq!(
-                    dev_staged.len(), cpu_staged.len(),
+                    dev_staged.len(),
+                    cpu_staged.len(),
                     "[{label}] staged prediction counts must agree"
                 );
                 assert_eq!(
-                    dev_staged.len(), n * params.iterations,
+                    dev_staged.len(),
+                    n * params.iterations,
                     "[{label}] staged output must carry one prediction block per iteration"
                 );
                 let mut worst = (0usize, 0.0_f64);
@@ -389,7 +442,10 @@ mod device {
                     let hi = lo + n;
                     let d = &dev_staged[lo..hi];
                     let c = &cpu_staged[lo..hi];
-                    let m = d.iter().zip(c.iter()).fold(0.0_f64, |m, (&a, &b)| m.max((a - b).abs()));
+                    let m = d
+                        .iter()
+                        .zip(c.iter())
+                        .fold(0.0_f64, |m, (&a, &b)| m.max((a - b).abs()));
                     if m > worst.1 {
                         worst = (it, m);
                     }
@@ -406,14 +462,20 @@ mod device {
                 let unsampled_params =
                     params_with(EBootstrapType::No, 1.0, 0.0, depth, iters, policy);
                 let unsampled = train(
-                    &CountingGpu::new(), &columns, &borders, &target, &[], &unsampled_params, None,
+                    &CountingGpu::new(),
+                    &columns,
+                    &borders,
+                    &target,
+                    &[],
+                    &unsampled_params,
+                    None,
                 )
                 .unwrap_or_else(|e| panic!("[{label}] unsampled device train failed: {e:?}"));
-                let dev_pred = cb_model::predict_raw(
-                    &CbModel::from_trained(&dev, borders.clone()), &columns,
-                );
+                let dev_pred =
+                    cb_model::predict_raw(&CbModel::from_trained(&dev, borders.clone()), &columns);
                 let uns_pred = cb_model::predict_raw(
-                    &CbModel::from_trained(&unsampled, borders.clone()), &columns,
+                    &CbModel::from_trained(&unsampled, borders.clone()),
+                    &columns,
                 );
                 let sampling_effect = dev_pred
                     .iter()
@@ -428,7 +490,9 @@ mod device {
                 println!(
                     "[{label}] {} device trees; worst iteration {} at {:.3e} (bar {EPS:.0e}); \
                      sampling effect {sampling_effect:.3e}",
-                    gpu.grown.load(Ordering::Relaxed), worst.0, worst.1
+                    gpu.grown.load(Ordering::Relaxed),
+                    worst.0,
+                    worst.1
                 );
             }
         }

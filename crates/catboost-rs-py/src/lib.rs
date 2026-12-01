@@ -1,4 +1,8 @@
-#![allow(clippy::indexing_slicing, clippy::needless_range_loop, clippy::expect_used)]
+#![allow(
+    clippy::indexing_slicing,
+    clippy::needless_range_loop,
+    clippy::expect_used
+)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::panic))]
 //! `catboost_rs` — the PyO3 binding crate (Phase 8).
 //!
@@ -72,10 +76,10 @@ fn catboost_rs(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
 // Source/test separation (CLAUDE.md): `*_test` modules are declared at the crate
 // root, mirroring the facade crate's `#[cfg(test)] mod error_test;` idiom.
 #[cfg(test)]
-mod ingest_py_test;
-#[cfg(test)]
 mod errors_test;
 #[cfg(test)]
 mod estimator_test;
+#[cfg(test)]
+mod ingest_py_test;
 #[cfg(test)]
 mod params_test;

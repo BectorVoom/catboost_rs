@@ -17,7 +17,12 @@
 //! Measured effect of using it for the per-body/tail scoring approximants, at
 //! `permutation_count = 1` over a 60-cell corpus × iteration grid: 27/60 → 44/60
 //! cells matching catboost 1.2.10, with ZERO cells regressed.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -52,11 +57,26 @@ fn the_full_delta_advances_body_rows_and_the_tail_only_delta_does_not() {
     let (body_finish, tail_finish, n_leaves, scaled_l2) = (3usize, 8usize, 2usize, 1.0);
 
     let full = ordered_approx_delta_with_body(
-        &leaf_of, &der, &weights, &perm, body_finish, tail_finish, n_leaves, scaled_l2,
+        &leaf_of,
+        &der,
+        &weights,
+        &perm,
+        body_finish,
+        tail_finish,
+        n_leaves,
+        scaled_l2,
     )
     .expect("full delta");
     let tail_only = ordered_approx_delta_simple(
-        &leaf_of, &der, &weights, &perm, body_finish, tail_finish, 0.0, n_leaves, scaled_l2,
+        &leaf_of,
+        &der,
+        &weights,
+        &perm,
+        body_finish,
+        tail_finish,
+        0.0,
+        n_leaves,
+        scaled_l2,
     )
     .expect("tail-only delta");
 

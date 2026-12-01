@@ -53,11 +53,16 @@
 //!
 //! Because of this, `langevin` is deliberately NOT promoted to the Python
 //! surface's IMPLEMENTED registry — it stays reported as a parity gap there.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostBuilder, EGrowPolicy, EBoostingType, IngestSource, OwnedColumns, Pool};
+use catboost_rs::{CatBoostBuilder, EBoostingType, EGrowPolicy, IngestSource, OwnedColumns, Pool};
 use cb_compute::Loss;
 use ndarray::{Array1, Array2};
 use ndarray_npy::read_npy;
@@ -84,7 +89,9 @@ fn load_y(name: &str) -> Vec<f64> {
 }
 
 fn pool_of(cols: Vec<Vec<f64>>, target: Vec<f64>) -> Pool {
-    OwnedColumns::new(cols, target).into_pool().expect("pool must build")
+    OwnedColumns::new(cols, target)
+        .into_pool()
+        .expect("pool must build")
 }
 
 fn learn_pool() -> Pool {
@@ -216,7 +223,12 @@ fn an_explicit_shrink_rate_overrides_the_langevin_default() {
 /// failure.
 fn single_tree_case(dt: f64, fixture_name: &str) {
     assert_matches(
-        &preds_with(builder().iterations(1).langevin(true).diffusion_temperature(dt)),
+        &preds_with(
+            builder()
+                .iterations(1)
+                .langevin(true)
+                .diffusion_temperature(dt),
+        ),
         fixture_name,
         &format!("iterations=1, dt={dt}"),
     );
@@ -243,8 +255,16 @@ fn single_tree_temperature_10000_matches_catboost() {
 fn single_tree_noise_is_not_a_no_op() {
     let base = preds_with(builder().iterations(1));
     for dt in [1.0, 100.0, 10000.0] {
-        let noised = preds_with(builder().iterations(1).langevin(true).diffusion_temperature(dt));
-        assert_ne!(base, noised, "dt={dt}: the single-tree noise must change the model");
+        let noised = preds_with(
+            builder()
+                .iterations(1)
+                .langevin(true)
+                .diffusion_temperature(dt),
+        );
+        assert_ne!(
+            base, noised,
+            "dt={dt}: the single-tree noise must change the model"
+        );
     }
 }
 
@@ -449,7 +469,8 @@ fn posterior_sampling_without_langevin_is_refused() {
         .fit(&learn_pool())
         .unwrap_err();
     assert!(
-        err.to_string().contains("posterior_sampling requires langevin"),
+        err.to_string()
+            .contains("posterior_sampling requires langevin"),
         "got: {err}"
     );
 }
@@ -462,7 +483,8 @@ fn posterior_sampling_with_an_explicit_temperature_is_refused() {
         .fit(&learn_pool())
         .unwrap_err();
     assert!(
-        err.to_string().contains("diffusion_temperature must not be set"),
+        err.to_string()
+            .contains("diffusion_temperature must not be set"),
         "got: {err}"
     );
 }
@@ -490,14 +512,19 @@ fn langevin_with_ordered_boosting_is_refused() {
         .fit(&learn_pool())
         .unwrap_err();
     assert!(
-        err.to_string().contains("langevin is not implemented for boosting_type = Ordered"),
+        err.to_string()
+            .contains("langevin is not implemented for boosting_type = Ordered"),
         "got: {err}"
     );
 }
 
 #[test]
 fn langevin_with_a_non_symmetric_grow_policy_is_refused() {
-    for policy in [EGrowPolicy::Depthwise, EGrowPolicy::Lossguide, EGrowPolicy::Region] {
+    for policy in [
+        EGrowPolicy::Depthwise,
+        EGrowPolicy::Lossguide,
+        EGrowPolicy::Region,
+    ] {
         let err = builder()
             .langevin(true)
             .grow_policy(policy)
@@ -515,7 +542,11 @@ fn langevin_with_a_non_symmetric_grow_policy_is_refused() {
 /// not disabled them.
 #[test]
 fn non_symmetric_grow_policies_still_train_without_langevin() {
-    for policy in [EGrowPolicy::Depthwise, EGrowPolicy::Lossguide, EGrowPolicy::Region] {
+    for policy in [
+        EGrowPolicy::Depthwise,
+        EGrowPolicy::Lossguide,
+        EGrowPolicy::Region,
+    ] {
         builder()
             .grow_policy(policy)
             .fit(&learn_pool())

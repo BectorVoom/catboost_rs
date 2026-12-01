@@ -28,7 +28,12 @@
 //! first. That makes both the stop point and the truncated tree count exact
 //! rather than statistical.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use catboost_rs::{
     CatBoostBuilder, EOverfittingDetectorType, EvalMetric, IngestSource, OwnedColumns, Pool,

@@ -32,7 +32,12 @@
 //! structural no-leakage anchor (the committed `ordered_boost/ordered_approx_iter0`
 //! is keyed to a DIFFERENT input order, so the structural anchor over THIS
 //! dataset's fold is asserted instead, per the plan's documented choice).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -42,7 +47,7 @@ use cb_model::{predict_raw, Model as CbModel};
 use cb_oracle::{compare_stage, load_f64_vec, load_model_json, Stage};
 use cb_train::{
     body_sum_weights, body_tail_segments, create_folds, ordered_approx_delta_simple, train,
-    BoostParams, EBootstrapType, EBoostingType, EOverfittingDetectorType,
+    BoostParams, EBoostingType, EBootstrapType, EOverfittingDetectorType,
 };
 use ndarray::Array2;
 use ndarray_npy::read_npy;
@@ -64,9 +69,7 @@ fn fixture(rel: &str) -> PathBuf {
 fn load_feature_columns() -> Vec<Vec<f32>> {
     let x: Array2<f32> = read_npy(fixture("ordered_boost_e2e/X.npy"))
         .unwrap_or_else(|e| panic!("ordered_boost_e2e/X.npy must load as f32 [N,F]: {e:?}"));
-    (0..x.ncols())
-        .map(|fi| x.column(fi).to_vec())
-        .collect()
+    (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect()
 }
 
 /// The isolating ORDERED config (mirrors `ordered_boost_e2e/config.json`):
@@ -221,8 +224,14 @@ fn ordered_boost_e2e_iter0_ordered_approx_no_leakage() {
     );
     // Every delta is finite and bounded (well-formed running leaf averages).
     for (i, &d) in delta.iter().enumerate() {
-        assert!(d.is_finite(), "ordered approx delta[{i}] = {d} must be finite");
-        assert!(d.abs() < 1e3, "ordered approx delta[{i}] = {d} out of sane range");
+        assert!(
+            d.is_finite(),
+            "ordered approx delta[{i}] = {d} must be finite"
+        );
+        assert!(
+            d.abs() < 1e3,
+            "ordered approx delta[{i}] = {d} out of sane range"
+        );
     }
     // The model.json carries 5 ordered trees (sanity that the fixture is the
     // multi-tree ordered model, not a single-tree stand-in).

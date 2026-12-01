@@ -16,7 +16,9 @@ fn rmse_gradients_match_host_reference() {
     let approx = [0.0, 1.0, -2.5, 3.25, 10.0, -0.5, 7.0];
     let target = [1.0, 0.0, 2.5, -3.25, 4.0, 0.5, 7.0];
 
-    let ders = CpuBackend.compute_gradients(&Loss::Rmse, &approx, &target, 1).unwrap();
+    let ders = CpuBackend
+        .compute_gradients(&Loss::Rmse, &approx, &target, 1)
+        .unwrap();
 
     assert_eq!(ders.der1.len(), approx.len());
     assert_eq!(ders.der2.len(), approx.len());
@@ -50,7 +52,9 @@ fn mae_gradients_match_host_reference() {
     let approx = [0.0, 1.0, -2.5, 3.25, 7.0];
     let target = [1.0, 0.0, 2.5, -3.25, 7.0];
 
-    let ders = CpuBackend.compute_gradients(&Loss::Mae, &approx, &target, 1).unwrap();
+    let ders = CpuBackend
+        .compute_gradients(&Loss::Mae, &approx, &target, 1)
+        .unwrap();
 
     assert_eq!(ders.der1.len(), approx.len());
     assert_eq!(ders.der2.len(), approx.len());
@@ -104,7 +108,9 @@ fn quantile_alpha05_gradients_equal_mae() {
     let approx = [0.0, 1.0, -2.5, 3.25, 7.0, -0.5];
     let target = [1.0, 0.0, 2.5, -3.25, 7.0, 0.5];
 
-    let mae = CpuBackend.compute_gradients(&Loss::Mae, &approx, &target, 1).unwrap();
+    let mae = CpuBackend
+        .compute_gradients(&Loss::Mae, &approx, &target, 1)
+        .unwrap();
     let q05 = CpuBackend
         .compute_gradients(
             &Loss::Quantile {
@@ -117,8 +123,14 @@ fn quantile_alpha05_gradients_equal_mae() {
         )
         .unwrap();
 
-    assert_eq!(mae.der1, q05.der1, "Quantile{{0.5}} der1 must equal MAE der1");
-    assert_eq!(mae.der2, q05.der2, "Quantile{{0.5}} der2 must equal MAE der2");
+    assert_eq!(
+        mae.der1, q05.der1,
+        "Quantile{{0.5}} der1 must equal MAE der1"
+    );
+    assert_eq!(
+        mae.der2, q05.der2,
+        "Quantile{{0.5}} der2 must equal MAE der2"
+    );
 }
 
 #[test]
@@ -147,7 +159,9 @@ fn quantile_kernel_matches_scalar_at_deadzone_boundary() {
     }
 
     // MAE (Quantile{0.5}) must likewise honor the boundary.
-    let m = CpuBackend.compute_gradients(&Loss::Mae, &approx, &target, 1).unwrap();
+    let m = CpuBackend
+        .compute_gradients(&Loss::Mae, &approx, &target, 1)
+        .unwrap();
     for i in 0..approx.len() {
         let expected = cb_compute::mae_der1(approx[i], target[i]);
         assert!(
@@ -174,7 +188,10 @@ fn logcosh_gradients_match_host_reference() {
         let r = approx[i] - target[i];
         assert!((ders.der1[i] - (-r.tanh())).abs() <= 1e-12, "der1 i={i}");
         let c = r.cosh();
-        assert!((ders.der2[i] - (-1.0 / (c * c))).abs() <= 1e-12, "der2 i={i}");
+        assert!(
+            (ders.der2[i] - (-1.0 / (c * c))).abs() <= 1e-12,
+            "der2 i={i}"
+        );
     }
 }
 
@@ -191,7 +208,11 @@ fn lq_gradients_match_host_reference() {
 
     for i in 0..approx.len() {
         let abs_loss = (approx[i] - target[i]).abs();
-        let sign = if target[i] - approx[i] > 0.0 { 1.0 } else { -1.0 };
+        let sign = if target[i] - approx[i] > 0.0 {
+            1.0
+        } else {
+            -1.0
+        };
         let want1 = q * sign * abs_loss.powf(q - 1.0);
         let want2 = -q * (q - 1.0) * (target[i] - approx[i]).abs().powf(q - 2.0);
         assert!((ders.der1[i] - want1).abs() <= 1e-12, "der1 i={i}");
@@ -264,7 +285,10 @@ fn poisson_gradients_match_host_reference() {
 
     for i in 0..approx.len() {
         let e = approx[i].exp();
-        assert!((ders.der1[i] - (target[i] - e)).abs() <= 1e-12, "poisson der1 i={i}");
+        assert!(
+            (ders.der1[i] - (target[i] - e)).abs() <= 1e-12,
+            "poisson der1 i={i}"
+        );
         assert!((ders.der2[i] - (-e)).abs() <= 1e-12, "poisson der2 i={i}");
     }
 }
@@ -305,7 +329,11 @@ fn mape_gradients_match_host_reference() {
 
     for i in 0..approx.len() {
         let denom = 1.0_f64.max(target[i].abs());
-        let sign = if target[i] - approx[i] > 0.0 { 1.0 } else { -1.0 };
+        let sign = if target[i] - approx[i] > 0.0 {
+            1.0
+        } else {
+            -1.0
+        };
         let want1 = sign / denom;
         assert!((ders.der1[i] - want1).abs() <= 1e-12, "mape der1 i={i}");
         assert!(ders.der2[i].abs() <= 1e-12, "mape der2 i={i} must be 0");
@@ -323,7 +351,9 @@ fn length_mismatch_is_error_not_panic() {
 
 #[test]
 fn empty_input_yields_empty_derivatives() {
-    let ders = CpuBackend.compute_gradients(&Loss::Rmse, &[], &[], 1).unwrap();
+    let ders = CpuBackend
+        .compute_gradients(&Loss::Rmse, &[], &[], 1)
+        .unwrap();
     assert!(ders.der1.is_empty());
     assert!(ders.der2.is_empty());
 }
@@ -359,8 +389,14 @@ fn dim1_is_byte_identical_to_scalar_path() {
     let ll_b = CpuBackend
         .compute_gradients(&Loss::Logloss, &approx, &target, 1)
         .unwrap();
-    assert_eq!(ll_a.der1, ll_b.der1, "logloss der1 dim=1 must be deterministic");
-    assert_eq!(ll_a.der2, ll_b.der2, "logloss der2 dim=1 must be deterministic");
+    assert_eq!(
+        ll_a.der1, ll_b.der1,
+        "logloss der1 dim=1 must be deterministic"
+    );
+    assert_eq!(
+        ll_a.der2, ll_b.der2,
+        "logloss der2 dim=1 must be deterministic"
+    );
 }
 
 /// For a separable loss at `approx_dimension == k > 1`, the backend launches the
@@ -396,8 +432,16 @@ fn multi_dim_separable_concatenates_per_dimension() {
             .compute_gradients(&Loss::Rmse, approx_d, &target, 1)
             .unwrap();
         // Byte-identical per-dimension block (exact ==).
-        assert_eq!(&nd.der1[d * n..d * n + n], scalar.der1.as_slice(), "der1 d={d}");
-        assert_eq!(&nd.der2[d * n..d * n + n], scalar.der2.as_slice(), "der2 d={d}");
+        assert_eq!(
+            &nd.der1[d * n..d * n + n],
+            scalar.der1.as_slice(),
+            "der1 d={d}"
+        );
+        assert_eq!(
+            &nd.der2[d * n..d * n + n],
+            scalar.der2.as_slice(),
+            "der2 d={d}"
+        );
     }
 }
 
@@ -655,24 +699,42 @@ fn padded_tail_lengths_match_host_reference_for_every_kernel_family() {
         Loss::Rmse,
         Loss::Logloss,
         Loss::Huber { delta: 0.75 },
-        Loss::Quantile { alpha: 0.3, delta: 1e-6 },
+        Loss::Quantile {
+            alpha: 0.3,
+            delta: 1e-6,
+        },
         Loss::Expectile { alpha: 0.8 },
         Loss::Mape,
         Loss::LogCosh,
         Loss::Lq { q: 2.0 },
         Loss::Poisson,
-        Loss::Tweedie { variance_power: 1.5 },
-        Loss::Focal { alpha: 0.25, gamma: 2.0 },
+        Loss::Tweedie {
+            variance_power: 1.5,
+        },
+        Loss::Focal {
+            alpha: 0.25,
+            gamma: 2.0,
+        },
     ];
     for &n in &[1usize, 2, 3, 7, 8, 9, 15, 16, 17, 31, 33, 100, 1001] {
         // Deterministic, sign-mixed data with exact ties at every 5th object so the
         // `> 0` / `>= delta` boundaries are exercised, not just the generic case.
-        let approx: Vec<f64> = (0..n).map(|k| ((k * 37 % 11) as f64) * 0.35 - 1.7).collect();
+        let approx: Vec<f64> = (0..n)
+            .map(|k| ((k * 37 % 11) as f64) * 0.35 - 1.7)
+            .collect();
         let target: Vec<f64> = (0..n)
-            .map(|k| if k % 5 == 0 { approx[k] } else { ((k * 13 % 7) as f64) * 0.5 - 1.0 })
+            .map(|k| {
+                if k % 5 == 0 {
+                    approx[k]
+                } else {
+                    ((k * 13 % 7) as f64) * 0.5 - 1.0
+                }
+            })
             .collect();
         for loss in &losses {
-            let ders = CpuBackend.compute_gradients(loss, &approx, &target, 1).unwrap();
+            let ders = CpuBackend
+                .compute_gradients(loss, &approx, &target, 1)
+                .unwrap();
             assert_eq!(ders.der1.len(), n, "{loss:?} n={n}: der1 length");
             assert_eq!(ders.der2.len(), n, "{loss:?} n={n}: der2 length");
             for i in 0..n {
@@ -707,7 +769,10 @@ fn multi_dim_padding_is_consistent_across_dimensions() {
     for d in 0..dim {
         for i in 0..n {
             let idx = d * n + i;
-            assert!((ders.der1[idx] - (target[i] - approx[idx])).abs() <= 1e-12, "d={d} i={i}");
+            assert!(
+                (ders.der1[idx] - (target[i] - approx[idx])).abs() <= 1e-12,
+                "d={d} i={i}"
+            );
             assert!((ders.der2[idx] + 1.0).abs() <= 1e-12);
         }
     }

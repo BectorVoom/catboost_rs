@@ -5,7 +5,12 @@
 //! predictions → target ascending → stable index), `top=-1` (full group), and
 //! `IDCG==0 → 1` (NDCG). Dedicated test file (CLAUDE.md source/test separation —
 //! no inline `#[cfg(test)]`).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use crate::ranking_metrics::{
     clamp_top, compare_docs, dcg_group, err_group, map_at_group, mrr_group, ndcg_group,
@@ -45,7 +50,13 @@ fn clamp_top_semantics() {
 fn dcg_base_logposition_hand_computed() {
     let approx = [3.0, 1.0, 2.0];
     let target = [2.0, 0.0, 1.0];
-    let got = dcg_group(&approx, &target, -1, DcgMetricType::Base, DcgDenominator::LogPosition);
+    let got = dcg_group(
+        &approx,
+        &target,
+        -1,
+        DcgMetricType::Base,
+        DcgDenominator::LogPosition,
+    );
     let expected = 2.0 + 1.0 / 3f64.log2();
     assert!((got - expected).abs() < TOL, "dcg = {got}, want {expected}");
 }
@@ -56,7 +67,13 @@ fn dcg_base_logposition_hand_computed() {
 fn ndcg_perfect_order_is_one() {
     let approx = [3.0, 1.0, 2.0];
     let target = [2.0, 0.0, 1.0];
-    let got = ndcg_group(&approx, &target, -1, DcgMetricType::Base, DcgDenominator::LogPosition);
+    let got = ndcg_group(
+        &approx,
+        &target,
+        -1,
+        DcgMetricType::Base,
+        DcgDenominator::LogPosition,
+    );
     assert!((got - 1.0).abs() < TOL, "ndcg = {got}");
 }
 
@@ -65,7 +82,13 @@ fn ndcg_perfect_order_is_one() {
 fn ndcg_idcg_zero_returns_one() {
     let approx = [3.0, 1.0, 2.0];
     let target = [0.0, 0.0, 0.0];
-    let got = ndcg_group(&approx, &target, -1, DcgMetricType::Base, DcgDenominator::LogPosition);
+    let got = ndcg_group(
+        &approx,
+        &target,
+        -1,
+        DcgMetricType::Base,
+        DcgDenominator::LogPosition,
+    );
     assert!((got - 1.0).abs() < TOL, "ndcg idcg==0 = {got}");
 }
 
@@ -76,9 +99,18 @@ fn ndcg_idcg_zero_returns_one() {
 fn dcg_tie_break_orders_lower_target_first() {
     let approx = [1.0, 1.0];
     let target = [3.0, 0.0];
-    let got = dcg_group(&approx, &target, -1, DcgMetricType::Base, DcgDenominator::LogPosition);
+    let got = dcg_group(
+        &approx,
+        &target,
+        -1,
+        DcgMetricType::Base,
+        DcgDenominator::LogPosition,
+    );
     let expected = 3.0 / 3f64.log2();
-    assert!((got - expected).abs() < TOL, "dcg tie = {got}, want {expected}");
+    assert!(
+        (got - expected).abs() < TOL,
+        "dcg tie = {got}, want {expected}"
+    );
 }
 
 /// PFound cascade (decay 0.85): approx [3,2,1] target [1,0,1] sorted = [d0,d1,d2]

@@ -72,8 +72,14 @@ fn empty_source_builds_zero_row_pool() {
 fn pairs_within_n_rows_build_pool() {
     let pool = OwnedColumns::new(vec![vec![1.0, 2.0, 3.0]], vec![0.0, 1.0, 0.0])
         .with_pairs(vec![
-            Pair { winner_id: 0, loser_id: 2 },
-            Pair { winner_id: 1, loser_id: 0 },
+            Pair {
+                winner_id: 0,
+                loser_id: 2,
+            },
+            Pair {
+                winner_id: 1,
+                loser_id: 0,
+            },
         ])
         .into_pool()
         .expect("in-range pairs must build");
@@ -86,7 +92,10 @@ fn pairs_within_n_rows_build_pool() {
 #[test]
 fn pair_winner_id_out_of_range_is_rejected() {
     let result = OwnedColumns::new(vec![vec![1.0, 2.0, 3.0]], vec![0.0, 1.0, 0.0])
-        .with_pairs(vec![Pair { winner_id: 5, loser_id: 1 }])
+        .with_pairs(vec![Pair {
+            winner_id: 5,
+            loser_id: 1,
+        }])
         .into_pool();
 
     match result {
@@ -102,7 +111,10 @@ fn pair_winner_id_out_of_range_is_rejected() {
 #[test]
 fn pair_loser_id_out_of_range_is_rejected() {
     let result = OwnedColumns::new(vec![vec![1.0, 2.0]], vec![0.0, 1.0])
-        .with_pairs(vec![Pair { winner_id: 0, loser_id: 2 }])
+        .with_pairs(vec![Pair {
+            winner_id: 0,
+            loser_id: 2,
+        }])
         .into_pool();
 
     match result {
@@ -115,8 +127,7 @@ fn pair_loser_id_out_of_range_is_rejected() {
 /// validated against it.
 #[test]
 fn n_rows_derives_from_float_features() {
-    let result = OwnedColumns::new(vec![vec![1.0, 2.0, 3.0, 4.0]], vec![0.0])
-        .into_pool();
+    let result = OwnedColumns::new(vec![vec![1.0, 2.0, 3.0, 4.0]], vec![0.0]).into_pool();
 
     match result {
         Err(CbError::LengthMismatch { column, .. }) => assert!(column.contains("label")),

@@ -18,7 +18,10 @@ fn small_column() -> (Vec<&'static str>, Vec<usize>, Vec<f64>) {
 fn whole_set_class_counts_are_exact_integers() {
     let (col, tc, t) = small_column();
     let acc = accumulate_online(&col, &tc, &t, 2, 1).expect("accumulate");
-    assert_eq!(acc.bucket_count, 3, "three distinct categories -> 3 buckets");
+    assert_eq!(
+        acc.bucket_count, 3,
+        "three distinct categories -> 3 buckets"
+    );
     // Bucket 0 = "a" (first-seen): classes [1,1,0] -> N[0]=1, N[1]=2.
     assert_eq!(acc.class_histories[0].n, vec![1, 2]);
     // Bucket 1 = "b": classes [0,1] -> N[0]=1, N[1]=1.
@@ -126,23 +129,40 @@ fn ordered_ctr_three_doc_hand_auditable_prefix() {
     let bins = vec![0u32, 1, 0];
     let target_class = vec![1usize, 0, 1];
 
-    let out = ordered_ctr_per_permutation(&permutation, &bins, &target_class, 0.5)
-        .expect("ordered ctr");
+    let out =
+        ordered_ctr_per_permutation(&permutation, &bins, &target_class, 0.5).expect("ordered ctr");
 
     // OBJECT order (indexed by doc).
-    assert_eq!(out.prefix.good, vec![1, 0, 0], "doc0 reads doc2's pos; doc1/doc2 empty");
+    assert_eq!(
+        out.prefix.good,
+        vec![1, 0, 0],
+        "doc0 reads doc2's pos; doc1/doc2 empty"
+    );
     assert_eq!(out.prefix.total, vec![1, 0, 0]);
     let expected_value = [0.75, 0.5, 0.5];
-    for (i, (&v, &e)) in out.prefix.value.iter().zip(expected_value.iter()).enumerate() {
+    for (i, (&v, &e)) in out
+        .prefix
+        .value
+        .iter()
+        .zip(expected_value.iter())
+        .enumerate()
+    {
         assert!((v - e).abs() < 1e-6, "doc {i} value {v} != {e}");
     }
 
     // PERMUTATION-order running (num, denom) read at each learn step.
-    assert_eq!(out.step_num, vec![0, 1, 0], "step reads: doc2 empty, doc0 sees 1, doc1 empty");
+    assert_eq!(
+        out.step_num,
+        vec![0, 1, 0],
+        "step reads: doc2 empty, doc0 sees 1, doc1 empty"
+    );
     assert_eq!(out.step_denom, vec![0, 1, 0]);
 
     // Per-bucket monotone internal-consistency anchor.
-    assert!(out.per_bucket_monotone(&permutation, &bins), "per-bucket running counts monotone");
+    assert!(
+        out.per_bucket_monotone(&permutation, &bins),
+        "per-bucket running counts monotone"
+    );
 }
 
 /// Identity-permutation degeneration: ordered prefix under the identity
@@ -156,8 +176,8 @@ fn ordered_ctr_identity_permutation_degenerates_to_object_order_prefix() {
     let bins = vec![0u32, 0, 0, 0];
     let target_class = vec![1usize, 0, 1, 1];
 
-    let out = ordered_ctr_per_permutation(&permutation, &bins, &target_class, 0.5)
-        .expect("ordered ctr");
+    let out =
+        ordered_ctr_per_permutation(&permutation, &bins, &target_class, 0.5).expect("ordered ctr");
     // Object-order prefix: doc0 empty, doc1 sees (1,1), doc2 sees (1,2), doc3 (2,3).
     assert_eq!(out.prefix.good, vec![0, 1, 1, 2]);
     assert_eq!(out.prefix.total, vec![0, 1, 2, 3]);
@@ -301,7 +321,10 @@ fn online_ctr_prefix_binclf_output_is_unchanged_by_the_generic_reroute() {
     ];
 
     assert_eq!(got.good, want_good, "good vector moved under the re-route");
-    assert_eq!(got.total, want_total, "total vector moved under the re-route");
+    assert_eq!(
+        got.total, want_total,
+        "total vector moved under the re-route"
+    );
     let got_bits: Vec<u64> = got.value.iter().map(|v| v.to_bits()).collect();
     assert_eq!(
         got_bits, want_value_bits,
@@ -329,7 +352,10 @@ fn ordered_ctr_per_permutation_step_counts_match_the_prefix_reroute() {
     let want_step_num: Vec<i64> = vec![0, 0, 1, 0, 1, 0, 1, 2, 2, 3, 0, 0];
     let want_step_denom: Vec<i64> = vec![0, 0, 1, 0, 1, 1, 2, 2, 3, 3, 2, 3];
 
-    assert_eq!(got.step_num, want_step_num, "step_num moved under the re-route");
+    assert_eq!(
+        got.step_num, want_step_num,
+        "step_num moved under the re-route"
+    );
     assert_eq!(
         got.step_denom, want_step_denom,
         "step_denom moved under the re-route"
@@ -510,10 +536,10 @@ fn buckets_prefix_column_at_border_idx_zero_differs_from_border_idx_one() {
     let bins: Vec<u32> = vec![0, 0, 0, 0, 0];
     let tc: Vec<usize> = vec![1, 0, 1, 0, 1];
 
-    let b0 = online_class_prefix_column(&perm, &bins, &tc, 2, 0, ECtrType::Buckets, 0.5)
-        .expect("b0");
-    let b1 = online_class_prefix_column(&perm, &bins, &tc, 2, 1, ECtrType::Buckets, 0.5)
-        .expect("b1");
+    let b0 =
+        online_class_prefix_column(&perm, &bins, &tc, 2, 0, ECtrType::Buckets, 0.5).expect("b0");
+    let b1 =
+        online_class_prefix_column(&perm, &bins, &tc, 2, 1, ECtrType::Buckets, 0.5).expect("b1");
 
     // Buckets at b=0 selects N[0]: the running count of class-0 documents.
     assert_eq!(b0.good, vec![0, 0, 1, 1, 2]);
@@ -541,7 +567,10 @@ fn class_prefix_column_at_borders_b0_equals_the_binclf_prefix() {
     assert_eq!(generic.total, binclf.total);
     let g: Vec<u64> = generic.value.iter().map(|v| v.to_bits()).collect();
     let b: Vec<u64> = binclf.value.iter().map(|v| v.to_bits()).collect();
-    assert_eq!(g, b, "the generic column must be BIT-identical at Borders/b=0");
+    assert_eq!(
+        g, b,
+        "the generic column must be BIT-identical at Borders/b=0"
+    );
 }
 
 #[test]
@@ -674,7 +703,11 @@ fn counter_column_full_includes_eval_bins_skip_test_does_not() {
     // Full: eval docs join the tally — totals [2, 4], MAX 4; the OUTPUT is
     // still indexed by the LEARN bins only (3 rows, not 6).
     let (full_col, full_denom) = online_counter_column(&learn, &eval_bins, 2);
-    assert_eq!(full_col, vec![2, 2, 4], "eval docs join the per-bucket tally");
+    assert_eq!(
+        full_col,
+        vec![2, 2, 4],
+        "eval docs join the per-bucket tally"
+    );
     assert_eq!(full_col.len(), learn.len(), "output stays learn-indexed");
     assert_eq!(full_denom, 4, "the MAX sees the widened bucket totals");
 

@@ -5,7 +5,13 @@
 //! (`weighted_device_sym/predictions.npy`) at ≤1e-5 — proving the GDC-02
 //! weighted-der channel (`Σ(w·der1)/(Σw+l2)`) reproduces upstream's
 //! `SumWeightedDelta` end to end through the GDC-05 gate.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -80,8 +86,9 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let target = load_f64_vec(&fixture("y.npy")).unwrap();
         let weights = load_f64_vec(&fixture("weights.npy")).unwrap();
         let expected = load_f64_vec(&fixture("predictions.npy")).unwrap();

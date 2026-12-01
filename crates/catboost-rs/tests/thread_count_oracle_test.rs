@@ -18,7 +18,12 @@
 //! count is worthless if the shared value is wrong, so one cell is checked
 //! against the frozen `rsm` fixtures (`thread_count` is pinned to 1 there, and we
 //! must reproduce it at every count).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -53,7 +58,9 @@ fn load_y(name: &str) -> Vec<f64> {
 }
 
 fn pool_of(cols: Vec<Vec<f64>>, target: Vec<f64>) -> Pool {
-    OwnedColumns::new(cols, target).into_pool().expect("pool must build")
+    OwnedColumns::new(cols, target)
+        .into_pool()
+        .expect("pool must build")
 }
 
 fn learn_pool() -> Pool {
@@ -122,14 +129,17 @@ fn a_bernoulli_bootstrap_fit_is_thread_count_invariant() {
 #[test]
 fn a_bayesian_bootstrap_fit_is_thread_count_invariant() {
     assert_invariant("bayesian", |b| {
-        b.bootstrap_type(EBootstrapType::Bayesian).bagging_temperature(1.0)
+        b.bootstrap_type(EBootstrapType::Bayesian)
+            .bagging_temperature(1.0)
     });
 }
 
 /// MVS both draws AND reduces over the per-object gradient norms.
 #[test]
 fn an_mvs_fit_is_thread_count_invariant() {
-    assert_invariant("mvs", |b| b.bootstrap_type(EBootstrapType::Mvs).subsample(0.7));
+    assert_invariant("mvs", |b| {
+        b.bootstrap_type(EBootstrapType::Mvs).subsample(0.7)
+    });
 }
 
 /// `random_strength` draws once per candidate inside the parallel-over-features
@@ -168,7 +178,11 @@ fn every_thread_count_reproduces_the_upstream_numbers() {
     let expected = load_y("preds_rsm_0p5.npy");
     for tc in THREAD_COUNTS {
         let actual = preds_with(builder().rsm(0.5).thread_count(tc));
-        assert_eq!(actual.len(), expected.len(), "thread_count={tc}: prediction count");
+        assert_eq!(
+            actual.len(),
+            expected.len(),
+            "thread_count={tc}: prediction count"
+        );
         for (i, (a, e)) in actual.iter().zip(expected.iter()).enumerate() {
             assert!(
                 (a - e).abs() <= TOL,
@@ -184,5 +198,8 @@ fn every_thread_count_reproduces_the_upstream_numbers() {
 fn an_oversubscribed_thread_count_still_trains() {
     let reference = preds_with(builder().thread_count(1));
     let got = preds_with(builder().thread_count(256));
-    assert_eq!(got, reference, "thread_count=256 must train and stay invariant");
+    assert_eq!(
+        got, reference,
+        "thread_count=256 must train and stay invariant"
+    );
 }

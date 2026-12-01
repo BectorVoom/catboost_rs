@@ -85,7 +85,10 @@ fn staged_prefix_matches_truncated_apply() {
     let staged = predict_raw_staged(&model, &cols, 0, k, k);
     assert_eq!(staged.len(), 1, "single stage yields exactly one row");
     let expected_prefix = predict_raw(&truncate(&model, k), &cols);
-    assert_eq!(staged[0], expected_prefix, "prefix row == truncated apply at k");
+    assert_eq!(
+        staged[0], expected_prefix,
+        "prefix row == truncated apply at k"
+    );
 
     // k = T: the full prefix equals `predict_raw` on the whole model.
     let staged_full = predict_raw_staged(&model, &cols, 0, n_trees, n_trees);
@@ -138,7 +141,11 @@ fn staged_partial_start_excludes_earlier_trees_and_bias() {
     // trees [1, count) with NO bias. Object `i` lands in leaf `i`, so tree `t`
     // contributes `scales[t] * (i + 1)`.
     let staged = predict_raw_staged(&model, &cols, 1, 0, 1);
-    assert_eq!(staged.len(), 3, "start=1 over 4 trees, period 1 => counts {{2,3,4}}");
+    assert_eq!(
+        staged.len(),
+        3,
+        "start=1 over 4 trees, period 1 => counts {{2,3,4}}"
+    );
     for (stage_idx, &count) in [2usize, 3, 4].iter().enumerate() {
         for obj in 0..4usize {
             let expected: f64 = (1..count).map(|t| scales[t] * (obj as f64 + 1.0)).sum();

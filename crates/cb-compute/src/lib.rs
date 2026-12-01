@@ -1,5 +1,21 @@
-#![allow(clippy::neg_multiply, clippy::excessive_precision, clippy::approx_constant, clippy::assign_op_pattern, clippy::manual_range_contains, clippy::type_complexity, clippy::needless_range_loop)]
-#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing))]
+#![allow(
+    clippy::neg_multiply,
+    clippy::excessive_precision,
+    clippy::approx_constant,
+    clippy::assign_op_pattern,
+    clippy::manual_range_contains,
+    clippy::type_complexity,
+    clippy::needless_range_loop
+)]
+#![cfg_attr(
+    test,
+    allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing
+    )
+)]
 //! `cb-compute` — the pure-generic compute boundary and host-side training math
 //! (D-03/D-04). This crate defines the abstract [`Runtime`] / [`Float`] traits
 //! the `cb-backend` CubeCL `CpuRuntime` implements, plus the host-side
@@ -32,9 +48,7 @@ mod runtime;
 mod score;
 mod text_calcers;
 
-pub use custom::{
-    CustomMetric, CustomMetricHandle, CustomObjective, CustomObjectiveHandle,
-};
+pub use custom::{CustomMetric, CustomMetricHandle, CustomObjective, CustomObjectiveHandle};
 pub use embedding_calcers::{
     between_matrix, total_scatter, IncrementalCloud, KnnCalcer, KnnCloud, LdaCalcer,
     LDA_DEFAULT_REG,
@@ -43,8 +57,7 @@ pub use histogram::{
     bin_of, build_bucket_histogram, build_bucket_histogram_into, collect_leaf_residuals,
     fused_feature_scan_and_score, reduce_leaf_der2, reduce_leaf_stats, scan_and_score_borders,
     scan_and_score_borders_into, scan_and_score_one_hot_bins_into, scan_border_to_leaf_stats,
-    scan_borders_to_leaf_stats,
-    BucketHistogram, FusedFeatureScratch, LeafStats, ScanScoreScratch,
+    scan_borders_to_leaf_stats, BucketHistogram, FusedFeatureScratch, LeafStats, ScanScoreScratch,
 };
 pub use hnsw::{
     l2_sqr_f32, HnswKnnCloud, Neighbor as HnswNeighbor, OnlineHnswIndex,
@@ -61,13 +74,12 @@ pub use leaf::{
 };
 pub use loss::{
     calc_softmax, cross_entropy_der1, cross_entropy_der2, expectile_der1, expectile_der2,
-    focal_der1, focal_der2, huber_der1, huber_der2, logcosh_der1, logcosh_der2, logloss_der1,
-    logloss_der2, lq_der1, lq_der2, mae_der1, mae_der2, mape_der1, mape_der2,
-    lambdamart_pair_grad, multi_crossentropy_ders, multiclass_onevsall_ders, pairlogit_pair_prob,
-    poisson_der1, poisson_der2, quantile_der1,
-    quantile_der2, queryrmse_der, querysoftmax_der, rmse_der1,
-    rmse_der2, rmse_with_uncertainty_ders, sigmoid, softmax_ders, tweedie_der1, tweedie_der2,
-    FOCAL_P_MIN, QUANTILE_ALPHA, QUANTILE_DELTA,
+    focal_der1, focal_der2, huber_der1, huber_der2, lambdamart_pair_grad, logcosh_der1,
+    logcosh_der2, logloss_der1, logloss_der2, lq_der1, lq_der2, mae_der1, mae_der2, mape_der1,
+    mape_der2, multi_crossentropy_ders, multiclass_onevsall_ders, pairlogit_pair_prob,
+    poisson_der1, poisson_der2, quantile_der1, quantile_der2, queryrmse_der, querysoftmax_der,
+    rmse_der1, rmse_der2, rmse_with_uncertainty_ders, sigmoid, softmax_ders, tweedie_der1,
+    tweedie_der2, FOCAL_P_MIN, QUANTILE_ALPHA, QUANTILE_DELTA,
 };
 pub use pairwise_scoring::{
     calculate_pairwise_score, compute_der_sums, compute_pair_weight_statistics,
@@ -78,12 +90,9 @@ pub use ranking_der::{
     Competitor as RankingCompetitor, GroupSpan,
 };
 pub use runtime::{
-    DeviceBootstrapType, DeviceCtrAveraging, DeviceCtrColumn, DeviceCtrConfig, DeviceGrowPolicy,
-    DeviceGrownTree,
-    DeviceOrderedConfig,
-    DeviceTrainConfig,
-    Derivatives, EScoreFunction, FamilyTreeArgs, Float, LambdaMartMetric, Loss, Runtime,
-    StochasticRankMetric,
+    Derivatives, DeviceBootstrapType, DeviceCtrAveraging, DeviceCtrColumn, DeviceCtrConfig,
+    DeviceGrowPolicy, DeviceGrownTree, DeviceOrderedConfig, DeviceTrainConfig, EScoreFunction,
+    FamilyTreeArgs, Float, LambdaMartMetric, Loss, Runtime, StochasticRankMetric,
     EXPECTILE_ALPHA_DEFAULT, QUERYSOFTMAX_BETA_DEFAULT, QUERYSOFTMAX_LAMBDA_DEFAULT,
     STOCHASTIC_RANK_LAMBDA_DEFAULT, STOCHASTIC_RANK_MU_DEFAULT,
     STOCHASTIC_RANK_NUM_ESTIMATIONS_DEFAULT, STOCHASTIC_RANK_NU_DEFAULT,
@@ -92,10 +101,9 @@ pub use runtime::{
 };
 pub use score::{
     add_leaf_ordered, add_leaf_plain, cosine_split_score, derivatives_std_dev_from_zero,
-    l2_split_score, l2_split_score_ordered,
-    multi_dim_split_score, multi_dim_split_score_into, random_score_instance,
-    random_score_instance_typed, score_st_dev, score_st_dev_typed, ERandomScoreType,
-    MINIMAL_SCORE,
+    l2_split_score, l2_split_score_ordered, multi_dim_split_score, multi_dim_split_score_into,
+    random_score_instance, random_score_instance_typed, score_st_dev, score_st_dev_typed,
+    ERandomScoreType, MINIMAL_SCORE,
 };
 pub use text_calcers::{
     bag_of_words_compute, bm25_compute, naive_bayes_compute, Bm25State, NaiveBayesState,

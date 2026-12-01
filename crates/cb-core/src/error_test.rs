@@ -21,7 +21,10 @@ fn dtype_display_message_is_stable() {
         expected: "Float64",
         got: "Int64".to_string(),
     };
-    assert_eq!(err.to_string(), "unsupported dtype: expected Float64, got Int64");
+    assert_eq!(
+        err.to_string(),
+        "unsupported dtype: expected Float64, got Int64"
+    );
 }
 
 #[test]

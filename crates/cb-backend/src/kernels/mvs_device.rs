@@ -337,8 +337,7 @@ pub(crate) fn draw_mvs_weights_host(
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
     let der_h = client.create(cubecl::bytes::Bytes::from_elems(derivatives.to_vec()));
-    let handle =
-        launch_mvs_weights_resident(&client, &der_h, rand_seed, sample_rate, lambda, n)?;
+    let handle = launch_mvs_weights_resident(&client, &der_h, rand_seed, sample_rate, lambda, n)?;
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("CubeCL MVS read-back failed: {e:?}")))?;

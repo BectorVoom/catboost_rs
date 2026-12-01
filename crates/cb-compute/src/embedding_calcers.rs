@@ -399,7 +399,8 @@ impl LdaCalcer {
         let between = between_matrix(clouds, size, dim, reg)?;
         // Generalized problem: scatterTotal · x = λ · scatterInner · x
         // (ssygst_ factors scatterInner = betweenMatrix = B; reduces scatterTotal = A).
-        let (projection, _eigenvalues) = calculate_projection(&between, &total, dim, projection_dim)?;
+        let (projection, _eigenvalues) =
+            calculate_projection(&between, &total, dim, projection_dim)?;
         LdaCalcer::new(dim, projection_dim, projection)
     }
 
@@ -538,12 +539,12 @@ impl KnnCloud {
                 self.dimension
             )));
         }
-        let start = id.checked_mul(self.dimension).ok_or_else(|| {
-            CbError::OutOfRange("KnnCloud::l2_sqr: id*dim overflow".to_owned())
-        })?;
-        let end = start.checked_add(self.dimension).ok_or_else(|| {
-            CbError::OutOfRange("KnnCloud::l2_sqr: id range overflow".to_owned())
-        })?;
+        let start = id
+            .checked_mul(self.dimension)
+            .ok_or_else(|| CbError::OutOfRange("KnnCloud::l2_sqr: id*dim overflow".to_owned()))?;
+        let end = start
+            .checked_add(self.dimension)
+            .ok_or_else(|| CbError::OutOfRange("KnnCloud::l2_sqr: id range overflow".to_owned()))?;
         let row = self
             .points
             .get(start..end)
@@ -677,7 +678,12 @@ impl KnnCalcer {
         num_classes: usize,
     ) -> CbResult<Self> {
         let backend = KnnBackend::Hnsw(HnswKnnCloud::new(dimension, close_num)?);
-        Ok(Self::from_backend(backend, close_num, is_classification, num_classes))
+        Ok(Self::from_backend(
+            backend,
+            close_num,
+            is_classification,
+            num_classes,
+        ))
     }
 
     /// A new empty KNN calcer using the brute-force-EXACT neighbor backend (D-03
@@ -806,15 +812,11 @@ impl KnnCalcer {
             let vals: Vec<f64> = neighbors
                 .iter()
                 .map(|&id| {
-                    self.targets
-                        .get(id)
-                        .copied()
-                        .map(f64::from)
-                        .ok_or_else(|| {
-                            CbError::OutOfRange(format!(
-                                "KnnCalcer::compute: neighbor id {id} has no recorded target"
-                            ))
-                        })
+                    self.targets.get(id).copied().map(f64::from).ok_or_else(|| {
+                        CbError::OutOfRange(format!(
+                            "KnnCalcer::compute: neighbor id {id} has no recorded target"
+                        ))
+                    })
                 })
                 .collect::<CbResult<Vec<f64>>>()?;
             #[allow(clippy::cast_possible_truncation)]

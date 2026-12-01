@@ -59,27 +59,20 @@ use cubecl::server::Handle;
 use cb_core::{CbError, CbResult};
 
 use crate::kernels::{
-    apply_leaf_delta_kernel,
-    apply_oblivious_float_kernel,
-    block_reduce_atomic_kernel, block_reduce_kernel, block_scan_kernel, copy_u64_block_kernel,
-    find_optimal_split_kernel,
-    find_optimal_split_ordered_kernel,
-    find_optimal_split_partition_kernel,
-    focal_gradient_kernel,
-    focal_hessian_kernel, gradient_kernel, logloss_gradient_kernel, logloss_hessian_kernel,
-    pairwise_hist_8bit_atomics_kernel, pairwise_hist_binary_kernel,
-    pairwise_hist_half_byte_kernel, pairwise_hist_nonbinary_kernel,
-    derive_sibling_partition_hist_kernel, fold_hist_copies_kernel,
-    partition_hist2_lds_kernel, partition_hist2_nonbinary_kernel, partition_split_kernel,
-    partition_update_kernel, partition_update_lds_kernel,
-    pointwise_hist2_binary_kernel, zero_u64_kernel,
-    HIST_LDS_CELLS_LARGE, HIST_LDS_CELLS_MEDIUM, HIST_LDS_CELLS_SMALL,
-    pointwise_hist2_half_byte_kernel, pointwise_hist2_nonbinary_kernel,
-    subtract_histograms_kernel,
-    pairwise_assemble_system_kernel,
-    pairwise_make_derivatives_kernel, quantile_gradient_kernel, scan_update_pairwise_kernel,
-    scan_update_pointwise_kernel, select_best_split_kernel, SCORE_FN_COSINE, SCORE_FN_L2,
-    SCORE_FN_LOO_L2, SCORE_FN_SAT_L2, SCORE_FN_SOLAR_L2,
+    apply_leaf_delta_kernel, apply_oblivious_float_kernel, block_reduce_atomic_kernel,
+    block_reduce_kernel, block_scan_kernel, copy_u64_block_kernel,
+    derive_sibling_partition_hist_kernel, find_optimal_split_kernel,
+    find_optimal_split_ordered_kernel, find_optimal_split_partition_kernel, focal_gradient_kernel,
+    focal_hessian_kernel, fold_hist_copies_kernel, gradient_kernel, logloss_gradient_kernel,
+    logloss_hessian_kernel, pairwise_assemble_system_kernel, pairwise_hist_8bit_atomics_kernel,
+    pairwise_hist_binary_kernel, pairwise_hist_half_byte_kernel, pairwise_hist_nonbinary_kernel,
+    pairwise_make_derivatives_kernel, partition_hist2_lds_kernel, partition_hist2_nonbinary_kernel,
+    partition_split_kernel, partition_update_kernel, partition_update_lds_kernel,
+    pointwise_hist2_binary_kernel, pointwise_hist2_half_byte_kernel,
+    pointwise_hist2_nonbinary_kernel, quantile_gradient_kernel, scan_update_pairwise_kernel,
+    scan_update_pointwise_kernel, select_best_split_kernel, subtract_histograms_kernel,
+    zero_u64_kernel, HIST_LDS_CELLS_LARGE, HIST_LDS_CELLS_MEDIUM, HIST_LDS_CELLS_SMALL,
+    SCORE_FN_COSINE, SCORE_FN_L2, SCORE_FN_LOO_L2, SCORE_FN_SAT_L2, SCORE_FN_SOLAR_L2,
 };
 // The fixed-point scale is only used by the TEST-SEAM decoder `read_fixedpoint_hist_f64`
 // (`#[cfg(test)]` — production NEVER reads the histogram back, D-05).
@@ -435,7 +428,8 @@ pub fn launch_apply_oblivious_f64(
     }
     if tree_split_offsets.is_empty() || tree_leaf_offsets.is_empty() {
         return Err(CbError::OutOfRange(
-            "tree_split_offsets / tree_leaf_offsets must be CSR arrays of length n_trees + 1".into(),
+            "tree_split_offsets / tree_leaf_offsets must be CSR arrays of length n_trees + 1"
+                .into(),
         ));
     }
     if tree_split_offsets.len() != tree_leaf_offsets.len() {
@@ -451,7 +445,11 @@ pub fn launch_apply_oblivious_f64(
     // [0, 100]` with `split_features.len() == 4` (both offset arrays length 2, so
     // the shape checks above pass) would drive the kernel to read `split_features[s]`
     // for `s` up to 100 → out of bounds. Checked iteration only (no indexing).
-    validate_csr_offsets(tree_split_offsets, split_features.len(), "tree_split_offsets")?;
+    validate_csr_offsets(
+        tree_split_offsets,
+        split_features.len(),
+        "tree_split_offsets",
+    )?;
     validate_csr_offsets(tree_leaf_offsets, leaf_values.len(), "tree_leaf_offsets")?;
 
     // Empty batch: no launch (short-circuit, mirrors launch_block_reduce_f64).
@@ -466,10 +464,14 @@ pub fn launch_apply_oblivious_f64(
         ))
     })?;
     let n_objects_u32 = u32::try_from(n_objects).map_err(|_| {
-        CbError::OutOfRange(format!("n_objects ({n_objects}) exceeds u32 (kernel scalar arg)"))
+        CbError::OutOfRange(format!(
+            "n_objects ({n_objects}) exceeds u32 (kernel scalar arg)"
+        ))
     })?;
     let n_features_u32 = u32::try_from(n_features).map_err(|_| {
-        CbError::OutOfRange(format!("n_features ({n_features}) exceeds u32 (kernel scalar arg)"))
+        CbError::OutOfRange(format!(
+            "n_features ({n_features}) exceeds u32 (kernel scalar arg)"
+        ))
     })?;
 
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
@@ -485,8 +487,9 @@ pub fn launch_apply_oblivious_f64(
 
     // The u32 index arrays are backend-invariant — upload once, outside the float cfg.
     let split_features_h = client.create(cubecl::bytes::Bytes::from_elems(split_features.to_vec()));
-    let tree_split_offsets_h =
-        client.create(cubecl::bytes::Bytes::from_elems(tree_split_offsets.to_vec()));
+    let tree_split_offsets_h = client.create(cubecl::bytes::Bytes::from_elems(
+        tree_split_offsets.to_vec(),
+    ));
     let tree_leaf_offsets_h =
         client.create(cubecl::bytes::Bytes::from_elems(tree_leaf_offsets.to_vec()));
 
@@ -497,10 +500,16 @@ pub fn launch_apply_oblivious_f64(
     #[cfg(feature = "wgpu")]
     let out = {
         let features_h = client.create(cubecl::bytes::Bytes::from_elems(
-            features_feature_major.iter().map(|&v| v as f32).collect::<Vec<f32>>(),
+            features_feature_major
+                .iter()
+                .map(|&v| v as f32)
+                .collect::<Vec<f32>>(),
         ));
         let split_borders_h = client.create(cubecl::bytes::Bytes::from_elems(
-            split_borders.iter().map(|&v| v as f32).collect::<Vec<f32>>(),
+            split_borders
+                .iter()
+                .map(|&v| v as f32)
+                .collect::<Vec<f32>>(),
         ));
         let leaf_values_h = client.create(cubecl::bytes::Bytes::from_elems(
             leaf_values.iter().map(|&v| v as f32).collect::<Vec<f32>>(),
@@ -534,8 +543,9 @@ pub fn launch_apply_oblivious_f64(
 
     #[cfg(not(feature = "wgpu"))]
     let out = {
-        let features_h =
-            client.create(cubecl::bytes::Bytes::from_elems(features_feature_major.to_vec()));
+        let features_h = client.create(cubecl::bytes::Bytes::from_elems(
+            features_feature_major.to_vec(),
+        ));
         let split_borders_h =
             client.create(cubecl::bytes::Bytes::from_elems(split_borders.to_vec()));
         let leaf_values_h = client.create(cubecl::bytes::Bytes::from_elems(leaf_values.to_vec()));
@@ -836,7 +846,6 @@ pub fn launch_block_reduce_atomic_f64(input: &[f64]) -> CbResult<(f64, AtomicFin
         .ok_or_else(|| CbError::Degenerate("atomic accumulator read-back was empty".to_string()))?;
     Ok((sum, AtomicFinalizePath::InKernelAtomicF64))
 }
-
 
 // ===========================================================================
 // IN-03 — module split. The oversized single-file `gpu_runtime` is split into this
@@ -1231,8 +1240,18 @@ fn launch_pointwise_hist2_into(
     let indices_h = client.create(cubecl::bytes::Bytes::from_elems(indices.to_vec()));
 
     hist2_launch_resident(
-        client, der1_h, weight_h, cindex_words_h, offsets_h, shifts_h, masks_h, indices_h,
-        num_words, n, n_bins, n_features,
+        client,
+        der1_h,
+        weight_h,
+        cindex_words_h,
+        offsets_h,
+        shifts_h,
+        masks_h,
+        indices_h,
+        num_words,
+        n,
+        n_bins,
+        n_features,
     )
 }
 
@@ -1277,7 +1296,9 @@ fn hist2_launch_resident(
     // typed error BEFORE launching, because an unsupported atomic does not fail
     // on the CPU runtime — it hangs a device worker or returns an all-zero buffer.
     if !device_supports_channel_atomic_add(client) {
-        return Err(channel_atomic_unsupported("pointwise 2-channel histogram fill"));
+        return Err(channel_atomic_unsupported(
+            "pointwise 2-channel histogram fill",
+        ));
     }
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
@@ -1602,7 +1623,8 @@ fn launch_find_optimal_split_pointwise_into(
     // then the per-candidate score + best split is computed over that handle via the ONE
     // score geometry [`score_over_binsums`] (shared with the resident session grow loop,
     // GPUT-03 — so the histogram fill and the score/argmin each live in exactly one place).
-    let bin_sums = launch_pointwise_hist2_into(client, der1, weight, cindex, indices, n_bins, n_features)?;
+    let bin_sums =
+        launch_pointwise_hist2_into(client, der1, weight, cindex, indices, n_bins, n_features)?;
     score_over_binsums(client, bin_sums, n_bins, n_features, scaled_l2, score_fn)
 }
 
@@ -1638,7 +1660,9 @@ fn score_over_binsums(
     // The score kernel needs n_bins as a comptime u32; bound it so the cast cannot silently
     // truncate a degenerate dimension.
     let n_bins_u32 = u32::try_from(n_bins).map_err(|_| {
-        CbError::OutOfRange(format!("n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"))
+        CbError::OutOfRange(format!(
+            "n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"
+        ))
     })?;
 
     // Launch geometry: a SINGLE cube of CUBE_DIM units strides over all candidates and
@@ -1663,12 +1687,17 @@ fn score_over_binsums(
     // feature range, which collapses the kernel's added arithmetic to today's exactly.
     // `real_folds` is still supplied (the kernel signature is uniform) but is never read
     // on that arm; the padded line width is the inert value.
-    let real_folds_h =
-        client.create(cubecl::bytes::Bytes::from_elems(vec![n_bins as u32; n_features]));
+    let real_folds_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+        n_bins as u32;
+        n_features
+    ]));
 
     #[cfg(feature = "wgpu")]
     let (scores_handle, best_gain_handle, best_idx_handle) = {
-        let scores_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; n_candidates]));
+        let scores_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            n_candidates
+        ]));
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(vec![scaled_l2 as f32]));
@@ -1694,7 +1723,10 @@ fn score_over_binsums(
 
     #[cfg(not(feature = "wgpu"))]
     let (scores_handle, best_gain_handle, best_idx_handle) = {
-        let scores_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; n_candidates]));
+        let scores_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            n_candidates
+        ]));
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(vec![scaled_l2]));
@@ -1911,14 +1943,14 @@ fn launch_scan_update_pointwise_into(
             "n_features ({n_features}) * {HIST_CHANNELS} overflows usize (scan cube count)"
         ))
     })?;
-    let num_cubes_u32 = u32::try_from(num_cubes).map_err(|_| {
-        CbError::OutOfRange(format!("scan cube count ({num_cubes}) exceeds u32"))
-    })?;
+    let num_cubes_u32 = u32::try_from(num_cubes)
+        .map_err(|_| CbError::OutOfRange(format!("scan cube count ({num_cubes}) exceeds u32")))?;
 
     // Fill the FROZEN 7.3 device-resident 2-channel histogram (this runs the FROZEN
     // length / value-range guards on der1/weight/cindex/indices BEFORE any launch, and
     // returns a device HANDLE with NO read-back). The bulk histogram stays device-resident.
-    let bin_sums = launch_pointwise_hist2_into(client, der1, weight, cindex, indices, n_bins, n_features)?;
+    let bin_sums =
+        launch_pointwise_hist2_into(client, der1, weight, cindex, indices, n_bins, n_features)?;
 
     // Launch geometry: ONE cube per (feature, channel) scan axis, at the narrowest width
     // that gives every bin its own unit (`single_cube_dim`; n_bins <= CUBE_DIM is
@@ -1941,8 +1973,10 @@ fn launch_scan_update_pointwise_into(
     // f64 via read_binsums_f64. Zero-initialised (the kernel writes every real bin cell).
     #[cfg(feature = "wgpu")]
     let cumulative_handle = {
-        let cumulative_h =
-            client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; cumulative_len]));
+        let cumulative_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            cumulative_len
+        ]));
         scan_update_pointwise_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -1957,8 +1991,10 @@ fn launch_scan_update_pointwise_into(
 
     #[cfg(not(feature = "wgpu"))]
     let cumulative_handle = {
-        let cumulative_h =
-            client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; cumulative_len]));
+        let cumulative_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            cumulative_len
+        ]));
         scan_update_pointwise_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -2130,7 +2166,10 @@ pub(crate) fn read_part_stats_and_leaf_of(
         .collect();
     #[cfg(not(feature = "wgpu"))]
     let part_stats = bytemuck::cast_slice::<u8, f64>(&stats_bytes).to_vec();
-    Ok((part_stats, bytemuck::cast_slice::<u8, u32>(&leaf_bytes).to_vec()))
+    Ok((
+        part_stats,
+        bytemuck::cast_slice::<u8, u32>(&leaf_bytes).to_vec(),
+    ))
 }
 
 /// Read a per-block `(best_gain, best_idx)` winner-descriptor pair back in ONE blocking read —
@@ -2167,7 +2206,10 @@ fn read_gain_and_idx(
         .collect();
     #[cfg(not(feature = "wgpu"))]
     let best_gain = bytemuck::cast_slice::<u8, f64>(&gain_bytes).to_vec();
-    Ok((best_gain, bytemuck::cast_slice::<u8, u32>(&idx_bytes).to_vec()))
+    Ok((
+        best_gain,
+        bytemuck::cast_slice::<u8, u32>(&idx_bytes).to_vec(),
+    ))
 }
 
 /// Apply ONE split's forward-bit doc-routing reorder device-resident: returns a NEW
@@ -2402,7 +2444,9 @@ pub(crate) fn launch_partition_update_into(
     }
 
     let part_stats_len = n_parts.checked_mul(3).ok_or_else(|| {
-        CbError::OutOfRange(format!("n_parts ({n_parts}) * 3 overflows usize (part-stats length)"))
+        CbError::OutOfRange(format!(
+            "n_parts ({n_parts}) * 3 overflows usize (part-stats length)"
+        ))
     })?;
 
     // Capability gate (WR-02): this fill accumulates into `Atomic<F>`. Surface a
@@ -2422,7 +2466,10 @@ pub(crate) fn launch_partition_update_into(
 
     #[cfg(feature = "wgpu")]
     let part_stats = {
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; part_stats_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f32;
+            part_stats_len
+        ]));
         partition_update_kernel::launch::<f32, SelectedRuntime>(
             client,
             count,
@@ -2440,7 +2487,10 @@ pub(crate) fn launch_partition_update_into(
 
     #[cfg(not(feature = "wgpu"))]
     let part_stats = {
-        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; part_stats_len]));
+        let h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+            0.0_f64;
+            part_stats_len
+        ]));
         // Tier-1 LDS privatization (CubeCL manual 08_atomic_contention.md §4) when the
         // per-partition cells fit shared memory. The naive kernel's `3·n` global float
         // atomics contend on only `n_parts * 3` addresses and measured ~40% of the
@@ -2666,9 +2716,9 @@ pub(crate) fn launch_partition_hist2_resident_into(
     filter_mask: u32,
 ) -> CbResult<Handle> {
     // Partition count `2^level` (checked shift — a `level >= usize::BITS` would wrap).
-    let n_parts = 1usize.checked_shl(level).ok_or_else(|| {
-        CbError::OutOfRange(format!("2^level overflows usize (level={level})"))
-    })?;
+    let n_parts = 1usize
+        .checked_shl(level)
+        .ok_or_else(|| CbError::OutOfRange(format!("2^level overflows usize (level={level})")))?;
     let per_leaf = hist2_binsums_len_checked(n_bins, n_features).ok_or_else(|| {
         CbError::OutOfRange(format!(
             "n_features ({n_features}) * n_bins ({n_bins}) * {HIST_CHANNELS} overflows usize (per-leaf line)"
@@ -2729,7 +2779,11 @@ pub(crate) fn launch_partition_hist2_resident_into(
     // faster latched; see [`hist_fill_path`]) instead of hard-coding either.
     // `CB_HIST_LDS` (=1 force LDS / =0 force multi-copy) overrides the probe for A/B
     // provenance.
-    let n_active = if filter_mask == 0 { n_parts } else { filter_mask as usize };
+    let n_active = if filter_mask == 0 {
+        n_parts
+    } else {
+        filter_mask as usize
+    };
     let mask_compressible =
         filter_mask == 0 || (filter_mask as usize).checked_mul(2) == Some(n_parts);
     let lds_cpf = if mask_compressible {
@@ -2968,13 +3022,19 @@ pub(crate) fn launch_copy_u64_block(
         )));
     }
     let dst_offset_u32 = u32::try_from(dst_offset).map_err(|_| {
-        CbError::OutOfRange(format!("copy_u64_block: dst_offset ({dst_offset}) exceeds u32"))
+        CbError::OutOfRange(format!(
+            "copy_u64_block: dst_offset ({dst_offset}) exceeds u32"
+        ))
     })?;
     let num_cubes = src_len.div_ceil(HIST_CUBE_DIM).max(1);
     copy_u64_block_kernel::launch::<SelectedRuntime>(
         client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim { x: HIST_CUBE_DIM as u32, y: 1, z: 1 },
+        CubeDim {
+            x: HIST_CUBE_DIM as u32,
+            y: 1,
+            z: 1,
+        },
         unsafe { ArrayArg::from_raw_parts(src, src_len) },
         unsafe { ArrayArg::from_raw_parts(dst, dst_len) },
         dst_offset_u32,
@@ -3018,9 +3078,9 @@ pub(crate) fn launch_partition_hist2_prefix_into(
     n_features: usize,
     level: u32,
 ) -> CbResult<Handle> {
-    let n_parts = 1usize.checked_shl(level).ok_or_else(|| {
-        CbError::OutOfRange(format!("2^level overflows usize (level={level})"))
-    })?;
+    let n_parts = 1usize
+        .checked_shl(level)
+        .ok_or_else(|| CbError::OutOfRange(format!("2^level overflows usize (level={level})")))?;
     let per_leaf = hist2_binsums_len_checked(n_bins, n_features).ok_or_else(|| {
         CbError::OutOfRange(format!(
             "n_features ({n_features}) * n_bins ({n_bins}) * {HIST_CHANNELS} overflows usize (per-leaf line)"
@@ -3275,7 +3335,9 @@ fn launch_partition_hist2_lds(
     // n_bins/n_features > 0), so no division by zero.
     let tile_cap = (HIST_LDS_CELLS_LARGE / cells_per_feature).clamp(1, n_features);
     let groups_min = n_features.div_ceil(tile_cap);
-    let obj_chunk_cap = n.div_ceil(HIST_CUBE_DIM * HIST_LDS_MIN_OBJ_PER_THREAD).max(1);
+    let obj_chunk_cap = n
+        .div_ceil(HIST_CUBE_DIM * HIST_LDS_MIN_OBJ_PER_THREAD)
+        .max(1);
     let chunks = (HIST_LDS_TARGET_CUBES / groups_min).clamp(1, obj_chunk_cap);
     let groups_desired = HIST_LDS_TARGET_CUBES.div_ceil(chunks).max(groups_min);
     let tile_f = n_features.div_ceil(groups_desired).clamp(1, tile_cap);
@@ -3387,13 +3449,19 @@ pub(crate) fn launch_derive_sibling_hist_into(
         ))
     })?;
     let hist_len = cells.checked_mul(2).ok_or_else(|| {
-        CbError::OutOfRange(format!("cells ({cells}) * 2 overflows usize (child histogram length)"))
+        CbError::OutOfRange(format!(
+            "cells ({cells}) * 2 overflows usize (child histogram length)"
+        ))
     })?;
     let half_u32 = u32::try_from(half).map_err(|_| {
-        CbError::OutOfRange(format!("half ({half}) exceeds u32 (sibling-derive slot count)"))
+        CbError::OutOfRange(format!(
+            "half ({half}) exceeds u32 (sibling-derive slot count)"
+        ))
     })?;
     let leaf_stride_u32 = u32::try_from(per_leaf).map_err(|_| {
-        CbError::OutOfRange(format!("per-leaf line ({per_leaf}) exceeds u32 (sibling-derive stride)"))
+        CbError::OutOfRange(format!(
+            "per-leaf line ({per_leaf}) exceeds u32 (sibling-derive stride)"
+        ))
     })?;
 
     let num_cubes = cells.div_ceil(HIST_CUBE_DIM).max(1);
@@ -3536,7 +3604,9 @@ fn score_partition_over_binsums(
         ))
     })?;
     let n_bins_u32 = u32::try_from(n_bins).map_err(|_| {
-        CbError::OutOfRange(format!("n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"))
+        CbError::OutOfRange(format!(
+            "n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"
+        ))
     })?;
     let n_parts_u32 = u32::try_from(n_parts).map_err(|_| {
         CbError::OutOfRange(format!("n_parts ({n_parts}) exceeds u32 device range"))
@@ -3760,13 +3830,17 @@ fn score_ordered_over_segment_binsums(
         ))
     })?;
     let n_bins_u32 = u32::try_from(n_bins).map_err(|_| {
-        CbError::OutOfRange(format!("n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"))
+        CbError::OutOfRange(format!(
+            "n_bins ({n_bins}) exceeds u32 (kernel comptime line size)"
+        ))
     })?;
     let n_parts_u32 = u32::try_from(n_parts).map_err(|_| {
         CbError::OutOfRange(format!("n_parts ({n_parts}) exceeds u32 device range"))
     })?;
     let n_segments_u32 = u32::try_from(n_segments).map_err(|_| {
-        CbError::OutOfRange(format!("n_segments ({n_segments}) exceeds u32 device range"))
+        CbError::OutOfRange(format!(
+            "n_segments ({n_segments}) exceeds u32 device range"
+        ))
     })?;
 
     // Same geometry as the partition scorer: one CUBE_DIM-thread cube per CUBE_DIM candidates.
@@ -3784,7 +3858,10 @@ fn score_ordered_over_segment_binsums(
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(
-            scaled_l2_per_segment.iter().map(|&v| v as f32).collect::<Vec<f32>>(),
+            scaled_l2_per_segment
+                .iter()
+                .map(|&v| v as f32)
+                .collect::<Vec<f32>>(),
         ));
         find_optimal_split_ordered_kernel::launch::<f32, SelectedRuntime>(
             client,
@@ -3811,8 +3888,9 @@ fn score_ordered_over_segment_binsums(
     let (best_gain_handle, best_idx_handle) = {
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
-        let lambda_h =
-            client.create(cubecl::bytes::Bytes::from_elems(scaled_l2_per_segment.to_vec()));
+        let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(
+            scaled_l2_per_segment.to_vec(),
+        ));
         find_optimal_split_ordered_kernel::launch::<f64, SelectedRuntime>(
             client,
             count,
@@ -3913,7 +3991,9 @@ pub(crate) fn launch_subtract_histograms_into(
 
     // Slot-offset bounds: base + cells must not run past either source buffer.
     let parent_end = parent_base.checked_add(cells).ok_or_else(|| {
-        CbError::OutOfRange(format!("parent_base ({parent_base}) + cells ({cells}) overflows usize"))
+        CbError::OutOfRange(format!(
+            "parent_base ({parent_base}) + cells ({cells}) overflows usize"
+        ))
     })?;
     if parent_end > parent_len {
         return Err(CbError::OutOfRange(format!(
@@ -3933,10 +4013,14 @@ pub(crate) fn launch_subtract_histograms_into(
 
     // The kernel takes u32 base/cells scalars (device index domain).
     let parent_base_u32 = u32::try_from(parent_base).map_err(|_| {
-        CbError::OutOfRange(format!("parent_base {parent_base} exceeds u32 device index range"))
+        CbError::OutOfRange(format!(
+            "parent_base {parent_base} exceeds u32 device index range"
+        ))
     })?;
     let smaller_base_u32 = u32::try_from(smaller_base).map_err(|_| {
-        CbError::OutOfRange(format!("smaller_base {smaller_base} exceeds u32 device index range"))
+        CbError::OutOfRange(format!(
+            "smaller_base {smaller_base} exceeds u32 device index range"
+        ))
     })?;
     let cells_u32 = u32::try_from(cells).map_err(|_| {
         CbError::OutOfRange(format!("cells {cells} exceeds u32 device index range"))
@@ -4178,9 +4262,11 @@ fn grow_oblivious_tree_into(
 
     // The resident cindex stride (feature-major) and its overflow guard (the partition
     // split reads cindex[feature * n + obj]).
-    let cindex_stride = n_features
-        .checked_mul(n)
-        .ok_or_else(|| CbError::OutOfRange(format!("n_features ({n_features}) * n ({n}) overflows usize")))?;
+    let cindex_stride = n_features.checked_mul(n).ok_or_else(|| {
+        CbError::OutOfRange(format!(
+            "n_features ({n_features}) * n ({n}) overflows usize"
+        ))
+    })?;
     if cindex.len() != cindex_stride {
         return Err(CbError::LengthMismatch {
             column: "cindex".to_owned(),
@@ -4221,7 +4307,14 @@ fn grow_oblivious_tree_into(
             CbError::OutOfRange(format!("2^level overflows usize (level={level})"))
         })?;
         let hist_h = launch_partition_hist2_into(
-            client, der1, weight, cindex, indices, leaf_of_h.clone(), n_bins, n_features,
+            client,
+            der1,
+            weight,
+            cindex,
+            indices,
+            leaf_of_h.clone(),
+            n_bins,
+            n_features,
             level as u32,
         )?;
 
@@ -4666,9 +4759,9 @@ fn resident_cat_feature_weight(count: usize, max_count: usize, model_size_reg: f
 /// other member lists, which is what makes that safe.
 fn resident_combination_eligible(members: &[u32], chosen: &[Vec<u32>]) -> bool {
     members.len() < 2
-        || chosen.iter().any(|q| {
-            q.len() + 1 == members.len() && q.iter().all(|m| members.contains(m))
-        })
+        || chosen
+            .iter()
+            .any(|q| q.len() + 1 == members.len() && q.iter().all(|m| members.contains(m)))
 }
 
 /// DCTR-16 (T18): the `maxCount` input of the cat-feature weight
@@ -4875,12 +4968,14 @@ pub(crate) fn grow_oblivious_tree_ordered_resident(
                 "per_leaf ({per_leaf}) * n_parts ({n_parts}) overflows usize (segment stride)"
             ))
         })?;
-        let total_len = seg_stride.checked_mul(segment_tail_finish.len()).ok_or_else(|| {
-            CbError::OutOfRange(format!(
-                "seg_stride ({seg_stride}) * n_segments ({}) overflows usize",
-                segment_tail_finish.len()
-            ))
-        })?;
+        let total_len = seg_stride
+            .checked_mul(segment_tail_finish.len())
+            .ok_or_else(|| {
+                CbError::OutOfRange(format!(
+                    "seg_stride ({seg_stride}) * n_segments ({}) overflows usize",
+                    segment_tail_finish.len()
+                ))
+            })?;
 
         // (1) One PREFIX fill per segment, packed back to back. No subtraction trick
         //     (`filter_mask == 0` inside the prefix fill) — the prefix lengths are
@@ -4942,16 +5037,19 @@ pub(crate) fn grow_oblivious_tree_ordered_resident(
 
         // (3) Route over the IDENTITY order (never the permutation — see the fn doc).
         let fi = split.feature_id as usize;
-        let (split_offset, split_shift, split_mask) =
-            match (feat_offsets.get(fi), feat_shifts.get(fi), feat_masks.get(fi)) {
-                (Some(&o), Some(&s), Some(&m)) => (o, s, m),
-                _ => {
-                    return Err(CbError::OutOfRange(format!(
-                        "ordered grow level {level}: split feature {fi} out of the \
+        let (split_offset, split_shift, split_mask) = match (
+            feat_offsets.get(fi),
+            feat_shifts.get(fi),
+            feat_masks.get(fi),
+        ) {
+            (Some(&o), Some(&s), Some(&m)) => (o, s, m),
+            _ => {
+                return Err(CbError::OutOfRange(format!(
+                    "ordered grow level {level}: split feature {fi} out of the \
                          {n_features}-feature packed descriptor table"
-                    )))
-                }
-            };
+                )))
+            }
+        };
         leaf_of_h = launch_partition_split_packed_into(
             client,
             der1_h.clone(),
@@ -5191,7 +5289,14 @@ pub(crate) fn grow_oblivious_tree_resident(
                      for the subtraction trick (internal invariant)"
                 ))
             })?;
-            launch_derive_sibling_hist_into(client, parent, &bin_sums, n_parts / 2, n_bins, n_features)?;
+            launch_derive_sibling_hist_into(
+                client,
+                parent,
+                &bin_sums,
+                n_parts / 2,
+                n_bins,
+                n_features,
+            )?;
         }
         if prof {
             prof_sync(client);
@@ -5355,12 +5460,9 @@ pub(crate) fn grow_oblivious_tree_resident(
                 // it. An absent member list is treated as SIMPLE (eligible), which is
                 // the byte-unchanged pre-T17 behaviour; production cannot produce one
                 // (`build_device_ctr_config` rejects it with `CbError::Degenerate`).
-                let eligible = cs
-                    .projection_members
-                    .get(c)
-                    .is_none_or(|members| {
-                        resident_combination_eligible(members, &chosen_ctr_projections)
-                    });
+                let eligible = cs.projection_members.get(c).is_none_or(|members| {
+                    resident_combination_eligible(members, &chosen_ctr_projections)
+                });
                 if !eligible {
                     continue;
                 }
@@ -5389,15 +5491,15 @@ pub(crate) fn grow_oblivious_tree_resident(
                     resident_cat_feature_weight(count, max_bucket_count, cs.model_size_reg)
                 };
                 let weighted = f64::from(p.gain) * weight;
-                let beats = best_weighted
-                    .as_ref()
-                    .is_none_or(|(_, bw)| weighted > *bw);
+                let beats = best_weighted.as_ref().is_none_or(|(_, bw)| weighted > *bw);
                 if beats {
                     best_weighted = Some((p, weighted));
                 }
             }
             if let Some((p, weighted)) = best_weighted {
-                let float_gain = best.as_ref().map_or(f64::NEG_INFINITY, |b| f64::from(b.gain));
+                let float_gain = best
+                    .as_ref()
+                    .map_or(f64::NEG_INFINITY, |b| f64::from(b.gain));
                 // STRICT `>` — the float/one-hot winner keeps ties.
                 if weighted > float_gain {
                     best = Some(p);
@@ -5462,11 +5564,7 @@ pub(crate) fn grow_oblivious_tree_resident(
             } else {
                 let bit = float_split_count;
                 for (obj, slot) in float_leaf_of.iter_mut().enumerate() {
-                    let bin = cs
-                        .float_bins
-                        .get(f * n + obj)
-                        .copied()
-                        .unwrap_or(0);
+                    let bin = cs.float_bins.get(f * n + obj).copied().unwrap_or(0);
                     if bin > split.bin_id {
                         *slot |= 1usize << bit;
                     }
@@ -5482,16 +5580,19 @@ pub(crate) fn grow_oblivious_tree_resident(
         //     feature-major replica (the `kernels/cindex.rs` pack→read oracle), which is
         //     therefore no longer uploaded at `begin` (round-3 perf).
         let fi = split.feature_id as usize;
-        let (split_offset, split_shift, split_mask) =
-            match (feat_offsets.get(fi), feat_shifts.get(fi), feat_masks.get(fi)) {
-                (Some(&o), Some(&s), Some(&m)) => (o, s, m),
-                _ => {
-                    return Err(CbError::OutOfRange(format!(
-                        "grow_oblivious_tree_resident level {level}: split feature {fi} out of \
+        let (split_offset, split_shift, split_mask) = match (
+            feat_offsets.get(fi),
+            feat_shifts.get(fi),
+            feat_masks.get(fi),
+        ) {
+            (Some(&o), Some(&s), Some(&m)) => (o, s, m),
+            _ => {
+                return Err(CbError::OutOfRange(format!(
+                    "grow_oblivious_tree_resident level {level}: split feature {fi} out of \
                          the {n_features}-feature packed descriptor table"
-                    )))
-                }
-            };
+                )))
+            }
+        };
         leaf_of_h = launch_partition_split_packed_into(
             client,
             der1_h.clone(),
@@ -5562,11 +5663,13 @@ pub(crate) fn grow_oblivious_tree_resident(
 
     // (6) Update the resident approx ON DEVICE (`approx[i] += lr * leaf_values[leaf_of[i]]`)
     //     — NO n-length read-back.
-    let approx_h = launch_apply_leaf_delta_into(client, approx_h, leaf_of_h, &leaf_values, learning_rate, n)?;
+    let approx_h =
+        launch_apply_leaf_delta_into(client, approx_h, leaf_of_h, &leaf_values, learning_rate, n)?;
 
     // (7) Recompute the resident residual der1 for the NEXT tree DEVICE-SIDE from the updated
     //     resident approx — NO approx/der1 read-back (the must-have no-read-back contract).
-    let der1_next = launch_der_binary_resident(client, approx_h.clone(), target_h.clone(), der_kernel, n)?;
+    let der1_next =
+        launch_der_binary_resident(client, approx_h.clone(), target_h.clone(), der_kernel, n)?;
 
     // (leaf_of crossed with the part-stats in step 4 — the SC-3 structure observation, the
     // SAME crossing class, one sync instead of two; the per-level routing never crossed.)
@@ -5706,8 +5809,17 @@ pub fn grow_boosting_pass(
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
     grow_boosting_pass_into(
-        &client, target, weight, cindex, indices, n_bins, n_features, iterations,
-        learning_rate, depth, scaled_l2,
+        &client,
+        target,
+        weight,
+        cindex,
+        indices,
+        n_bins,
+        n_features,
+        iterations,
+        learning_rate,
+        depth,
+        scaled_l2,
     )
 }
 
@@ -5784,7 +5896,15 @@ fn grow_boosting_pass_into(
         // The multi-tree Plain-boosting pass scores with L2 (Plan 04 scope); the
         // Cosine/Solar/LOO/Sat arms are exercised single-tree in Plan E.
         let mut tree = grow_oblivious_tree_into(
-            client, &der1, weight, cindex, indices, n_bins, n_features, depth, scaled_l2,
+            client,
+            &der1,
+            weight,
+            cindex,
+            indices,
+            n_bins,
+            n_features,
+            depth,
+            scaled_l2,
             SCORE_FN_L2,
         )?;
 
@@ -5819,7 +5939,8 @@ fn grow_boosting_pass_into(
         //     read-backs (D-05). A read-back failure surfaces CbError::Degenerate (WR-05 /
         //     T-07.5-04-04), never a silent zero buffer.
         if _iter + 1 < iterations {
-            let der1_h = launch_der_binary_into(client, &approx, target, DerBinaryKernel::RmseGradient)?;
+            let der1_h =
+                launch_der_binary_into(client, &approx, target, DerBinaryKernel::RmseGradient)?;
             let bytes = client.read_one(der1_h).map_err(|e| {
                 CbError::Degenerate(format!(
                     "boosting-pass der1 recompute read-back failed (iter {_iter}): {e:?}"

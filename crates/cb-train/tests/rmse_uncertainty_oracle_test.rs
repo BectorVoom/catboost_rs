@@ -40,7 +40,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`. NO `#[ignore]`,
 //! NO weakened tolerance.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -206,12 +211,19 @@ fn rmse_uncertainty_per_stage_oracle() {
     let (model, staged) = train_scenario(loss, scenario);
     let model_json = load_model_json(&fixture(&format!("{scenario}/model.json"))).unwrap();
     let dim = model.approx_dimension;
-    assert_eq!(dim, APPROX_DIMENSION, "{scenario}: expected 2 output dimensions");
+    assert_eq!(
+        dim, APPROX_DIMENSION,
+        "{scenario}: expected 2 output dimensions"
+    );
     let n = load_regression_target().len();
 
     // Stage 1: Splits (the multi-dim single-shared-accumulator split score).
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
 
     // Stage 2: LeafValues (transpose dim-major -> leaf-major to match model.json).
     compare_stage(

@@ -37,7 +37,12 @@
 //! `non_symmetric_oracle_test.rs` locks the `.cbm` decode representation; this locks
 //! the grower's chosen splits). The top-line `#![allow(...)]` mirrors
 //! `monotone_oracle_test.rs:38`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -45,9 +50,7 @@ use cb_backend::CpuBackend;
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_model::Model as CbModel;
 use cb_oracle::{load_model_json, ModelJson};
-use cb_train::{
-    train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType,
-};
+use cb_train::{train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 

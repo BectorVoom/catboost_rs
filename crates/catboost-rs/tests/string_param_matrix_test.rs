@@ -20,11 +20,18 @@
 //! model catboost would have refused to train. That is a deliberate divergence,
 //! and `values_upstream_refuses_on_cpu_are_recorded` keeps it visible rather
 //! than letting it look like untested coverage.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
-use catboost_rs::{CatBoostBuilder, EBoostingType, EBootstrapType, EGrowPolicy, IngestSource, OwnedColumns, Pool};
+use catboost_rs::{
+    CatBoostBuilder, EBoostingType, EBootstrapType, EGrowPolicy, IngestSource, OwnedColumns, Pool,
+};
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use ndarray::{Array1, Array2};
 use ndarray_npy::read_npy;
@@ -118,7 +125,9 @@ fn cell(param: &str, value: &str) -> (CatBoostBuilder, Corpus) {
             Corpus::Bin,
         ),
 
-        ("grow_policy", "SymmetricTree") => (b.grow_policy(EGrowPolicy::SymmetricTree), Corpus::Reg),
+        ("grow_policy", "SymmetricTree") => {
+            (b.grow_policy(EGrowPolicy::SymmetricTree), Corpus::Reg)
+        }
         ("grow_policy", "Depthwise") => (b.grow_policy(EGrowPolicy::Depthwise), Corpus::Reg),
         ("grow_policy", "Lossguide") => (b.grow_policy(EGrowPolicy::Lossguide), Corpus::Reg),
 
@@ -299,9 +308,11 @@ fn every_parameter_has_at_least_two_distinguishable_cells() {
             "{param} has only {} cell(s)",
             vectors.len()
         );
-        let distinct = vectors
-            .iter()
-            .any(|v| v.iter().zip(vectors[0].iter()).any(|(a, b)| (a - b).abs() > TOL));
+        let distinct = vectors.iter().any(|v| {
+            v.iter()
+                .zip(vectors[0].iter())
+                .any(|(a, b)| (a - b).abs() > TOL)
+        });
         assert!(
             distinct,
             "{param}: every frozen cell is identical, so this parameter is not \
@@ -335,7 +346,11 @@ fn values_upstream_refuses_on_cpu_are_recorded() {
     }
     // And none of them may have a frozen prediction file — that would mean an
     // oracle was invented for a configuration upstream cannot produce.
-    for value in ["score_function__SolarL2", "grow_policy__Region", "bootstrap_type__Poisson"] {
+    for value in [
+        "score_function__SolarL2",
+        "grow_policy__Region",
+        "bootstrap_type__Poisson",
+    ] {
         assert!(
             !fixture(&format!("preds_{value}.npy")).exists(),
             "{value} must NOT have a frozen prediction — upstream refuses it on CPU"

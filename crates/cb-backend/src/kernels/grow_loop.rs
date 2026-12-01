@@ -335,7 +335,8 @@ fn cpu_greedy_oblivious(
             }
         }
 
-        let (feature, bin) = best.expect("CPU depth-N reference must find a candidate at each level");
+        let (feature, bin) =
+            best.expect("CPU depth-N reference must find a candidate at each level");
         splits.push((feature, bin));
         for obj in 0..n {
             let pass = (cindex[feature * n + obj] as usize) > bin;
@@ -437,7 +438,10 @@ mod partition {
     /// Σ der1 / Σ weight must equal the host ORDERED `sum_f64` per-leaf reference within
     /// the reported tolerance (D-7.5-05). Validates the per-partition reduce
     /// (== upstream `UpdatePartitionProps`) over the SAME device-resident routing.
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn update_matches_ordered_reference() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -494,8 +498,7 @@ mod partition {
                 n_parts,
             )
             .expect("partition update must launch");
-            let device_stats =
-                read_part_stats_f64(&client, part_stats_h).expect("read part-stats");
+            let device_stats = read_part_stats_f64(&client, part_stats_h).expect("read part-stats");
 
             // Host ordered reference: read the device routing back, fold each partition's
             // der1/weight/(der2·weight) in ascending object order via sum_f64 (NEVER naive
@@ -591,14 +594,22 @@ mod single_tree {
 
             // Device: grow the tree host-light over SelectedRuntime.
             let tree = grow_oblivious_tree(
-                &der1, &weight, &cindex, &indices, n_bins, n_features, depth, scaled_l2,
+                &der1,
+                &weight,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                depth,
+                scaled_l2,
                 crate::kernels::SCORE_FN_L2,
             )
             .expect("grow_oblivious_tree must succeed on the clear-margin fixture");
 
             // CPU reference: the strict-first-wins level-0 stump (inline transcription).
-            let cpu_split = cpu_best_stump(&der1, &weight, &cindex, n, n_features, n_bins, scaled_l2)
-                .expect("CPU reference must find a candidate split");
+            let cpu_split =
+                cpu_best_stump(&der1, &weight, &cindex, n, n_features, n_bins, scaled_l2)
+                    .expect("CPU reference must find a candidate split");
 
             // (A) STRUCTURE — the split (feature, bin) sequence must match EXACTLY.
             assert_eq!(
@@ -694,7 +705,14 @@ mod single_tree {
 
             // Device: grow the tree host-light over SelectedRuntime with the Cosine arm.
             let tree = grow_oblivious_tree(
-                &der1, &weight, &cindex, &indices, n_bins, n_features, depth, scaled_l2,
+                &der1,
+                &weight,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                depth,
+                scaled_l2,
                 crate::kernels::SCORE_FN_COSINE,
             )
             .expect("grow_oblivious_tree (Cosine) must succeed on the clear-margin fixture");
@@ -791,11 +809,22 @@ mod single_tree {
         let scaled_l2 = scaled_l2_for(&weight, n, 3.0);
 
         let tree = grow_oblivious_tree(
-            &der1, &weight, &cindex, &indices, n_bins, n_features, 2, scaled_l2,
+            &der1,
+            &weight,
+            &cindex,
+            &indices,
+            n_bins,
+            n_features,
+            2,
+            scaled_l2,
             crate::kernels::SCORE_FN_L2,
         )
         .expect("depth > 1 must now grow on device (GPUT-05), not surface a reject");
-        assert_eq!(tree.splits.len(), 2, "a depth-2 tree must have exactly 2 splits");
+        assert_eq!(
+            tree.splits.len(),
+            2,
+            "a depth-2 tree must have exactly 2 splits"
+        );
         assert_eq!(
             tree.leaf_values.len(),
             1usize << 2,
@@ -848,13 +877,21 @@ mod single_tree {
             .expect("depth-6 grow_oblivious_tree must succeed on the clear-margin fixture");
 
             // CPU reference: the strict-first-wins depth-6 greedy search under the Cosine score.
-            let (cpu_splits, cpu_leaf_of) =
-                cpu_greedy_oblivious(&der1, &weight, &cindex, n, n_features, n_bins, depth, scaled_l2, score_fn);
+            let (cpu_splits, cpu_leaf_of) = cpu_greedy_oblivious(
+                &der1, &weight, &cindex, n, n_features, n_bins, depth, scaled_l2, score_fn,
+            );
 
             // (A) STRUCTURE — the full 6-level split (feature, bin) sequence must match EXACTLY.
-            assert_eq!(tree.splits.len(), depth, "device tree must have exactly depth splits (n={n})");
-            let device_splits: Vec<(usize, usize)> =
-                tree.splits.iter().map(|&(f, b, _)| (f as usize, b as usize)).collect();
+            assert_eq!(
+                tree.splits.len(),
+                depth,
+                "device tree must have exactly depth splits (n={n})"
+            );
+            let device_splits: Vec<(usize, usize)> = tree
+                .splits
+                .iter()
+                .map(|&(f, b, _)| (f as usize, b as usize))
+                .collect();
             assert_eq!(
                 device_splits, cpu_splits,
                 "device depth-6 split sequence must match CPU Cosine greedy first-wins (n={n}): \
@@ -954,12 +991,16 @@ mod single_tree {
             .expect("depth-6 grow_oblivious_tree_newton must succeed on the clear-margin fixture");
 
             // CPU structure reference (der2-independent, A2): the same Cosine greedy search.
-            let (cpu_splits, cpu_leaf_of) =
-                cpu_greedy_oblivious(&der1, &weight, &cindex, n, n_features, n_bins, depth, scaled_l2, score_fn);
+            let (cpu_splits, cpu_leaf_of) = cpu_greedy_oblivious(
+                &der1, &weight, &cindex, n, n_features, n_bins, depth, scaled_l2, score_fn,
+            );
 
             // (A) STRUCTURE — split sequence + per-object leaf_of must match EXACTLY.
-            let device_splits: Vec<(usize, usize)> =
-                tree.splits.iter().map(|&(f, b, _)| (f as usize, b as usize)).collect();
+            let device_splits: Vec<(usize, usize)> = tree
+                .splits
+                .iter()
+                .map(|&(f, b, _)| (f as usize, b as usize))
+                .collect();
             assert_eq!(
                 device_splits, cpu_splits,
                 "device Newton depth-6 split sequence must match CPU greedy (n={n})"
@@ -974,7 +1015,8 @@ mod single_tree {
             let n_leaves = 1usize << depth;
             let cpu_leaf_of_usize: Vec<usize> = cpu_leaf_of.iter().map(|&l| l as usize).collect();
             let weighted_der2: Vec<f64> = (0..n).map(|i| der2[i] * weight[i]).collect();
-            let cpu_sum_der2 = cb_compute::reduce_leaf_der2(&cpu_leaf_of_usize, &weighted_der2, n_leaves);
+            let cpu_sum_der2 =
+                cb_compute::reduce_leaf_der2(&cpu_leaf_of_usize, &weighted_der2, n_leaves);
             let dev_sum_der2: Vec<f64> = (0..n_leaves)
                 .map(|leaf| tree.part_stats.get(leaf * 3 + 2).copied().unwrap_or(0.0))
                 .collect();
@@ -1154,7 +1196,9 @@ mod multi_tree {
         let mut out: Vec<((usize, usize), Vec<u32>, Vec<f64>)> = Vec::with_capacity(iterations);
         for _iter in 0..iterations {
             // Residual gradient der1 = target - approx (RMSE, cb_compute::loss::rmse_der1).
-            let der1: Vec<f64> = (0..n).map(|i| cb_compute::rmse_der1(approx[i], target[i])).collect();
+            let der1: Vec<f64> = (0..n)
+                .map(|i| cb_compute::rmse_der1(approx[i], target[i]))
+                .collect();
 
             // Greedy depth-1 stump over the current residual (strict first-wins).
             let split = cpu_best_stump(&der1, weight, cindex, n, n_features, n_bins, scaled_l2)
@@ -1225,14 +1269,29 @@ mod multi_tree {
 
             // Device: the full multi-tree boosting pass over SelectedRuntime.
             let model: GrownModel = grow_boosting_pass(
-                &target, &weight, &cindex, &indices, n_bins, n_features, iterations,
-                learning_rate, depth, scaled_l2,
+                &target,
+                &weight,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                iterations,
+                learning_rate,
+                depth,
+                scaled_l2,
             )
             .expect("grow_boosting_pass must succeed on the clear-margin fixture");
 
             // CPU multi-tree reference on the SAME fixture/params.
             let cpu = cpu_boosting_pass(
-                &target, &weight, &cindex, n, n_features, n_bins, iterations, learning_rate,
+                &target,
+                &weight,
+                &cindex,
+                n,
+                n_features,
+                n_bins,
+                iterations,
+                learning_rate,
                 scaled_l2,
             );
 
@@ -1335,8 +1394,16 @@ mod multi_tree {
         let mut models: Vec<GrownModel> = Vec::with_capacity(runs);
         for _ in 0..runs {
             let m = grow_boosting_pass(
-                &target, &weight, &cindex, &indices, n_bins, n_features, iterations,
-                learning_rate, depth, scaled_l2,
+                &target,
+                &weight,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                iterations,
+                learning_rate,
+                depth,
+                scaled_l2,
             )
             .expect("grow_boosting_pass must succeed");
             models.push(m);
@@ -1395,9 +1462,7 @@ mod multi_tree {
 mod pairwise {
     use super::*;
     use crate::gpu_runtime::grow_oblivious_tree_pairwise;
-    use cb_compute::{
-        calculate_pairwise_score, compute_der_sums, compute_pair_weight_statistics,
-    };
+    use cb_compute::{calculate_pairwise_score, compute_der_sums, compute_pair_weight_statistics};
 
     /// A ranking/PairLogit fixture: `n` objects over `n_features` quantized features
     /// (`n_bins` bins each, feature-major cindex), a pairwise-weighted `der1`, and a global
@@ -1410,7 +1475,15 @@ mod pairwise {
         n: usize,
         n_features: usize,
         n_bins: usize,
-    ) -> (Vec<f64>, Vec<f64>, Vec<u32>, Vec<u32>, Vec<f64>, Vec<u32>, Vec<u32>) {
+    ) -> (
+        Vec<f64>,
+        Vec<f64>,
+        Vec<u32>,
+        Vec<u32>,
+        Vec<f64>,
+        Vec<u32>,
+        Vec<u32>,
+    ) {
         // IN-04: composed from the shared `kernels::test_fixtures` primitives —
         // byte-identical to the prior inlined construction. der1 = centred ramp, mod-5
         // weight, feature-major cindex (feature 0 monotone), the sliding-window
@@ -1458,17 +1531,19 @@ mod pairwise {
             let bucket_of: Vec<usize> = (0..n)
                 .map(|obj| cindex[feature * n + obj] as usize)
                 .collect();
-            let der_sums =
-                compute_der_sums(der1, leaf_count, bucket_count, &leaf_of, &bucket_of)
-                    .expect("compute_der_sums must succeed");
+            let der_sums = compute_der_sums(der1, leaf_count, bucket_count, &leaf_of, &bucket_of)
+                .expect("compute_der_sums must succeed");
             let pws = compute_pair_weight_statistics(
-                &pairs, leaf_count, bucket_count, &leaf_of, &bucket_of,
+                &pairs,
+                leaf_count,
+                bucket_count,
+                &leaf_of,
+                &bucket_of,
             )
             .expect("compute_pair_weight_statistics must succeed");
-            let scores = calculate_pairwise_score(
-                &der_sums, &pws, bucket_count, l2_diag_reg, prior_reg,
-            )
-            .expect("calculate_pairwise_score must succeed");
+            let scores =
+                calculate_pairwise_score(&der_sums, &pws, bucket_count, l2_diag_reg, prior_reg)
+                    .expect("calculate_pairwise_score must succeed");
             // Border-ascending enumeration; strict first-wins (== select_best_candidate).
             for border in 0..n_splits {
                 let s = scores.get(border).copied().unwrap_or(f64::NEG_INFINITY);
@@ -1486,7 +1561,10 @@ mod pairwise {
     /// and assert the device STRUCTURE matches the inline CPU pairwise grow reference
     /// EXACTLY (split `(feature, border)` + per-object `leaf_of` == `leaf_index`), then
     /// REPORT the leaf-value divergence vs `cb_compute::calc_average`. This closes GPU-01.
-    #[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+    #[cfg_attr(
+        not(feature = "rocm"),
+        ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+    )]
     #[test]
     fn matches_cpu_pairwise_grow() {
         crate::gpu_runtime::skip_unless_channel_atomics!();
@@ -1507,14 +1585,35 @@ mod pairwise {
 
             // Device: grow the pairwise tree host-light over SelectedRuntime.
             let tree = grow_oblivious_tree_pairwise(
-                &der1, &weight, &pi, &pj, &pw, &cindex, &indices, n_bins, n_features, depth,
-                l2_diag_reg, prior_reg, scaled_l2, false,
+                &der1,
+                &weight,
+                &pi,
+                &pj,
+                &pw,
+                &cindex,
+                &indices,
+                n_bins,
+                n_features,
+                depth,
+                l2_diag_reg,
+                prior_reg,
+                scaled_l2,
+                false,
             )
             .expect("grow_oblivious_tree_pairwise must succeed on the ranking fixture");
 
             // CPU reference: the strict-first-wins level-0 pairwise stump (inline).
             let cpu_split = cpu_best_pairwise_stump(
-                &der1, &pi, &pj, &pw, &cindex, n, n_features, n_bins, l2_diag_reg, prior_reg,
+                &der1,
+                &pi,
+                &pj,
+                &pw,
+                &cindex,
+                n,
+                n_features,
+                n_bins,
+                l2_diag_reg,
+                prior_reg,
             )
             .expect("CPU pairwise reference must find a candidate split");
 
@@ -1687,7 +1786,14 @@ mod partition_hist {
             // (2) Parent-level fill: 2^(level-1) resident parent histograms.
             let parent_of_h = client.create(cubecl::bytes::Bytes::from_elems(parent_of.clone()));
             let parent_h = launch_partition_hist2_into(
-                &client, &der1, &weight, &cindex, &indices, parent_of_h, n_bins, n_features,
+                &client,
+                &der1,
+                &weight,
+                &cindex,
+                &indices,
+                parent_of_h,
+                n_bins,
+                n_features,
                 level - 1,
             )
             .expect("partition_hist2 (parent level) must launch");
@@ -1727,8 +1833,11 @@ mod partition_hist {
             // parent[0] − smaller device-side. Pick the smaller by partition Size (D-04).
             let size0 = child_of.iter().filter(|&&c| c == 0).count();
             let size1 = child_of.iter().filter(|&&c| c == 1).count();
-            let (smaller_child, bigger_child) =
-                if size0 <= size1 { (0usize, 1usize) } else { (1usize, 0usize) };
+            let (smaller_child, bigger_child) = if size0 <= size1 {
+                (0usize, 1usize)
+            } else {
+                (1usize, 0usize)
+            };
             let parent_leaf = 0usize; // children 0,1 share parent 0
 
             let bigger_h = launch_subtract_histograms_into(

@@ -50,8 +50,14 @@ fn std_normal_matches_independent_reference_seed_17() {
     // seed=17 rejects the first uniform pair, so the FIRST normal consumes 4
     // uniforms (one rejected pair + one accepted pair); the SECOND consumes 2.
     // This pins the VARIABLE draw count (the Pitfall-3 parity landmine).
-    assert_eq!(draws1, 4, "seed=17 first normal must consume 4 uniform draws");
-    assert_eq!(draws2, 2, "seed=17 second normal must consume 2 uniform draws");
+    assert_eq!(
+        draws1, 4,
+        "seed=17 first normal must consume 4 uniform draws"
+    );
+    assert_eq!(
+        draws2, 2,
+        "seed=17 second normal must consume 2 uniform draws"
+    );
 }
 
 #[test]

@@ -12,7 +12,12 @@
 //!
 //! Integration test (under `tests/`) so it can depend on `cb-oracle`; the
 //! top-line `#![allow(...)]` mirrors the cb-train oracle tests.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -51,10 +56,13 @@ fn model_from_json(mj: &ModelJson) -> Model {
             let splits = t
                 .splits
                 .iter()
-                .map(|s| ModelSplit::Float(Split {
-                    feature: usize::try_from(s.float_feature_index).expect("non-negative feature"),
-                    border: s.border,
-                }))
+                .map(|s| {
+                    ModelSplit::Float(Split {
+                        feature: usize::try_from(s.float_feature_index)
+                            .expect("non-negative feature"),
+                        border: s.border,
+                    })
+                })
                 .collect();
             ObliviousTree {
                 splits,
@@ -102,11 +110,7 @@ fn binarize_strict_greater_count() {
 /// predicts exactly `bias` for every object, not `0` or `2*bias`.
 #[test]
 fn bias_added_once_no_trees() {
-    let model = Model::new(
-        Vec::new(),
-        0.42,
-        vec![vec![0.5]],
-    );
+    let model = Model::new(Vec::new(), 0.42, vec![vec![0.5]]);
     let columns = vec![vec![0.1_f32, 0.9, 0.3]];
     let preds = predict_raw(&model, &columns);
     assert_eq!(preds, vec![0.42, 0.42, 0.42]);

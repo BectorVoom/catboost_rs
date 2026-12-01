@@ -124,8 +124,8 @@ fn ctr_free_params(iterations: usize) -> BoostParams {
 mod device {
     // Atomics, not `Cell`: `cb_train::train` requires `R: Runtime + Sync` so the
     // fit can run inside a `thread_count`-sized rayon pool.
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::ctr_free_params;
     use cb_backend::GpuBackend;
@@ -178,8 +178,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -190,7 +201,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -264,8 +277,19 @@ mod device {
         ) -> CbResult<bool> {
             self.begins.fetch_add(1, Ordering::Relaxed);
             let accepted = self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )?;
             if accepted {
                 self.accepted_begins.fetch_add(1, Ordering::Relaxed);
@@ -280,7 +304,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -337,10 +363,15 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let cat: Array2<i32> = read_npy(fixture("X_cat.npy")).expect("X_cat.npy is [N,2]");
-        assert_eq!(cat.ncols(), 2, "the combo fixture must ship two cat columns");
+        assert_eq!(
+            cat.ncols(),
+            2,
+            "the combo fixture must ship two cat columns"
+        );
         let cat_columns: Vec<Vec<String>> = (0..cat.ncols())
             .map(|c| {
                 cat.column(c)
@@ -369,28 +400,59 @@ mod device {
         );
 
         // ---- arm 1: the DEVICE grower ----
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
-        let (dev, _dev_baked) =
-            train_cat(&gpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-                .unwrap_or_else(|e| panic!("device CTR train failed: {e:?}"));
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
+        let (dev, _dev_baked) = train_cat(
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("device CTR train failed: {e:?}"));
 
         // ---- arm 2: the CPU grower, same inputs, same gradients ----
         let cpu = CountingCpu {
-            inner: CpuRefRuntime { inner: GpuBackend::default() },
+            inner: CpuRefRuntime {
+                inner: GpuBackend::default(),
+            },
             grown: AtomicUsize::new(0),
             begins: AtomicUsize::new(0),
             accepted_begins: AtomicUsize::new(0),
         };
-        let (host, _host_baked) =
-            train_cat(&cpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-                .unwrap_or_else(|e| panic!("cpu CTR train failed: {e:?}"));
+        let (host, _host_baked) = train_cat(
+            &cpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("cpu CTR train failed: {e:?}"));
 
-        let dev_ctr_free =
-            dev.oblivious_trees.iter().filter(|t| t.ctr_splits.is_empty()).count();
-        let cpu_ctr_free =
-            host.oblivious_trees.iter().filter(|t| t.ctr_splits.is_empty()).count();
+        let dev_ctr_free = dev
+            .oblivious_trees
+            .iter()
+            .filter(|t| t.ctr_splits.is_empty())
+            .count();
+        let cpu_ctr_free = host
+            .oblivious_trees
+            .iter()
+            .filter(|t| t.ctr_splits.is_empty())
+            .count();
         let dev_ctr: usize = dev.oblivious_trees.iter().map(|t| t.ctr_splits.len()).sum();
-        let cpu_ctr: usize = host.oblivious_trees.iter().map(|t| t.ctr_splits.len()).sum();
+        let cpu_ctr: usize = host
+            .oblivious_trees
+            .iter()
+            .map(|t| t.ctr_splits.len())
+            .sum();
 
         // ---- the arms are really what they claim to be ----
         assert_eq!(
@@ -451,8 +513,11 @@ mod device {
         // ---- split-sequence equality FIRST: a leaf comparison over two different trees
         //      would be meaningless, and a structural divergence must not be reported as a
         //      leaf-value divergence. ----
-        for (ti, (d, h)) in
-            dev.oblivious_trees.iter().zip(host.oblivious_trees.iter()).enumerate()
+        for (ti, (d, h)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(host.oblivious_trees.iter())
+            .enumerate()
         {
             assert_eq!(
                 d.splits, h.splits,
@@ -464,7 +529,10 @@ mod device {
                 ctr_sigs(h),
                 "tree {ti}: the CTR split sequence diverges between the device and CPU growers"
             );
-            assert_eq!(d.one_hot_splits, h.one_hot_splits, "tree {ti}: one-hot splits diverge");
+            assert_eq!(
+                d.one_hot_splits, h.one_hot_splits,
+                "tree {ti}: one-hot splits diverge"
+            );
         }
 
         // ---- the assertion this file exists for: leaf values agree on EVERY tree, and in
@@ -472,10 +540,17 @@ mod device {
         //      a failure names the branch directly. ----
         let mut max_all = 0.0_f64;
         let mut max_ctr_free = 0.0_f64;
-        for (ti, (d, h)) in
-            dev.oblivious_trees.iter().zip(host.oblivious_trees.iter()).enumerate()
+        for (ti, (d, h)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(host.oblivious_trees.iter())
+            .enumerate()
         {
-            assert_eq!(d.leaf_values.len(), h.leaf_values.len(), "tree {ti} leaf count");
+            assert_eq!(
+                d.leaf_values.len(),
+                h.leaf_values.len(),
+                "tree {ti} leaf count"
+            );
             let ctr_free = d.ctr_splits.is_empty();
             for (li, (&a, &b)) in d.leaf_values.iter().zip(h.leaf_values.iter()).enumerate() {
                 let abs = (a - b).abs();
@@ -490,7 +565,11 @@ mod device {
                      returned its RESIDENT (learning-fold) leaf estimate instead of gathering \
                      over the caller's main/averaging derivative trajectory — see \
                      `gpu_runtime/session.rs`'s unconditional CTR leaf gather.",
-                    if ctr_free { "CTR-FREE" } else { "carries CTR splits" }
+                    if ctr_free {
+                        "CTR-FREE"
+                    } else {
+                        "carries CTR splits"
+                    }
                 );
             }
         }

@@ -16,13 +16,16 @@
 //! that simply refused every step would also produce. Poisson+Newton separates
 //! the policies with both models non-trivial, so some steps are accepted and
 //! some shrunk.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
-use catboost_rs::{
-    CatBoostBuilder, IngestSource, LeafEstimationBacktracking, OwnedColumns, Pool,
-};
+use catboost_rs::{CatBoostBuilder, IngestSource, LeafEstimationBacktracking, OwnedColumns, Pool};
 use cb_compute::Loss;
 use ndarray::{Array1, Array2};
 use ndarray_npy::read_npy;
@@ -208,7 +211,10 @@ fn the_policies_agree_at_one_iteration_and_diverge_beyond_it() {
         "the policies must coincide at one leaf iteration"
     );
     assert!(
-        sep(&load_y("preds_No_5.npy"), &load_y("preds_AnyImprovement_5.npy")) > TOL,
+        sep(
+            &load_y("preds_No_5.npy"),
+            &load_y("preds_AnyImprovement_5.npy")
+        ) > TOL,
         "the frozen catboost predictions must differ at five leaf iterations, else \
          the backtracking search would be untestable once it is written"
     );

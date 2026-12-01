@@ -315,11 +315,7 @@ fn calc_subtree_weights(leaf_weights: &[f64], tree_depth: usize) -> Vec<Vec<f64>
 /// subtree_weights[0][0]`. Returns `0.0` if the tree has no weight (the upstream
 /// `FuzzyEquals`-guarded paths leave it at zero), avoiding a div-by-zero NaN
 /// (T-04-04-02).
-fn calc_mean_value(
-    leaf_values: &[f64],
-    subtree_weights: &[Vec<f64>],
-    tree_depth: usize,
-) -> f64 {
+fn calc_mean_value(leaf_values: &[f64], subtree_weights: &[Vec<f64>], tree_depth: usize) -> f64 {
     let leaf_count = 1usize << tree_depth;
     let bottom = subtree_weights.get(tree_depth);
     let products: Vec<f64> = (0..leaf_count)
@@ -659,7 +655,11 @@ fn calc_subtree_weights_non_symmetric(tree: &NonSymmetricTree) -> Vec<Vec<f64>> 
     // for (local = n-1; local > 0; --local): add own leaf weight (terminal nodes
     // only, via a valid leaf id), then propagate to the parent.
     for local in (1..n).rev() {
-        let leaf_id = tree.node_id_to_leaf_id.get(local).copied().unwrap_or(u32::MAX) as usize;
+        let leaf_id = tree
+            .node_id_to_leaf_id
+            .get(local)
+            .copied()
+            .unwrap_or(u32::MAX) as usize;
         if let Some(lw) = tree.leaf_weights.get(leaf_id).copied() {
             if let Some(slot) = weights.get_mut(local) {
                 *slot += lw;
@@ -690,7 +690,11 @@ fn calc_mean_value_non_symmetric(tree: &NonSymmetricTree, subtree_weights: &[Vec
         })
         .collect();
     let numerator = sum_f64(&products);
-    let total = subtree_weights.first().and_then(|r| r.first()).copied().unwrap_or(0.0);
+    let total = subtree_weights
+        .first()
+        .and_then(|r| r.first())
+        .copied()
+        .unwrap_or(0.0);
     if fuzzy_equals(1.0 + total, 1.0 + 0.0) {
         0.0
     } else {
@@ -706,9 +710,9 @@ fn map_node_id_to_is_go_right(tree: &NonSymmetricTree, row: &[f32]) -> Vec<bool>
     tree.tree_splits
         .iter()
         .map(|split| {
-            split.as_float().is_some_and(|s| {
-                row.get(s.feature).is_some_and(|&v| f64::from(v) > s.border)
-            })
+            split
+                .as_float()
+                .is_some_and(|s| row.get(s.feature).is_some_and(|&v| f64::from(v) > s.border))
         })
         .collect()
 }
@@ -754,14 +758,24 @@ fn shap_recurse_non_symmetric(
 
     let (left_diff, right_diff) = tree.step_nodes.get(node_idx).copied().unwrap_or((0, 0));
     let (go_node_idx, skip_node_idx) = if go_right.get(node_idx).copied().unwrap_or(false) {
-        (node_idx + right_diff as usize, node_idx + left_diff as usize)
+        (
+            node_idx + right_diff as usize,
+            node_idx + left_diff as usize,
+        )
     } else {
-        (node_idx + left_diff as usize, node_idx + right_diff as usize)
+        (
+            node_idx + left_diff as usize,
+            node_idx + right_diff as usize,
+        )
     };
 
     // Terminal node for this object (the chosen — or skipped — side has diff 0).
     if go_node_idx == node_idx || skip_node_idx == node_idx {
-        let leaf_id = tree.node_id_to_leaf_id.get(node_idx).copied().unwrap_or(u32::MAX) as usize;
+        let leaf_id = tree
+            .node_id_to_leaf_id
+            .get(node_idx)
+            .copied()
+            .unwrap_or(u32::MAX) as usize;
         let leaf_value = tree.leaf_values.get(leaf_id).copied().unwrap_or(0.0);
         update_shap_by_feature_path(
             &feature_path,
@@ -796,7 +810,10 @@ fn shap_recurse_non_symmetric(
     };
 
     let mut feature_path = feature_path;
-    if let Some(same_idx) = feature_path.iter().position(|e| e.feature == combination_class) {
+    if let Some(same_idx) = feature_path
+        .iter()
+        .position(|e| e.feature == combination_class)
+    {
         if let Some(e) = feature_path.get(same_idx) {
             new_zero_paths_fraction = e.zero_frac;
             new_one_paths_fraction = e.one_frac;
@@ -804,25 +821,36 @@ fn shap_recurse_non_symmetric(
         feature_path = unwind_feature_path(&feature_path, same_idx);
     }
 
-    let parent_weight =
-        subtree_weights.first().and_then(|r| r.get(node_idx)).copied().unwrap_or(0.0);
+    let parent_weight = subtree_weights
+        .first()
+        .and_then(|r| r.get(node_idx))
+        .copied()
+        .unwrap_or(0.0);
     let go_weight = if go_node_idx != node_idx {
-        subtree_weights.first().and_then(|r| r.get(go_node_idx)).copied().unwrap_or(0.0)
+        subtree_weights
+            .first()
+            .and_then(|r| r.get(go_node_idx))
+            .copied()
+            .unwrap_or(0.0)
     } else {
         0.0
     };
     let skip_weight = if skip_node_idx != node_idx {
-        subtree_weights.first().and_then(|r| r.get(skip_node_idx)).copied().unwrap_or(0.0)
+        subtree_weights
+            .first()
+            .and_then(|r| r.get(skip_node_idx))
+            .copied()
+            .unwrap_or(0.0)
     } else {
         0.0
     };
 
-    let hot_coefficient = if go_node_idx != node_idx && !fuzzy_equals(1.0 + parent_weight, 1.0 + 0.0)
-    {
-        go_weight / parent_weight
-    } else {
-        -1.0
-    };
+    let hot_coefficient =
+        if go_node_idx != node_idx && !fuzzy_equals(1.0 + parent_weight, 1.0 + 0.0) {
+            go_weight / parent_weight
+        } else {
+            -1.0
+        };
     let cold_coefficient =
         if skip_node_idx != node_idx && !fuzzy_equals(1.0 + parent_weight, 1.0 + 0.0) {
             skip_weight / parent_weight
@@ -910,7 +938,11 @@ fn shap_values_fixed(
             let tree_depth = splits.len();
             let subtree_weights = calc_subtree_weights(&tree.leaf_weights, tree_depth);
             let mean_value = calc_mean_value(&tree.leaf_values, &subtree_weights, tree_depth);
-            Prepared { subtree_weights, mean_value, tree_depth }
+            Prepared {
+                subtree_weights,
+                mean_value,
+                tree_depth,
+            }
         })
         .collect();
 
@@ -921,12 +953,19 @@ fn shap_values_fixed(
         .map(|tree| {
             let subtree_weights = calc_subtree_weights_non_symmetric(tree);
             let mean_value = calc_mean_value_non_symmetric(tree, &subtree_weights);
-            Prepared { subtree_weights, mean_value, tree_depth: 0 }
+            Prepared {
+                subtree_weights,
+                mean_value,
+                tree_depth: 0,
+            }
         })
         .collect();
 
-    let mean_values: Vec<f64> =
-        obl_prepared.iter().chain(ns_prepared.iter()).map(|p| p.mean_value).collect();
+    let mean_values: Vec<f64> = obl_prepared
+        .iter()
+        .chain(ns_prepared.iter())
+        .map(|p| p.mean_value)
+        .collect();
     let expected_value = sum_f64(&mean_values) + model.bias;
 
     let out = (0..n_objects)
@@ -1035,13 +1074,19 @@ pub fn shap_interaction_values(
             model,
             cols,
             n_features,
-            Some(FixedFeature { feature, mode: FixedMode::On }),
+            Some(FixedFeature {
+                feature,
+                mode: FixedMode::On,
+            }),
         )?);
         contrib_off.push(shap_values_fixed(
             model,
             cols,
             n_features,
-            Some(FixedFeature { feature, mode: FixedMode::Off }),
+            Some(FixedFeature {
+                feature,
+                mode: FixedMode::Off,
+            }),
         )?);
     }
 
@@ -1228,7 +1273,11 @@ pub fn prediction_diff(
     // Document feature rows + their per-feature bucket (= # borders exceeded).
     let object_count = cols.first().map_or(0, Vec::len).min(2);
     let rows: Vec<Vec<f32>> = (0..object_count)
-        .map(|obj| cols.iter().map(|c| c.get(obj).copied().unwrap_or(f32::NAN)).collect())
+        .map(|obj| {
+            cols.iter()
+                .map(|c| c.get(obj).copied().unwrap_or(f32::NAN))
+                .collect()
+        })
         .collect();
     let doc_borders: Vec<Vec<usize>> = rows
         .iter()
@@ -1257,7 +1306,9 @@ pub fn prediction_diff(
                         .float_feature_borders
                         .get(split.feature)
                         .and_then(|borders| {
-                            borders.iter().position(|&b| (b - split.border).abs() < 1e-15)
+                            borders
+                                .iter()
+                                .position(|&b| (b - split.border).abs() < 1e-15)
                         })
                         .unwrap_or(0)
                 })
@@ -1267,7 +1318,12 @@ pub fn prediction_diff(
 
     let doc_leaf_idxes: Vec<Vec<usize>> = rows
         .iter()
-        .map(|row| float_splits.iter().map(|s| document_leaf_index(s, row)).collect())
+        .map(|row| {
+            float_splits
+                .iter()
+                .map(|s| document_leaf_index(s, row))
+                .collect()
+        })
         .collect();
 
     let preds = crate::predict_raw(model, cols);
@@ -1275,8 +1331,12 @@ pub fn prediction_diff(
     let impacts: Vec<Vec<f64>> = (0..object_count)
         .map(|idx| {
             let leaf_idxes = doc_leaf_idxes.get(idx).cloned().unwrap_or_default();
-            let impact =
-                oblivious_indicator_coefficients(model, &float_splits, &leaf_idxes, &border_idx_for_split);
+            let impact = oblivious_indicator_coefficients(
+                model,
+                &float_splits,
+                &leaf_idxes,
+                &border_idx_for_split,
+            );
             let other = idx ^ 1;
             let try_increase = preds.get(idx).copied().unwrap_or(0.0)
                 - preds.get(other).copied().unwrap_or(0.0)
@@ -1288,8 +1348,16 @@ pub fn prediction_diff(
 
     let out = (0..n_features)
         .map(|f| {
-            let a = impacts.first().and_then(|r| r.get(f)).copied().unwrap_or(0.0);
-            let b = impacts.get(1).and_then(|r| r.get(f)).copied().unwrap_or(0.0);
+            let a = impacts
+                .first()
+                .and_then(|r| r.get(f))
+                .copied()
+                .unwrap_or(0.0);
+            let b = impacts
+                .get(1)
+                .and_then(|r| r.get(f))
+                .copied()
+                .unwrap_or(0.0);
             (a + b).abs()
         })
         .collect();
@@ -1345,4 +1413,3 @@ pub fn sage_values(
         .collect();
     Ok(out)
 }
-

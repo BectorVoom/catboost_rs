@@ -219,9 +219,10 @@ fn every_shared_memory_kernel_ends_with_a_trailing_sync_cube() {
     fn is_bare_tail_expr(line: &str) -> bool {
         let t = line.trim();
         !t.is_empty()
+            && t.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
             && t.chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_')
-            && t.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+                .next()
+                .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
     }
 
     let offenders: Vec<&str> = shared
@@ -265,6 +266,3 @@ fn every_shared_memory_kernel_ends_with_a_trailing_sync_cube() {
         kernels.len()
     );
 }
-
-
-

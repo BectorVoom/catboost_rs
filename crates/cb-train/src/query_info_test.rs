@@ -75,17 +75,11 @@ fn explicit_pairs_map_to_group_local_competitors() {
     // loser-local 2; winner-local 2 → none.
     assert_eq!(
         groups[0].competitors[0],
-        vec![Competitor {
-            id: 1,
-            weight: 1.0
-        }]
+        vec![Competitor { id: 1, weight: 1.0 }]
     );
     assert_eq!(
         groups[0].competitors[1],
-        vec![Competitor {
-            id: 2,
-            weight: 1.0
-        }]
+        vec![Competitor { id: 2, weight: 1.0 }]
     );
     assert!(groups[0].competitors[2].is_empty());
     // Group 1 has no pairs → all-empty rows.

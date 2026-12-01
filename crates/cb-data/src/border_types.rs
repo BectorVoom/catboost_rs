@@ -495,7 +495,16 @@ fn exact_split(weights: &[f32], max_borders: usize, penalty: PenaltyType) -> Vec
     for l in 0..bins - 2 {
         let mut argmin: Vec<u32> = vec![0; dsize];
         rlm2_layer(
-            l, dsize, &prev, &sweights, penalty, &mut bs1, &mut bs2, &mut e1, &mut e2, &mut argmin,
+            l,
+            dsize,
+            &prev,
+            &sweights,
+            penalty,
+            &mut bs1,
+            &mut bs2,
+            &mut e1,
+            &mut e2,
+            &mut argmin,
             &mut cur,
         );
         best_solutions.push(argmin);
@@ -508,8 +517,8 @@ fn exact_split(weights: &[f32], max_borders: usize, penalty: PenaltyType) -> Vec
     let l = bins - 2;
     let j = dsize - 1;
     let mut best_index = 0usize;
-    let mut best_error = prev.first().copied().unwrap_or(f64::INFINITY)
-        + penalty.apply(sw(l + j + 1) - sw(l));
+    let mut best_error =
+        prev.first().copied().unwrap_or(f64::INFINITY) + penalty.apply(sw(l + j + 1) - sw(l));
     for i in 1..=j {
         let new_error = prev.get(i).copied().unwrap_or(f64::INFINITY)
             + penalty.apply(sw(l + j + 1) - sw(l + i));

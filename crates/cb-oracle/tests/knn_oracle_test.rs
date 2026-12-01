@@ -36,7 +36,12 @@
 //! perfect ±0.971603 class separation the upstream model emits. The KNN-feature
 //! split border is `0.5` (the integer-count border); the `0.590515` border in
 //! `splits.npy` is the co-trained text (BoW) feature, not KNN.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -73,7 +78,10 @@ fn corpus() -> (Vec<Vec<f32>>, Vec<f32>) {
         .map(|row| row.iter().map(|&v| v as f32).collect())
         .collect();
     // Class label as the f32 target (0.0 / 1.0).
-    let targets: Vec<f32> = labels.iter().map(|&y| if y > 0.5 { 1.0 } else { 0.0 }).collect();
+    let targets: Vec<f32> = labels
+        .iter()
+        .map(|&y| if y > 0.5 { 1.0 } else { 0.0 })
+        .collect();
     (embeddings, targets)
 }
 
@@ -141,7 +149,10 @@ fn knn_oracle_neighbor_ids_match_instrumented_dump_exactly() {
             total += 1;
         }
     }
-    assert!(total >= n, "compared at least one full pass ({total} queries)");
+    assert!(
+        total >= n,
+        "compared at least one full pass ({total} queries)"
+    );
 }
 
 /// Stage 2 (HARD) — the offline whole-set KNN class0-vote feature bit-exactly
@@ -151,14 +162,21 @@ fn knn_oracle_feature_separates_classes_at_half_border() {
     let (embeddings, targets) = corpus();
     let cols = offline_knn_features(&embeddings, &targets, NUM_CLASSES, MODEL_K, true)
         .expect("offline knn ok");
-    assert_eq!(cols.len(), NUM_CLASSES, "classification width == num_classes");
+    assert_eq!(
+        cols.len(),
+        NUM_CLASSES,
+        "classification width == num_classes"
+    );
     let class0 = &cols[0];
     let class1 = &cols[1];
     for (i, &t) in targets.iter().enumerate() {
         let v0 = class0[i];
         let v1 = class1[i];
         // Votes are integer counts summing to k (=3) for every well-populated query.
-        assert!((v0 + v1 - MODEL_K as f32).abs() < 1e-6, "doc{i} votes sum to k");
+        assert!(
+            (v0 + v1 - MODEL_K as f32).abs() < 1e-6,
+            "doc{i} votes sum to k"
+        );
         assert_eq!(v0.fract(), 0.0, "doc{i} class0 vote is an integer count");
         if t < 0.5 {
             // class 0 -> majority class0 votes -> above the 0.5 border.
@@ -204,14 +222,18 @@ fn knn_oracle_per_stage_predictions_match_class_separation() {
     // is a single magnitude with sign by class. Build the expected separation from
     // the (bit-exact) labels and compare to the frozen predictions ≤1e-5.
     let mag = predictions[0].abs();
-    assert!(mag > 0.9, "perfect-separation magnitude {mag} is the saturated logit");
+    assert!(
+        mag > 0.9,
+        "perfect-separation magnitude {mag} is the saturated logit"
+    );
     // Logloss RawFormulaVal is the positive-class logit: class 1 -> +mag, class 0
     // -> -mag (doc 0 is class 1 and predicts +0.971603).
     let expected: Vec<f64> = targets
         .iter()
         .map(|&t| if t > 0.5 { mag } else { -mag })
         .collect();
-    compare_stage(Stage::Predictions, &expected, &predictions).expect("predictions match separation");
+    compare_stage(Stage::Predictions, &expected, &predictions)
+        .expect("predictions match separation");
 
     // The final staged iteration equals the predictions (Stage::StagedApprox tail).
     let last_stage = &staged[staged.len() - n..];
@@ -219,7 +241,10 @@ fn knn_oracle_per_stage_predictions_match_class_separation() {
 
     // Each leaf holds exactly half the learn set (8) — the clean class partition.
     for (li, &w) in leaf_weights.iter().enumerate() {
-        assert!((w - 8.0).abs() < 1e-9, "leaf {li} weight {w} == 8 (half the 16-doc learn set)");
+        assert!(
+            (w - 8.0).abs() < 1e-9,
+            "leaf {li} weight {w} == 8 (half the 16-doc learn set)"
+        );
     }
 }
 

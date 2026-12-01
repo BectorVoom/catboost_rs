@@ -97,12 +97,17 @@
 //! So closing this needs upstream's actual RNG stream for BOTH the pc-dependent
 //! learn-set shuffle AND the per-tree draw budget that positions each fold pick —
 //! i.e. the instrumented-CLI draw-accounting workflow, not another rule guess.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_backend::CpuBackend;
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{
-    train, BoostParams, EBootstrapType, EBoostingType, EGrowPolicy, EOverfittingDetectorType,
+    train, BoostParams, EBoostingType, EBootstrapType, EGrowPolicy, EOverfittingDetectorType,
 };
 
 fn corpus() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>, Vec<f64>) {

@@ -177,8 +177,8 @@ fn diff_params(
 mod device {
     // Atomics, not `Cell`: `cb_train::train` requires `R: Runtime + Sync` so the
     // fit can run inside a `thread_count`-sized rayon pool.
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::diff_params;
     use cb_backend::GpuBackend;
@@ -230,8 +230,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -242,7 +253,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -325,8 +338,19 @@ mod device {
         ) -> CbResult<bool> {
             self.begins.fetch_add(1, Ordering::Relaxed);
             let accepted = self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )?;
             if accepted {
                 self.accepted_begins.fetch_add(1, Ordering::Relaxed);
@@ -341,7 +365,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -430,7 +456,12 @@ mod device {
     /// Compare the decoded per-level kind sequences, after verifying that any EMPTY
     /// `level_kinds` really is the documented single-kind fallback (an empty vector on a
     /// tree whose levels DO interleave would be a genuine defect, not an encoding choice).
-    fn assert_level_kinds_agree(label: &str, ti: usize, d: &cb_train::ObliviousTree, h: &cb_train::ObliviousTree) {
+    fn assert_level_kinds_agree(
+        label: &str,
+        ti: usize,
+        d: &cb_train::ObliviousTree,
+        h: &cb_train::ObliviousTree,
+    ) {
         for (arm, t) in [("device", d), ("cpu", h)] {
             if t.level_kinds.is_empty() {
                 assert!(
@@ -477,10 +508,15 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let borders_arr: Array2<f64> = read_npy(fixture("borders.npy")).expect("borders.npy");
-        let borders: Vec<Vec<f64>> =
-            (0..borders_arr.nrows()).map(|r| borders_arr.row(r).to_vec()).collect();
+        let borders: Vec<Vec<f64>> = (0..borders_arr.nrows())
+            .map(|r| borders_arr.row(r).to_vec())
+            .collect();
         let cat: Array2<i32> = read_npy(fixture("X_cat.npy")).expect("X_cat.npy is [N,2]");
-        assert_eq!(cat.ncols(), 2, "[{label}] the combo fixture must ship two cat columns");
+        assert_eq!(
+            cat.ncols(),
+            2,
+            "[{label}] the combo fixture must ship two cat columns"
+        );
         let cat_columns: Vec<Vec<String>> = (0..cat.ncols())
             .map(|c| {
                 cat.column(c)
@@ -511,21 +547,42 @@ mod device {
         );
 
         // ---- arm 1: the DEVICE grower ----
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
-        let (dev, _dev_baked) =
-            train_cat(&gpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-                .unwrap_or_else(|e| panic!("[{label}] device combination-CTR train failed: {e:?}"));
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
+        let (dev, _dev_baked) = train_cat(
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] device combination-CTR train failed: {e:?}"));
 
         // ---- arm 2: the CPU grower, same inputs, same gradients ----
         let cpu = CountingCpu {
-            inner: CpuRefRuntime { inner: GpuBackend::default() },
+            inner: CpuRefRuntime {
+                inner: GpuBackend::default(),
+            },
             grown: AtomicUsize::new(0),
             begins: AtomicUsize::new(0),
             accepted_begins: AtomicUsize::new(0),
         };
-        let (host, _host_baked) =
-            train_cat(&cpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-                .unwrap_or_else(|e| panic!("[{label}] cpu combination-CTR train failed: {e:?}"));
+        let (host, _host_baked) = train_cat(
+            &cpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("[{label}] cpu combination-CTR train failed: {e:?}"));
 
         let (dev_ctr, dev_combo) = ctr_split_counts(&dev.oblivious_trees);
         let (cpu_ctr, cpu_combo) = ctr_split_counts(&host.oblivious_trees);
@@ -535,8 +592,16 @@ mod device {
         // is configured to sit strictly below it, and a reader must be able to see that
         // rather than take it on
         // trust.
-        let dev_ctr_free = dev.oblivious_trees.iter().filter(|t| t.ctr_splits.is_empty()).count();
-        let cpu_ctr_free = host.oblivious_trees.iter().filter(|t| t.ctr_splits.is_empty()).count();
+        let dev_ctr_free = dev
+            .oblivious_trees
+            .iter()
+            .filter(|t| t.ctr_splits.is_empty())
+            .count();
+        let cpu_ctr_free = host
+            .oblivious_trees
+            .iter()
+            .filter(|t| t.ctr_splits.is_empty())
+            .count();
         println!(
             "[device-ctr-combo-types-diff/{label}] prior={prior} iters={iterations} depth={depth} \
              device: {dev_ctr} CTR splits ({dev_combo} ≥2-member) | \
@@ -597,7 +662,10 @@ mod device {
         // Routing hygiene (COORDINATOR-FINDINGS T07): the descriptor COUNT does not
         // discriminate the CTR type, so assert the type per chosen split. Simple projections
         // are `simple_ctr` (Borders); ≥2-member projections must be the type under test.
-        for (arm, trees) in [("device", &dev.oblivious_trees), ("cpu", &host.oblivious_trees)] {
+        for (arm, trees) in [
+            ("device", &dev.oblivious_trees),
+            ("cpu", &host.oblivious_trees),
+        ] {
             for (ti, tree) in trees.iter().enumerate() {
                 for sig in ctr_sigs(tree) {
                     let expect = if sig.projection.len() >= 2 {
@@ -606,7 +674,8 @@ mod device {
                         simple_ctr.as_i8()
                     };
                     assert_eq!(
-                        sig.ctr_type, expect,
+                        sig.ctr_type,
+                        expect,
                         "[{label}] {arm} tree {ti}: a {}-member projection carried ctr_type \
                          {}, expected {expect} ({sig:?})",
                         sig.projection.len(),
@@ -618,7 +687,11 @@ mod device {
 
         // ---- (2) SPLIT-SEQUENCE EQUALITY, per tree, over `ObliviousTree`'s ordered
         //          surfaces. This is the assertion predictions cannot make. ----
-        for (ti, (d, h)) in dev.oblivious_trees.iter().zip(host.oblivious_trees.iter()).enumerate()
+        for (ti, (d, h)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(host.oblivious_trees.iter())
+            .enumerate()
         {
             assert_eq!(
                 d.splits, h.splits,
@@ -642,9 +715,17 @@ mod device {
         // ---- (3) leaf values within ε = 1e-4 (D-07's device-vs-CPU bar, NOT the 1e-5
         //          upstream bar — this is a self-oracle) ----
         let mut max_leaf_delta = 0.0_f64;
-        for (ti, (d, h)) in dev.oblivious_trees.iter().zip(host.oblivious_trees.iter()).enumerate()
+        for (ti, (d, h)) in dev
+            .oblivious_trees
+            .iter()
+            .zip(host.oblivious_trees.iter())
+            .enumerate()
         {
-            assert_eq!(d.leaf_values.len(), h.leaf_values.len(), "[{label}] tree {ti} leaf count");
+            assert_eq!(
+                d.leaf_values.len(),
+                h.leaf_values.len(),
+                "[{label}] tree {ti} leaf count"
+            );
             for (li, (&a, &b)) in d.leaf_values.iter().zip(h.leaf_values.iter()).enumerate() {
                 let abs = (a - b).abs();
                 max_leaf_delta = max_leaf_delta.max(abs);
@@ -742,10 +823,23 @@ fn combination_ctr_non_borders_types_match_the_cpu_grower_counter() {
 #[test]
 fn combination_ctr_non_borders_types_match_the_cpu_grower_btmv() {
     #[cfg(any(feature = "rocm", feature = "cuda"))]
-    device::run(ECtrType::Borders, ECtrType::BinarizedTargetMeanValue, 0.5, 5, 2, "btmv");
+    device::run(
+        ECtrType::Borders,
+        ECtrType::BinarizedTargetMeanValue,
+        0.5,
+        5,
+        2,
+        "btmv",
+    );
     #[cfg(not(any(feature = "rocm", feature = "cuda")))]
     {
-        let _ = diff_params(ECtrType::Borders, ECtrType::BinarizedTargetMeanValue, 0.5, 5, 2);
+        let _ = diff_params(
+            ECtrType::Borders,
+            ECtrType::BinarizedTargetMeanValue,
+            0.5,
+            5,
+            2,
+        );
         eprintln!(
             "SKIP combination_ctr_non_borders_types_match_the_cpu_grower_btmv: needs rocm/cuda"
         );

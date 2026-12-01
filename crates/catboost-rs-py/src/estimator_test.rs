@@ -55,7 +55,12 @@ fn get_set_params_round_trip_is_verbatim() {
 
         // get_params returns exactly the stored kwargs.
         let got = base.get_params(py, None).unwrap();
-        let it: i64 = got.get_item("iterations").unwrap().unwrap().extract().unwrap();
+        let it: i64 = got
+            .get_item("iterations")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
         let lr: f64 = got
             .get_item("learning_rate")
             .unwrap()
@@ -84,7 +89,12 @@ fn get_set_params_round_trip_is_verbatim() {
         base.set_params(Some(&extra)).unwrap();
         let merged = base.get_params(py, None).unwrap();
         assert_eq!(merged.len(), 3);
-        let d: i64 = merged.get_item("depth").unwrap().unwrap().extract().unwrap();
+        let d: i64 = merged
+            .get_item("depth")
+            .unwrap()
+            .unwrap()
+            .extract()
+            .unwrap();
         assert_eq!(d, 3);
     });
 }

@@ -119,8 +119,9 @@ fn fixture(rel: &str) -> PathBuf {
 /// partition counts) for a given permutation_count, parsed from
 /// `multi_permutation_fold/leaf_weights.json`.
 fn upstream_leaf_weights(pc: usize) -> Vec<i64> {
-    let raw = std::fs::read_to_string(fixture("multi_permutation_fold/leaf_weights.json"))
-        .expect("multi_permutation_fold/leaf_weights.json must exist (committed catboost 1.2.10 dump)");
+    let raw = std::fs::read_to_string(fixture("multi_permutation_fold/leaf_weights.json")).expect(
+        "multi_permutation_fold/leaf_weights.json must exist (committed catboost 1.2.10 dump)",
+    );
     let v: serde_json::Value = serde_json::from_str(&raw).expect("leaf_weights.json is valid JSON");
     let lw = v
         .get(pc.to_string())
@@ -189,7 +190,12 @@ fn averaging_partition(permutation: &[i32]) -> Vec<i64> {
         .expect("online prefix over the averaging permutation");
     let mut part = [0i64; 4];
     for doc in 0..FIXTURE_N {
-        let bin = calc_ctr_online_bin(prefix.good[doc] as f64, prefix.total[doc], PRIOR, CTR_BORDER_COUNT);
+        let bin = calc_ctr_online_bin(
+            prefix.good[doc] as f64,
+            prefix.total[doc],
+            PRIOR,
+            CTR_BORDER_COUNT,
+        );
         // Forward-bit leaf index: bit0 = bin > HIGH_BORDER, bit1 = bin > LOW_BORDER.
         let bit0 = usize::from(bin > HIGH_BORDER);
         let bit1 = usize::from(bin > LOW_BORDER);
@@ -232,7 +238,10 @@ fn self_derived_averaging_permutation(n: usize, seed: u64, learning_folds: usize
 #[test]
 fn multi_permutation_count_two_averaging_matches_catboost_1_2_10() {
     let fs = folds(2);
-    let averaging = fs.iter().find(|f| f.is_averaging).expect("averaging fold for pc=2");
+    let averaging = fs
+        .iter()
+        .find(|f| f.is_averaging)
+        .expect("averaging fold for pc=2");
     let actual = averaging_partition(&averaging.permutation);
     let expected = upstream_leaf_weights(2);
     compare_permutation(&expected, &actual).unwrap_or_else(|e| {
@@ -254,7 +263,10 @@ fn multi_permutation_count_two_averaging_matches_catboost_1_2_10() {
 #[test]
 fn multi_permutation_count_four_averaging_matches_catboost_1_2_10() {
     let fs = folds(4);
-    let averaging = fs.iter().find(|f| f.is_averaging).expect("averaging fold for pc=4");
+    let averaging = fs
+        .iter()
+        .find(|f| f.is_averaging)
+        .expect("averaging fold for pc=4");
     let actual = averaging_partition(&averaging.permutation);
     let expected = upstream_leaf_weights(4);
     compare_permutation(&expected, &actual).unwrap_or_else(|e| {
@@ -277,11 +289,16 @@ fn multi_permutation_averaging_starts_at_learning_folds_callcount() {
         let learning_folds = usize::max(1, pc - 1);
         let fs = folds(pc);
         let averaging = fs.iter().find(|f| f.is_averaging).expect("averaging fold");
-        let expected: Vec<i64> = self_derived_averaging_permutation(FIXTURE_N, FIXTURE_SEED, learning_folds)
-            .into_iter()
-            .map(i64::from)
+        let expected: Vec<i64> =
+            self_derived_averaging_permutation(FIXTURE_N, FIXTURE_SEED, learning_folds)
+                .into_iter()
+                .map(i64::from)
+                .collect();
+        let actual: Vec<i64> = averaging
+            .permutation
+            .iter()
+            .map(|&v| i64::from(v))
             .collect();
-        let actual: Vec<i64> = averaging.permutation.iter().map(|&v| i64::from(v)).collect();
         compare_permutation(&expected, &actual).unwrap_or_else(|e| {
             panic!(
                 "pc={pc} AveragingFold permutation diverged from the self-derived post-learning-shuffle draw [{:?}]: {e}",
@@ -329,9 +346,10 @@ fn multi_permutation_learning_fold_zero_is_identity() {
 /// Load `live_trainer_self_consistent.json`'s `pc{pc}.averaging_fold.object_permutation_Q`
 /// (the TRUE original-object averaging CTR order = `[S[p] for p in P_avg]`).
 fn self_consistent_q(pc: usize) -> Vec<i32> {
-    let raw =
-        std::fs::read_to_string(fixture("multi_permutation_fold/live_trainer_self_consistent.json"))
-            .expect("live_trainer_self_consistent.json must exist (instrumented catboost 1.2.10)");
+    let raw = std::fs::read_to_string(fixture(
+        "multi_permutation_fold/live_trainer_self_consistent.json",
+    ))
+    .expect("live_trainer_self_consistent.json must exist (instrumented catboost 1.2.10)");
     let v: serde_json::Value = serde_json::from_str(&raw).expect("self_consistent JSON is valid");
     let q = v
         .get(format!("pc{pc}"))

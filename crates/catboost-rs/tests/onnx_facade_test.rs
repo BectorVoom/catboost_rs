@@ -5,7 +5,12 @@
 //! `cb-oracle/fixtures/` (no new fixture needed for a purely structural test)
 //! — the SAME fixtures `catboost-rs-py/tests/conftest.py`'s
 //! `oracle_regression`/`oracle_binclf` pytest fixtures already load.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -24,7 +29,10 @@ fn unique_tmp(tag: &str) -> PathBuf {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!("catboost_rs_onnx_{tag}_{}_{nonce}.onnx", std::process::id()))
+    std::env::temp_dir().join(format!(
+        "catboost_rs_onnx_{tag}_{}_{nonce}.onnx",
+        std::process::id()
+    ))
 }
 
 /// AT-01f-1a: `save_onnx` on the committed regression fixture succeeds and
@@ -35,7 +43,9 @@ fn save_onnx_delegates_and_succeeds_regressor() {
         .expect("model_serde/regression/model.cbm loads");
     let path = unique_tmp("facade_regressor");
 
-    model.save_onnx(&path, false).expect("save_onnx must succeed");
+    model
+        .save_onnx(&path, false)
+        .expect("save_onnx must succeed");
     assert!(path.exists());
 
     let bytes = std::fs::read(&path).expect("read back the written file");
@@ -56,7 +66,9 @@ fn save_onnx_delegates_and_succeeds_classifier() {
         .expect("model_serde/binclf/model.cbm loads");
     let path = unique_tmp("facade_classifier");
 
-    model.save_onnx(&path, true).expect("save_onnx must succeed");
+    model
+        .save_onnx(&path, true)
+        .expect("save_onnx must succeed");
     assert!(path.exists());
     let bytes = std::fs::read(&path).expect("read back the written file");
     let _ = std::fs::remove_file(&path);

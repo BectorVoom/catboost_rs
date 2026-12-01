@@ -44,11 +44,11 @@ use cubecl::server::Handle;
 
 use cb_core::{CbError, CbResult};
 
+#[cfg(not(feature = "wgpu"))]
+use crate::kernels::exact_quantile::segmented_radix_sort;
 use crate::kernels::query_helper::{
     compute_group_ids_host, compute_group_means_host, remove_group_means_host,
 };
-#[cfg(not(feature = "wgpu"))]
-use crate::kernels::exact_quantile::segmented_radix_sort;
 use crate::SelectedRuntime;
 
 /// The deterministic query/listwise objective this driver computes the der for. QueryRMSE and
@@ -70,7 +70,8 @@ pub(crate) enum RankingObjective {
     },
     /// QueryCrossEntropy — per-query bisection/Newton shift search (Open Q3, INDEPENDENTLY gated
     /// off: no CPU der oracle yet, so it is deferred rather than shipped as unverified der parity).
-    #[allow(dead_code)] // consumed by the #[cfg(test)] ranking_det_test self-oracle (source/test separation)
+    #[allow(dead_code)]
+    // consumed by the #[cfg(test)] ranking_det_test self-oracle (source/test separation)
     QueryCrossEntropy,
     /// YetiRank (Phase 13 Plan 05, D-08) — the STOCHASTIC in-query bootstrap-sampled listwise
     /// objective (pointwise leaf). Per bootstrap iteration the device perturbs each doc's
@@ -473,7 +474,11 @@ pub(crate) fn query_rmse_ders_host(
         ranking_rmse_der_kernel::launch::<SelectedRuntime>(
             &client,
             CubeCount::Static(cubes, 1, 1),
-            CubeDim { x: block, y: 1, z: 1 },
+            CubeDim {
+                x: block,
+                y: 1,
+                z: 1,
+            },
             unsafe { ArrayArg::from_raw_parts(centered_h, n) },
             unsafe { ArrayArg::from_raw_parts(w_h, n) },
             unsafe { ArrayArg::from_raw_parts(der1.clone(), n) },
@@ -788,7 +793,10 @@ fn pairlogit_pair_prob_local(winner_approx: f64, loser_approx: f64) -> f64 {
 /// descending sort. Raised to `pub(crate)` so that sibling oracle can invoke this directly.
 #[cfg(not(feature = "wgpu"))]
 #[allow(dead_code)] // consumed by the #[cfg(test)] ranking_stoch_test self-oracle (source/test separation)
-pub(crate) fn descending_order_per_query(perturbed: &[f64], q_offsets: &[u32]) -> CbResult<Vec<u32>> {
+pub(crate) fn descending_order_per_query(
+    perturbed: &[f64],
+    q_offsets: &[u32],
+) -> CbResult<Vec<u32>> {
     let n = perturbed.len();
     if n == 0 {
         return Ok(Vec::new());
@@ -997,8 +1005,15 @@ pub(crate) fn yetirank_ders_host(
     }
     #[cfg(not(feature = "wgpu"))]
     {
-        let (d1, d2, _draws) =
-            yetirank_sample_der_core(approx, target, weights, q_offsets, permutations, decay, random_seed)?;
+        let (d1, d2, _draws) = yetirank_sample_der_core(
+            approx,
+            target,
+            weights,
+            q_offsets,
+            permutations,
+            decay,
+            random_seed,
+        )?;
         Ok((d1, d2))
     }
 }
@@ -1025,8 +1040,15 @@ pub(crate) fn pfound_f_ders_host(
     }
     #[cfg(not(feature = "wgpu"))]
     {
-        let (d1, d2, _draws) =
-            yetirank_sample_der_core(approx, target, weights, q_offsets, permutations, decay, random_seed)?;
+        let (d1, d2, _draws) = yetirank_sample_der_core(
+            approx,
+            target,
+            weights,
+            q_offsets,
+            permutations,
+            decay,
+            random_seed,
+        )?;
         Ok((d1, d2))
     }
 }

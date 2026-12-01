@@ -71,8 +71,7 @@ fn unwired_loss_variant_returns_typed_error() {
     let target = [0.0, 1.0, 0.0];
     let groups = [span(0, 3)];
     // Every loss arm is unwired in Plan 06.3-01 → typed OutOfRange error.
-    let err =
-        calc_ders_for_queries(&Loss::Logloss, &approx, &target, &[], &groups, 0).unwrap_err();
+    let err = calc_ders_for_queries(&Loss::Logloss, &approx, &target, &[], &groups, 0).unwrap_err();
     assert!(matches!(err, cb_core::CbError::OutOfRange(_)));
 }
 
@@ -84,8 +83,7 @@ fn per_group_slicing_validates_each_span() {
     let approx = [0.1, 0.2, 0.3, 0.4];
     let target = [0.0, 1.0, 0.0, 1.0];
     let groups = [span(0, 2), span(2, 4)];
-    let err =
-        calc_ders_for_queries(&Loss::Logloss, &approx, &target, &[], &groups, 0).unwrap_err();
+    let err = calc_ders_for_queries(&Loss::Logloss, &approx, &target, &[], &groups, 0).unwrap_err();
     assert!(matches!(err, cb_core::CbError::OutOfRange(_)));
 }
 
@@ -93,10 +91,7 @@ fn per_group_slicing_validates_each_span() {
 fn competitor_round_trips_in_group_span() {
     // Sanity: a GroupSpan carrying competitor edges is well-formed and slices.
     let mut g = span(0, 3);
-    g.competitors[0].push(Competitor {
-        id: 1,
-        weight: 1.0,
-    });
+    g.competitors[0].push(Competitor { id: 1, weight: 1.0 });
     assert_eq!(g.size(), 3);
     assert_eq!(g.competitors[0][0].id, 1);
 }
@@ -113,7 +108,9 @@ impl Runtime for DummyRuntime {
         _target: &[f64],
         _approx_dimension: usize,
     ) -> CbResult<Derivatives> {
-        Err(cb_core::CbError::Degenerate("unused in this test".to_owned()))
+        Err(cb_core::CbError::Degenerate(
+            "unused in this test".to_owned(),
+        ))
     }
 }
 
@@ -169,7 +166,12 @@ fn queryrmse_empty_group_yields_empty_ders_no_divide() {
     let approx = [0.5, 0.5];
     let target = [1.0, 0.0];
     let groups = [
-        GroupSpan { begin: 0, end: 0, weight: 1.0, competitors: Vec::new() },
+        GroupSpan {
+            begin: 0,
+            end: 0,
+            weight: 1.0,
+            competitors: Vec::new(),
+        },
         span(0, 2),
     ];
     let out = calc_ders_for_queries(&Loss::QueryRmse, &approx, &target, &[], &groups, 0).unwrap();
@@ -213,7 +215,10 @@ fn querysoftmax_single_group_der_matches_hand_computed() {
     let approx = [0.0, 0.0, ln2];
     let target = [1.0, 0.0, 0.0];
     let groups = [span(0, 3)];
-    let loss = Loss::QuerySoftMax { lambda: 0.0, beta: 1.0 };
+    let loss = Loss::QuerySoftMax {
+        lambda: 0.0,
+        beta: 1.0,
+    };
     let out = calc_ders_for_queries(&loss, &approx, &target, &[], &groups, 0).unwrap();
     let g = &out[0];
     assert!((g.der1[0] - 0.75).abs() < 1e-12, "der1[0]={}", g.der1[0]);
@@ -231,11 +236,20 @@ fn querysoftmax_max_shift_avoids_exp_overflow() {
     let approx = [1000.0, 1000.5, 999.0];
     let target = [1.0, 0.0, 0.0];
     let groups = [span(0, 3)];
-    let loss = Loss::QuerySoftMax { lambda: 0.01, beta: 1.0 };
+    let loss = Loss::QuerySoftMax {
+        lambda: 0.01,
+        beta: 1.0,
+    };
     let out = calc_ders_for_queries(&loss, &approx, &target, &[], &groups, 0).unwrap();
     let g = &out[0];
-    assert!(g.der1.iter().all(|d| d.is_finite()), "der1 must be finite (no exp overflow)");
-    assert!(g.der2.iter().all(|d| d.is_finite()), "der2 must be finite (no exp overflow)");
+    assert!(
+        g.der1.iter().all(|d| d.is_finite()),
+        "der1 must be finite (no exp overflow)"
+    );
+    assert!(
+        g.der2.iter().all(|d| d.is_finite()),
+        "der2 must be finite (no exp overflow)"
+    );
 }
 
 #[test]
@@ -244,7 +258,10 @@ fn querysoftmax_zero_sum_targets_yields_zero_ders() {
     let approx = [0.1, 0.2, 0.3];
     let target = [0.0, 0.0, 0.0];
     let groups = [span(0, 3)];
-    let loss = Loss::QuerySoftMax { lambda: 0.01, beta: 1.0 };
+    let loss = Loss::QuerySoftMax {
+        lambda: 0.01,
+        beta: 1.0,
+    };
     let out = calc_ders_for_queries(&loss, &approx, &target, &[], &groups, 0).unwrap();
     let g = &out[0];
     assert!(g.der1.iter().all(|&d| d == 0.0));
@@ -254,10 +271,30 @@ fn querysoftmax_zero_sum_targets_yields_zero_ders() {
 #[test]
 fn querysoftmax_validate_rejects_bad_params() {
     // lambda < 0 and beta <= 0 are rejected by Loss::validate (T-06.3-02-03).
-    assert!(Loss::QuerySoftMax { lambda: -0.1, beta: 1.0 }.validate().is_err());
-    assert!(Loss::QuerySoftMax { lambda: 0.0, beta: 0.0 }.validate().is_err());
-    assert!(Loss::QuerySoftMax { lambda: f64::NAN, beta: 1.0 }.validate().is_err());
-    assert!(Loss::QuerySoftMax { lambda: 0.01, beta: 1.0 }.validate().is_ok());
+    assert!(Loss::QuerySoftMax {
+        lambda: -0.1,
+        beta: 1.0
+    }
+    .validate()
+    .is_err());
+    assert!(Loss::QuerySoftMax {
+        lambda: 0.0,
+        beta: 0.0
+    }
+    .validate()
+    .is_err());
+    assert!(Loss::QuerySoftMax {
+        lambda: f64::NAN,
+        beta: 1.0
+    }
+    .validate()
+    .is_err());
+    assert!(Loss::QuerySoftMax {
+        lambda: 0.01,
+        beta: 1.0
+    }
+    .validate()
+    .is_ok());
     // QueryRmse carries no params — always valid.
     assert!(Loss::QueryRmse.validate().is_ok());
 }
@@ -265,7 +302,12 @@ fn querysoftmax_validate_rejects_bad_params() {
 // --- PairLogit grouped der over Competitors (LOSS-04 Wave B) ------------------
 
 fn group_with_competitors(begin: usize, end: usize, comps: Vec<Vec<Competitor>>) -> GroupSpan {
-    GroupSpan { begin, end, weight: 1.0, competitors: comps }
+    GroupSpan {
+        begin,
+        end,
+        weight: 1.0,
+        competitors: comps,
+    }
 }
 
 #[test]
@@ -296,17 +338,9 @@ fn pairlogit_pairwise_shares_pairlogit_der() {
     let target = [1.0, 0.0];
     let comps = vec![vec![Competitor { id: 1, weight: 2.0 }], Vec::new()];
     let groups = [group_with_competitors(0, 2, comps)];
-    let a =
-        calc_ders_for_queries(&Loss::PairLogit, &approx, &target, &[], &groups, 0).unwrap();
-    let b = calc_ders_for_queries(
-        &Loss::PairLogitPairwise,
-        &approx,
-        &target,
-        &[],
-        &groups,
-        0,
-    )
-    .unwrap();
+    let a = calc_ders_for_queries(&Loss::PairLogit, &approx, &target, &[], &groups, 0).unwrap();
+    let b =
+        calc_ders_for_queries(&Loss::PairLogitPairwise, &approx, &target, &[], &groups, 0).unwrap();
     assert_eq!(a, b);
 }
 
@@ -358,8 +392,16 @@ fn lambdamart_two_doc_ndcg_der_matches_hand_computed() {
     let hessian = 1.0 * 1.0 * delta * sig * (1.0 - sig);
     // doc 0 is the high doc (firstId=0): der1 += antigrad, der2 += hessian.
     // doc 1 is the low doc: der1 -= antigrad, der2 += hessian.
-    assert!((g.der1[0] - antigrad).abs() < 1e-12, "der1[0]={}", g.der1[0]);
-    assert!((g.der1[1] - (-antigrad)).abs() < 1e-12, "der1[1]={}", g.der1[1]);
+    assert!(
+        (g.der1[0] - antigrad).abs() < 1e-12,
+        "der1[0]={}",
+        g.der1[0]
+    );
+    assert!(
+        (g.der1[1] - (-antigrad)).abs() < 1e-12,
+        "der1[1]={}",
+        g.der1[1]
+    );
     assert!((g.der2[0] - hessian).abs() < 1e-12, "der2[0]={}", g.der2[0]);
     assert!((g.der2[1] - hessian).abs() < 1e-12, "der2[1]={}", g.der2[1]);
 }
@@ -470,7 +512,10 @@ fn yetirank_rides_pairlogit_der_over_sampled_competitors() {
     let groups_p = vec![span_with_competitors(0, 3, competitors)];
 
     let yeti = calc_ders_for_queries(
-        &Loss::YetiRank { permutations: 10, decay: 0.85 },
+        &Loss::YetiRank {
+            permutations: 10,
+            decay: 0.85,
+        },
         &approx,
         &target,
         &[],
@@ -478,15 +523,22 @@ fn yetirank_rides_pairlogit_der_over_sampled_competitors() {
         0,
     )
     .unwrap();
-    let pair = calc_ders_for_queries(&Loss::PairLogit, &approx, &target, &[], &groups_p, 0).unwrap();
+    let pair =
+        calc_ders_for_queries(&Loss::PairLogit, &approx, &target, &[], &groups_p, 0).unwrap();
 
     assert_eq!(yeti.len(), 1);
     assert_eq!(pair.len(), 1);
     for (y, p) in yeti[0].der1.iter().zip(&pair[0].der1) {
-        assert!((y - p).abs() < 1e-15, "YetiRank der1 must equal PairLogit der1 over the same sampled pairs");
+        assert!(
+            (y - p).abs() < 1e-15,
+            "YetiRank der1 must equal PairLogit der1 over the same sampled pairs"
+        );
     }
     for (y, p) in yeti[0].der2.iter().zip(&pair[0].der2) {
-        assert!((y - p).abs() < 1e-15, "YetiRank der2 must equal PairLogit der2");
+        assert!(
+            (y - p).abs() < 1e-15,
+            "YetiRank der2 must equal PairLogit der2"
+        );
     }
 }
 
@@ -511,16 +563,30 @@ fn stochasticrank_num_estimations_one_draws_count_gaussians_via_std_normal() {
     // Hand trace: group 0 seed = random_seed + 0; one std_normal per doc.
     let mut rng = TFastRng64::from_seed(random_seed);
     let hand: Vec<f64> = (0..3).map(|_| std_normal(&mut rng)).collect();
-    assert_eq!(hand.len(), 3, "3 docs => 3 Gaussian draws for num_estimations=1");
+    assert_eq!(
+        hand.len(),
+        3,
+        "3 docs => 3 Gaussian draws for num_estimations=1"
+    );
 
-    let out = calc_ders_for_queries(&loss, &approx, &target, &[], &[span(0, 3)], random_seed).unwrap();
+    let out =
+        calc_ders_for_queries(&loss, &approx, &target, &[], &[span(0, 3)], random_seed).unwrap();
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].der1.len(), 3);
-    assert!(out[0].der1.iter().all(|d| d.is_finite()), "StochasticRank der1 must be finite");
-    assert!(out[0].der2.iter().all(|&d| d == 0.0), "StochasticRank der2 == 0 (Gradient leaf)");
+    assert!(
+        out[0].der1.iter().all(|d| d.is_finite()),
+        "StochasticRank der1 must be finite"
+    );
+    assert!(
+        out[0].der2.iter().all(|&d| d == 0.0),
+        "StochasticRank der2 == 0 (Gradient leaf)"
+    );
     // SFA Stage-3 orthogonalization: the der1 sums to ~0 (mean subtracted).
     let s: f64 = sum_f64(&out[0].der1);
-    assert!(s.abs() < 1e-9, "StochasticRank der1 mean-centered by SFA (sum ~ 0), got {s}");
+    assert!(
+        s.abs() < 1e-9,
+        "StochasticRank der1 mean-centered by SFA (sum ~ 0), got {s}"
+    );
 }
 
 /// StochasticRank on a single-doc group (count <= 1) yields zero ders, never
@@ -564,7 +630,10 @@ fn stochasticrank_reseeds_per_group_index() {
         .iter()
         .zip(&out[1].der1)
         .any(|(a, b)| (a - b).abs() > 1e-12);
-    assert!(differs, "per-group reseed (random_seed + group_index) must vary the noise stream");
+    assert!(
+        differs,
+        "per-group reseed (random_seed + group_index) must vary the noise stream"
+    );
 }
 
 /// `Loss::validate` rejects out-of-range Wave-C params with a typed OutOfRange
@@ -573,32 +642,70 @@ fn stochasticrank_reseeds_per_group_index() {
 fn wave_c_loss_validate_rejects_bad_params() {
     // permutations == 0.
     assert!(matches!(
-        Loss::YetiRank { permutations: 0, decay: 0.85 }.validate(),
+        Loss::YetiRank {
+            permutations: 0,
+            decay: 0.85
+        }
+        .validate(),
         Err(cb_core::CbError::OutOfRange(_))
     ));
     // decay out of [0, 1].
     assert!(matches!(
-        Loss::YetiRankPairwise { permutations: 10, decay: 1.5 }.validate(),
+        Loss::YetiRankPairwise {
+            permutations: 10,
+            decay: 1.5
+        }
+        .validate(),
         Err(cb_core::CbError::OutOfRange(_))
     ));
     // sigma <= 0.
     assert!(matches!(
-        Loss::StochasticRank { metric: StochasticRankMetric::Ndcg, sigma: 0.0, mu: 0.0, num_estimations: 1 }.validate(),
+        Loss::StochasticRank {
+            metric: StochasticRankMetric::Ndcg,
+            sigma: 0.0,
+            mu: 0.0,
+            num_estimations: 1
+        }
+        .validate(),
         Err(cb_core::CbError::OutOfRange(_))
     ));
     // mu < 0.
     assert!(matches!(
-        Loss::StochasticRank { metric: StochasticRankMetric::Ndcg, sigma: 1.0, mu: -0.1, num_estimations: 1 }.validate(),
+        Loss::StochasticRank {
+            metric: StochasticRankMetric::Ndcg,
+            sigma: 1.0,
+            mu: -0.1,
+            num_estimations: 1
+        }
+        .validate(),
         Err(cb_core::CbError::OutOfRange(_))
     ));
     // num_estimations == 0.
     assert!(matches!(
-        Loss::StochasticRank { metric: StochasticRankMetric::Ndcg, sigma: 1.0, mu: 0.0, num_estimations: 0 }.validate(),
+        Loss::StochasticRank {
+            metric: StochasticRankMetric::Ndcg,
+            sigma: 1.0,
+            mu: 0.0,
+            num_estimations: 0
+        }
+        .validate(),
         Err(cb_core::CbError::OutOfRange(_))
     ));
     // Valid defaults pass.
-    assert!(Loss::YetiRank { permutations: 10, decay: 0.85 }.validate().is_ok());
-    assert!(Loss::StochasticRank { metric: StochasticRankMetric::Ndcg, sigma: 1.0, mu: 0.0, num_estimations: 1 }.validate().is_ok());
+    assert!(Loss::YetiRank {
+        permutations: 10,
+        decay: 0.85
+    }
+    .validate()
+    .is_ok());
+    assert!(Loss::StochasticRank {
+        metric: StochasticRankMetric::Ndcg,
+        sigma: 1.0,
+        mu: 0.0,
+        num_estimations: 1
+    }
+    .validate()
+    .is_ok());
 }
 
 // ---------------------------------------------------------------------------
@@ -681,8 +788,8 @@ fn calc_dcg_metric_diff_reads_normalized_pos_weights_ndcg() {
     );
 
     // The pre-fix raw-denominator doc_diff would have been off by 1/ideal_dcg.
-    let raw_doc_diff =
-        doc_gain * (1.0 / super::ndcg_denominator(new_pos) - 1.0 / super::ndcg_denominator(old_pos));
+    let raw_doc_diff = doc_gain
+        * (1.0 / super::ndcg_denominator(new_pos) - 1.0 / super::ndcg_denominator(old_pos));
     let raw_value = raw_doc_diff + mid_diff;
     assert!(
         (got - raw_value).abs() > 1e-9,
@@ -795,7 +902,11 @@ fn calc_dcg_metric_diff_boundary_new_pos_plus_one_eq_count() {
     // old_pos=0, new_pos=2 -> new_pos+1 == count (3): the tail index of cum_sum/up.
     let old_pos = 0_usize;
     let new_pos = 2_usize;
-    assert_eq!(new_pos + 1, targets.len(), "fixture must hit the tail index");
+    assert_eq!(
+        new_pos + 1,
+        targets.len(),
+        "fixture must hit the tail index"
+    );
 
     let got = super::calc_dcg_metric_diff(
         old_pos,

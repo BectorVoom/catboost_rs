@@ -8,7 +8,13 @@
 //!
 //! The ≤1e-5 numerical consequence is `device_bias_fit_test`'s job (T12); this file only
 //! proves the GATE opened and that `DeviceTrainConfig.bias` carries the real value.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -25,7 +31,6 @@ fn fixture() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>) {
     let target: Vec<f64> = (0..n).map(|i| if i <= 15 { 1.0 } else { -1.0 }).collect();
     (vec![f0, f1], vec![borders0, borders1], target)
 }
-
 
 /// A device-eligible config with a NON-ZERO starting approximant. Everything else is\n/// the covered regime: RMSE / Plain / fold-1 / no sampling / Gradient leaf.
 fn bias_params(grow_policy: EGrowPolicy) -> BoostParams {
@@ -71,7 +76,6 @@ fn bias_params(grow_policy: EGrowPolicy) -> BoostParams {
         extra: Default::default(),
     }
 }
-
 
 #[cfg(any(feature = "rocm", feature = "cuda"))]
 mod device {
@@ -123,8 +127,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -135,7 +150,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -147,11 +164,13 @@ mod device {
         }
     }
 
-
     pub fn run(grow_policy: EGrowPolicy, label: &str) {
         let (columns, borders, target) = fixture();
         let params = bias_params(grow_policy);
-        assert!(params.boost_from_average, "[{label}] the fixture must request a bias");
+        assert!(
+            params.boost_from_average,
+            "[{label}] the fixture must request a bias"
+        );
 
         // The starting approximant for an RMSE fit is mean(target); a near-zero mean
         // cannot discriminate the fix from the former hardcoded-zero seed.
@@ -163,7 +182,10 @@ mod device {
         );
 
         let w = vec![1.0_f64; target.len()];
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &columns, &borders, &target, &w, &params, None)
             .unwrap_or_else(|e| panic!("[{label}] bias device train failed: {e:?}"));
 
@@ -174,7 +196,10 @@ mod device {
              per iteration) — zero means the removed bias clause silently resurrected a CPU \
              fallback"
         );
-        println!("[{label}] bias fit committed to device: {} grows", gpu.grown.load(Ordering::Relaxed));
+        println!(
+            "[{label}] bias fit committed to device: {} grows",
+            gpu.grown.load(Ordering::Relaxed)
+        );
     }
 }
 

@@ -56,26 +56,49 @@ fn parse_enum_param_tolerates_whitespace() {
     );
     assert_eq!(
         parse_metric("QueryAUC:type= Ranking").unwrap(),
-        EvalMetric::QueryAuc { auc_type: AucType::Ranking }
+        EvalMetric::QueryAuc {
+            auc_type: AucType::Ranking
+        }
     );
 }
 
 #[test]
 fn parse_ranking_param_defaults() {
-    assert_eq!(parse_metric("MAP").unwrap(), EvalMetric::Map { top: -1, border: 0.5 });
-    assert_eq!(parse_metric("MRR").unwrap(), EvalMetric::Mrr { top: -1, border: 0.5 });
+    assert_eq!(
+        parse_metric("MAP").unwrap(),
+        EvalMetric::Map {
+            top: -1,
+            border: 0.5
+        }
+    );
+    assert_eq!(
+        parse_metric("MRR").unwrap(),
+        EvalMetric::Mrr {
+            top: -1,
+            border: 0.5
+        }
+    );
     assert_eq!(parse_metric("ERR").unwrap(), EvalMetric::Err { top: -1 });
     assert_eq!(
         parse_metric("PFound").unwrap(),
-        EvalMetric::PFound { top: -1, decay: 0.85 }
+        EvalMetric::PFound {
+            top: -1,
+            decay: 0.85
+        }
     );
     assert_eq!(
         parse_metric("PrecisionAt").unwrap(),
-        EvalMetric::PrecisionAt { top: -1, border: 0.5 }
+        EvalMetric::PrecisionAt {
+            top: -1,
+            border: 0.5
+        }
     );
     assert_eq!(
         parse_metric("RecallAt").unwrap(),
-        EvalMetric::RecallAt { top: -1, border: 0.5 }
+        EvalMetric::RecallAt {
+            top: -1,
+            border: 0.5
+        }
     );
     assert_eq!(
         parse_metric("DCG:top=3:type=Base").unwrap(),
@@ -87,11 +110,17 @@ fn parse_ranking_param_defaults() {
     );
     assert_eq!(
         parse_metric("MAP:top=5:border=0.25").unwrap(),
-        EvalMetric::Map { top: 5, border: 0.25 }
+        EvalMetric::Map {
+            top: 5,
+            border: 0.25
+        }
     );
     assert_eq!(
         parse_metric("PFound:decay=0.5").unwrap(),
-        EvalMetric::PFound { top: -1, decay: 0.5 }
+        EvalMetric::PFound {
+            top: -1,
+            decay: 0.5
+        }
     );
 }
 
@@ -99,15 +128,21 @@ fn parse_ranking_param_defaults() {
 fn parse_queryauc() {
     assert_eq!(
         parse_metric("QueryAUC:type=Ranking").unwrap(),
-        EvalMetric::QueryAuc { auc_type: AucType::Ranking }
+        EvalMetric::QueryAuc {
+            auc_type: AucType::Ranking
+        }
     );
     assert_eq!(
         parse_metric("QueryAUC").unwrap(),
-        EvalMetric::QueryAuc { auc_type: AucType::Classic }
+        EvalMetric::QueryAuc {
+            auc_type: AucType::Classic
+        }
     );
     assert_eq!(
         parse_metric("queryauc:type=classic").unwrap(),
-        EvalMetric::QueryAuc { auc_type: AucType::Classic }
+        EvalMetric::QueryAuc {
+            auc_type: AucType::Classic
+        }
     );
 }
 

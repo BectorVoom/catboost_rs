@@ -149,7 +149,10 @@ fn ordered_boost_tail_delta_never_depends_on_self() {
     .expect("ordered approx delta");
 
     // Body doc 0 is the estimation prefix — never updated, delta stays 0.
-    assert!((delta[0] - 0.0).abs() < 1e-9, "body doc keeps delta 0 (no self-update)");
+    assert!(
+        (delta[0] - 0.0).abs() < 1e-9,
+        "body doc keeps delta 0 (no self-update)"
+    );
     // Tail docs get the running leaf average (2.0 for constant der).
     for (i, &d) in delta.iter().enumerate().skip(1) {
         assert!((d - 2.0).abs() < 1e-9, "tail doc {i} delta {d} != 2.0");
@@ -198,8 +201,14 @@ fn ordered_boost_identity_degenerates_toward_plain_leaf_average() {
     // is increasing, so the running average rises toward 4.5).
     let mut prev = f64::NEG_INFINITY;
     for &d in delta.iter().take(tail_finish).skip(body_finish) {
-        assert!(d >= prev - 1e-12, "running ordered delta non-decreasing toward plain avg");
-        assert!(d <= plain_avg + 1e-9, "running ordered delta bounded by plain avg");
+        assert!(
+            d >= prev - 1e-12,
+            "running ordered delta non-decreasing toward plain avg"
+        );
+        assert!(
+            d <= plain_avg + 1e-9,
+            "running ordered delta bounded by plain avg"
+        );
         prev = d;
     }
 }
@@ -212,12 +221,20 @@ fn ordered_boost_identity_degenerates_toward_plain_leaf_average() {
 #[test]
 fn ordered_boost_committed_approx_is_well_formed() {
     let approx = load_f64("ordered_boost/ordered_approx_iter0.npy");
-    assert_eq!(approx.len(), FIXTURE_N, "ordered approx must be per-object (N)");
+    assert_eq!(
+        approx.len(),
+        FIXTURE_N,
+        "ordered approx must be per-object (N)"
+    );
     for (i, &v) in approx.iter().enumerate() {
         assert!(v.is_finite(), "ordered approx[{i}] = {v} must be finite");
         assert!(v.abs() < 1e3, "ordered approx[{i}] = {v} out of sane range");
     }
     // The boosting_type pin is explicit (never auto): Ordered != Plain.
     assert_ne!(EBoostingType::Ordered, EBoostingType::Plain);
-    assert_eq!(EBoostingType::default(), EBoostingType::Plain, "CPU default is Plain");
+    assert_eq!(
+        EBoostingType::default(),
+        EBoostingType::Plain,
+        "CPU default is Plain"
+    );
 }

@@ -20,7 +20,12 @@
 //!
 //! RED until Task 4 lands `EvalMetric::Msle` — the variant does not exist yet, so
 //! this file will not compile. That RED state is the Task-1 acceptance signal.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -40,10 +45,9 @@ fn fixture(rel: &str) -> PathBuf {
 /// additive `target_shift` the fixture recorded.
 fn load_positive_y() -> Vec<f64> {
     let y = load_f64_vec(&fixture("inputs/numeric_tiny/y.npy")).unwrap();
-    let cfg: Value = serde_json::from_str(
-        &std::fs::read_to_string(fixture("msle_metric/config.json")).unwrap(),
-    )
-    .unwrap();
+    let cfg: Value =
+        serde_json::from_str(&std::fs::read_to_string(fixture("msle_metric/config.json")).unwrap())
+            .unwrap();
     let shift = cfg["target_shift"].as_f64().unwrap();
     y.into_iter().map(|v| v + shift).collect()
 }
@@ -55,7 +59,11 @@ fn msle_metric_per_iteration_matches_upstream() {
 
     // Per-iteration RAW staged approx (flat: iter0 [n_rows], iter1 [n_rows], ...).
     let staged = load_f64_vec(&fixture("msle_metric/staged.npy")).unwrap();
-    assert_eq!(staged.len() % n_rows, 0, "staged length must be a multiple of n_rows");
+    assert_eq!(
+        staged.len() % n_rows,
+        0,
+        "staged length must be a multiple of n_rows"
+    );
     let n_iters = staged.len() / n_rows;
 
     // Upstream per-iteration MSLE eval history.

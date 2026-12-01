@@ -33,7 +33,12 @@
 //! `Loss::{Poisson,Tweedie,Mape}` variants do not exist yet, so this file will not
 //! compile against the current `cb_compute::Loss`. That RED state is the Task-1
 //! acceptance signal.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -146,10 +151,18 @@ fn check_train_stages(loss: Loss, leaf_method: LeafMethod, scenario: &str) -> (M
     let (model, staged) = train_scenario(loss, leaf_method, scenario);
     let model_json = load_model_json(&fixture(&format!("{scenario}/model.json"))).unwrap();
 
-    compare_stage(Stage::Splits, &model_json.split_borders(), &model.split_borders())
-        .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
-    compare_stage(Stage::LeafValues, &model_json.leaf_values(), &model.leaf_values())
-        .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
+    compare_stage(
+        Stage::Splits,
+        &model_json.split_borders(),
+        &model.split_borders(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: splits diverged: {e:?}"));
+    compare_stage(
+        Stage::LeafValues,
+        &model_json.leaf_values(),
+        &model.leaf_values(),
+    )
+    .unwrap_or_else(|e| panic!("{scenario}: leaf values diverged: {e:?}"));
 
     let expected_staged = load_f64_vec(&fixture(&format!("{scenario}/staged.npy"))).unwrap();
     compare_stage(Stage::StagedApprox, &expected_staged, &staged)
@@ -182,8 +195,13 @@ fn wave2_oracle_poisson() {
 #[test]
 fn wave2_oracle_tweedie() {
     // Tweedie{variance_power=1.5}: Newton; exp lives INSIDE the der (raw approx).
-    let (_model, staged) =
-        check_train_stages(Loss::Tweedie { variance_power: 1.5 }, LeafMethod::Newton, "tweedie");
+    let (_model, staged) = check_train_stages(
+        Loss::Tweedie {
+            variance_power: 1.5,
+        },
+        LeafMethod::Newton,
+        "tweedie",
+    );
 
     // Predictions are RAW (no Exponent — A4): the final raw approx IS the
     // prediction. Compare against the fixture's RawFormulaVal predictions.

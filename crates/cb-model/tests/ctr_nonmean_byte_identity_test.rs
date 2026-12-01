@@ -21,7 +21,12 @@
 //! No later task may regenerate `ctr_nonmean_byte_identity/`. The capture fn is
 //! `#[ignore]`d precisely so a routine `cargo test` can never rewrite the bytes
 //! the gate compares against.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -107,9 +112,9 @@ fn hand_constructed_model() -> CbModel {
 
     CbModel::new(
         vec![
-                tree_for(ECtrType::Borders, 0.25, [-0.1, 0.2]),
-                tree_for(ECtrType::Counter, 0.5, [0.05, -0.15]),
-            ],
+            tree_for(ECtrType::Borders, 0.25, [-0.1, 0.2]),
+            tree_for(ECtrType::Counter, 0.5, [0.05, -0.15]),
+        ],
         0.125,
         Vec::new(),
     )

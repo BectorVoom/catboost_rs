@@ -9,7 +9,13 @@
 //! Observed the anti-false-pass way: a counting wrapper around the real `GpuBackend`
 //! records one `grow_tree_on_device` `Some` per iteration, so a silent CPU fallback
 //! records zero. The ≤1e-5 numerical consequence is `device_exact_leaf_fit_test`'s job.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_train::{BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
@@ -26,7 +32,6 @@ fn fixture() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>) {
     let target: Vec<f64> = (0..n).map(|i| if i <= 15 { 1.0 } else { -1.0 }).collect();
     (vec![f0, f1], vec![borders0, borders1], target)
 }
-
 
 /// A device-eligible config requesting the EXACT order-statistic leaf over `loss`.\n/// Everything else is the covered regime: Plain / fold-1 / no sampling / bias 0.
 fn exact_params(loss: Loss) -> BoostParams {
@@ -72,7 +77,6 @@ fn exact_params(loss: Loss) -> BoostParams {
         extra: Default::default(),
     }
 }
-
 
 #[cfg(any(feature = "rocm", feature = "cuda"))]
 mod device {
@@ -124,8 +128,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -136,7 +151,9 @@ mod device {
             sample: &[f64],
             family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -148,17 +165,22 @@ mod device {
         }
     }
 
-
     /// Train an Exact-leaf fit over `loss` and return how many trees the DEVICE grew.
     pub fn device_grows(loss: Loss, label: &str) -> usize {
         let (columns, borders, target) = fixture();
         let params = exact_params(loss);
         let w = vec![1.0_f64; target.len()];
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &columns, &borders, &target, &w, &params, None)
             .unwrap_or_else(|e| panic!("[{label}] exact-leaf train failed: {e:?}"));
         let grown = gpu.grown.load(Ordering::Relaxed);
-        println!("[{label}] exact-leaf fit device grows: {grown}/{}", params.iterations);
+        println!(
+            "[{label}] exact-leaf fit device grows: {grown}/{}",
+            params.iterations
+        );
         grown
     }
 
@@ -173,7 +195,10 @@ mod device {
         let mut params = exact_params(loss);
         params.leaf_method = leaf_method;
         let w = vec![1.0_f64; target.len()];
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &columns, &borders, &target, &w, &params, None)
             .unwrap_or_else(|e| panic!("[{label}] train failed: {e:?}"));
         let grown = gpu.grown.load(Ordering::Relaxed);
@@ -207,7 +232,10 @@ fn exact_leaf_mae_commits_to_device() {
 fn exact_leaf_quantile_commits_to_device() {
     #[cfg(any(feature = "rocm", feature = "cuda"))]
     {
-        let loss = Loss::Quantile { alpha: 0.7, delta: 1e-6 };
+        let loss = Loss::Quantile {
+            alpha: 0.7,
+            delta: 1e-6,
+        };
         let grown = device::device_grows(loss, "exact-quantile07");
         assert_eq!(
             grown,
@@ -243,8 +271,16 @@ fn exact_leaf_logcosh_cannot_reach_the_device_at_all() {
         let (columns, borders, target) = fixture();
         let params = exact_params(Loss::LogCosh);
         let w = vec![1.0_f64; target.len()];
-        let err = train(&GpuBackend::default(), &columns, &borders, &target, &w, &params, None)
-            .expect_err("LogCosh has no GPU derivative kernel; the fit must refuse");
+        let err = train(
+            &GpuBackend::default(),
+            &columns,
+            &borders,
+            &target,
+            &w,
+            &params,
+            None,
+        )
+        .expect_err("LogCosh has no GPU derivative kernel; the fit must refuse");
         let msg = format!("{err}");
         assert!(
             msg.contains("LogCosh"),

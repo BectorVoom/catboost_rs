@@ -11,12 +11,16 @@
 //!    cross-product, which was excluded when this file was written and is now COVERED
 //!    (FPP-12/FPP-13). Kept here as a composition guard: relaxing that cross-product must
 //!    not disturb the two exclusions above.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
-use cb_train::{
-    BoostParams, EBootstrapType, EBoostingType, EGrowPolicy, EOverfittingDetectorType,
-};
+use cb_train::{BoostParams, EBoostingType, EBootstrapType, EGrowPolicy, EOverfittingDetectorType};
 
 /// The `ctr_device_mixed` config, parameterized for the composition cases.
 fn base_params() -> BoostParams {
@@ -67,8 +71,8 @@ fn base_params() -> BoostParams {
 mod device {
     // Atomics, not `Cell`: `cb_train::train` requires `R: Runtime + Sync` so the
     // fit can run inside a `thread_count`-sized rayon pool.
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::base_params;
     use cb_backend::GpuBackend;
@@ -126,8 +130,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -136,9 +151,11 @@ mod device {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -155,8 +172,10 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let cat: Array1<i32> = read_npy(fixture("X_cat.npy")).expect("X_cat.npy");
-        let cat_columns =
-            vec![cat.iter().map(|&c| stringify_int_category(i64::from(c))).collect()];
+        let cat_columns = vec![cat
+            .iter()
+            .map(|&c| stringify_int_category(i64::from(c)))
+            .collect()];
         let target = load_f64_vec(&fixture("y.npy")).unwrap();
         (columns, cat_columns, target)
     }
@@ -174,9 +193,21 @@ mod device {
             boosting_type: cb_train::EBoostingType::Ordered,
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
-        train_cat(&gpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-            .expect("ordered+ctr CPU fit must succeed");
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
+        train_cat(
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .expect("ordered+ctr CPU fit must succeed");
         assert_eq!(
             gpu.grown.load(Ordering::Relaxed),
             0,
@@ -192,9 +223,19 @@ mod device {
         let expected = load_f64_vec(&fixture("predictions_weighted.npy")).unwrap();
         assert!(weights.iter().any(|&w| (w - 1.0).abs() > 1e-12));
         let params = base_params();
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         let (trained, baked) = train_cat(
-            &gpu, &columns, &borders, &cat_columns, &target, &weights, &params, None,
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &weights,
+            &params,
+            None,
         )
         .expect("weighted+ctr device fit must succeed");
         assert_eq!(
@@ -214,7 +255,10 @@ mod device {
                 "obj {i}: weighted×CTR device pred {a} vs upstream {e} (|Δ|={abs:.3e})"
             );
         }
-        println!("[weighted×ctr] device grows = {}, max |Δpred| = {max_abs:.3e}", gpu.grown.load(Ordering::Relaxed));
+        println!(
+            "[weighted×ctr] device grows = {}, max |Δpred| = {max_abs:.3e}",
+            gpu.grown.load(Ordering::Relaxed)
+        );
     }
 
     /// GDC-19.3: an exclusion untouched by this phase is STILL excluded.
@@ -235,7 +279,10 @@ mod device {
             fold_len_multiplier: cb_train::fold_len_multiplier_default(),
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &[f0], &[borders0], &target, &[], &params, None)
             .expect("depthwise+bayesian fit must succeed");
         // FPP-13 (T11): this assertion is INVERTED. Depthwise × Bayesian used to decline
@@ -280,7 +327,11 @@ fn depthwise_plus_bayesian_bootstrap_commits() {
     device::depthwise_plus_bayesian_commits();
     #[cfg(not(any(feature = "rocm", feature = "cuda")))]
     {
-        let _ = (base_params(), EGrowPolicy::Depthwise, EBootstrapType::Bayesian);
+        let _ = (
+            base_params(),
+            EGrowPolicy::Depthwise,
+            EBootstrapType::Bayesian,
+        );
         eprintln!("SKIP depthwise_plus_bayesian_bootstrap_still_declines: needs rocm/cuda");
     }
 }

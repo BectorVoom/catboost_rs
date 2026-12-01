@@ -181,15 +181,17 @@ pub(crate) fn launch_der_binary_into(
             unsafe { ArrayArg::from_raw_parts(target_handle, n) },
             unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
         ),
-        DerBinaryKernel::LoglossGradient => logloss_gradient_kernel::launch::<f64, SelectedRuntime>(
-            client,
-            count,
-            dim,
-            SCALAR_LINE,
-            unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
-            unsafe { ArrayArg::from_raw_parts(target_handle, n) },
-            unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-        ),
+        DerBinaryKernel::LoglossGradient => {
+            logloss_gradient_kernel::launch::<f64, SelectedRuntime>(
+                client,
+                count,
+                dim,
+                SCALAR_LINE,
+                unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
+                unsafe { ArrayArg::from_raw_parts(target_handle, n) },
+                unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+            )
+        }
     }
 
     Ok(out_handle)
@@ -254,15 +256,17 @@ pub(crate) fn launch_der_binary_resident(
                 unsafe { ArrayArg::from_raw_parts(target_h, n) },
                 unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
             ),
-            DerBinaryKernel::LoglossGradient => logloss_gradient_kernel::launch::<f64, SelectedRuntime>(
-                client,
-                count,
-                dim,
-                SCALAR_LINE,
-                unsafe { ArrayArg::from_raw_parts(approx_h, n) },
-                unsafe { ArrayArg::from_raw_parts(target_h, n) },
-                unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-            ),
+            DerBinaryKernel::LoglossGradient => {
+                logloss_gradient_kernel::launch::<f64, SelectedRuntime>(
+                    client,
+                    count,
+                    dim,
+                    SCALAR_LINE,
+                    unsafe { ArrayArg::from_raw_parts(approx_h, n) },
+                    unsafe { ArrayArg::from_raw_parts(target_h, n) },
+                    unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+                )
+            }
         }
         Ok(out_handle)
     }
@@ -557,7 +561,9 @@ pub enum DerParamKernel {
 /// kernel's required params) surfaces a typed [`CbError::Degenerate`], never a panic.
 fn param_pair(params: &[f64], who: &str) -> CbResult<(f64, f64)> {
     let p0 = params.first().copied().ok_or_else(|| {
-        CbError::Degenerate(format!("{who}: missing parameter 0 (param slice was empty)"))
+        CbError::Degenerate(format!(
+            "{who}: missing parameter 0 (param slice was empty)"
+        ))
     })?;
     let p1 = params.get(1).copied().ok_or_else(|| {
         CbError::Degenerate(format!(

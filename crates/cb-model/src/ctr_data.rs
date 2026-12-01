@@ -116,7 +116,10 @@ impl ECtrType {
     /// rather than integer counts.
     #[must_use]
     pub fn is_mean(self) -> bool {
-        matches!(self, Self::BinarizedTargetMeanValue | Self::FloatTargetMeanValue)
+        matches!(
+            self,
+            Self::BinarizedTargetMeanValue | Self::FloatTargetMeanValue
+        )
     }
 
     /// Whether this type uses the shared `CounterDenominator` (Counter /
@@ -583,9 +586,9 @@ pub fn decode_ctr_model_parts(tail: &[u8]) -> Result<CtrData, ModelError> {
 fn decode_one_ctr_value_table(
     vt: &TCtrValueTable<'_>,
 ) -> Result<(String, CtrValueTable), ModelError> {
-    let base = vt.ModelCtrBase().ok_or_else(|| {
-        ModelError::Deserialize("TCtrValueTable missing ModelCtrBase".to_owned())
-    })?;
+    let base = vt
+        .ModelCtrBase()
+        .ok_or_else(|| ModelError::Deserialize("TCtrValueTable missing ModelCtrBase".to_owned()))?;
     // The generated `ECtrType` here is the transparent `ECtrType(pub i8)` tuple
     // from `ctr_data_generated` (a SEPARATE self-contained schema module from
     // `model_generated`'s copy) — convert via `.0` (MINOR-1).
@@ -788,8 +791,7 @@ fn decode_index_hash_raw(vt: &TCtrValueTable<'_>) -> Result<Vec<u64>, ModelError
     }
     if filled.iter().any(|&f| !f) {
         return Err(ModelError::Deserialize(
-            "IndexHashRaw bucket indices are not exactly 0..bucket_count (gap detected)"
-                .to_owned(),
+            "IndexHashRaw bucket indices are not exactly 0..bucket_count (gap detected)".to_owned(),
         ));
     }
     Ok(hashes)
@@ -868,7 +870,9 @@ fn parse_ctr_base_key(key: &str) -> Result<(ECtrType, Vec<i32>), ModelError> {
         ModelError::Serialize(format!("ctr_data key {key:?} missing ':proj=' segment"))
     })?;
     let type_i8: i8 = type_str.parse().map_err(|_| {
-        ModelError::Serialize(format!("ctr_data key {key:?} has non-i8 ctr_type {type_str:?}"))
+        ModelError::Serialize(format!(
+            "ctr_data key {key:?} has non-i8 ctr_type {type_str:?}"
+        ))
     })?;
     let ctr_type = ECtrType::from_i8(type_i8)?;
     let cat_features = if proj_str.is_empty() {
@@ -919,9 +923,8 @@ fn build_tctr_value_table<'a>(
                 "CTR bucket hash equals the empty-slot marker 0xFFFF_FFFF_FFFF_FFFF".to_owned(),
             ));
         }
-        let idx = u32::try_from(i).map_err(|_| {
-            ModelError::Serialize("CTR bucket index exceeds u32 range".to_owned())
-        })?;
+        let idx = u32::try_from(i)
+            .map_err(|_| ModelError::Serialize("CTR bucket index exceeds u32 range".to_owned()))?;
         index_hash_raw.extend_from_slice(&hash.to_le_bytes());
         index_hash_raw.extend_from_slice(&idx.to_le_bytes());
     }
@@ -957,9 +960,7 @@ fn build_tctr_value_table<'a>(
         } else {
             table.target_classes_count
         };
-        ctr_blob = Vec::with_capacity(
-            table.hashes.len().saturating_mul(width).saturating_mul(4),
-        );
+        ctr_blob = Vec::with_capacity(table.hashes.len().saturating_mul(width).saturating_mul(4));
         for counts in &table.int_counts {
             if counts.len() != width {
                 return Err(ModelError::Serialize(format!(
@@ -968,8 +969,9 @@ fn build_tctr_value_table<'a>(
                 )));
             }
             for &c in counts {
-                let v = i32::try_from(c)
-                    .map_err(|_| ModelError::Serialize(format!("CTR count {c} exceeds i32 range")))?;
+                let v = i32::try_from(c).map_err(|_| {
+                    ModelError::Serialize(format!("CTR count {c} exceeds i32 range"))
+                })?;
                 ctr_blob.extend_from_slice(&v.to_le_bytes());
             }
         }
@@ -995,12 +997,10 @@ fn build_tctr_value_table<'a>(
     );
     let ihr_vec = fbb.create_vector(&index_hash_raw);
     let blob_vec = fbb.create_vector(&ctr_blob);
-    let target_classes_count = i32::try_from(table.target_classes_count).map_err(|_| {
-        ModelError::Serialize("TargetClassesCount exceeds i32 range".to_owned())
-    })?;
-    let counter_denominator = i32::try_from(table.counter_denominator).map_err(|_| {
-        ModelError::Serialize("CounterDenominator exceeds i32 range".to_owned())
-    })?;
+    let target_classes_count = i32::try_from(table.target_classes_count)
+        .map_err(|_| ModelError::Serialize("TargetClassesCount exceeds i32 range".to_owned()))?;
+    let counter_denominator = i32::try_from(table.counter_denominator)
+        .map_err(|_| ModelError::Serialize("CounterDenominator exceeds i32 range".to_owned()))?;
     Ok(TCtrValueTable::create(
         fbb,
         &TCtrValueTableArgs {
@@ -1024,9 +1024,8 @@ fn build_tctr_value_table<'a>(
 /// on any per-table rejection [`build_tctr_value_table`] surfaces (mean table,
 /// marker hash, width mismatch, or an `i32`-overflowing count / index / field).
 pub fn encode_ctr_model_parts(ctr_data: &CtrData) -> Result<Vec<u8>, ModelError> {
-    let count = u32::try_from(ctr_data.tables.len()).map_err(|_| {
-        ModelError::Serialize("ctr_data table count exceeds u32 range".to_owned())
-    })?;
+    let count = u32::try_from(ctr_data.tables.len())
+        .map_err(|_| ModelError::Serialize("ctr_data table count exceeds u32 range".to_owned()))?;
     let mut out = Vec::new();
     out.extend_from_slice(&count.to_le_bytes());
     for (key, table) in &ctr_data.tables {
@@ -1078,9 +1077,10 @@ impl<'a> BlobReader<'a> {
     }
 
     fn take(&mut self, n: usize) -> Result<&'a [u8], ModelError> {
-        let end = self.pos.checked_add(n).ok_or_else(|| {
-            ModelError::Deserialize("ctr_data blob length overflow".to_owned())
-        })?;
+        let end = self
+            .pos
+            .checked_add(n)
+            .ok_or_else(|| ModelError::Deserialize("ctr_data blob length overflow".to_owned()))?;
         let slice = self.buf.get(self.pos..end).ok_or_else(|| {
             ModelError::Deserialize(format!(
                 "ctr_data blob truncated: need {n} bytes at {} of {}",
@@ -1105,33 +1105,33 @@ impl<'a> BlobReader<'a> {
 
     fn u32(&mut self) -> Result<u32, ModelError> {
         let b = self.take(4)?;
-        let arr: [u8; 4] = b.try_into().map_err(|_| {
-            ModelError::Deserialize("ctr_data u32 read failed".to_owned())
-        })?;
+        let arr: [u8; 4] = b
+            .try_into()
+            .map_err(|_| ModelError::Deserialize("ctr_data u32 read failed".to_owned()))?;
         Ok(u32::from_le_bytes(arr))
     }
 
     fn i64(&mut self) -> Result<i64, ModelError> {
         let b = self.take(8)?;
-        let arr: [u8; 8] = b.try_into().map_err(|_| {
-            ModelError::Deserialize("ctr_data i64 read failed".to_owned())
-        })?;
+        let arr: [u8; 8] = b
+            .try_into()
+            .map_err(|_| ModelError::Deserialize("ctr_data i64 read failed".to_owned()))?;
         Ok(i64::from_le_bytes(arr))
     }
 
     fn u64(&mut self) -> Result<u64, ModelError> {
         let b = self.take(8)?;
-        let arr: [u8; 8] = b.try_into().map_err(|_| {
-            ModelError::Deserialize("ctr_data u64 read failed".to_owned())
-        })?;
+        let arr: [u8; 8] = b
+            .try_into()
+            .map_err(|_| ModelError::Deserialize("ctr_data u64 read failed".to_owned()))?;
         Ok(u64::from_le_bytes(arr))
     }
 
     fn f32(&mut self) -> Result<f32, ModelError> {
         let b = self.take(4)?;
-        let arr: [u8; 4] = b.try_into().map_err(|_| {
-            ModelError::Deserialize("ctr_data f32 read failed".to_owned())
-        })?;
+        let arr: [u8; 4] = b
+            .try_into()
+            .map_err(|_| ModelError::Deserialize("ctr_data f32 read failed".to_owned()))?;
         Ok(f32::from_le_bytes(arr))
     }
 }

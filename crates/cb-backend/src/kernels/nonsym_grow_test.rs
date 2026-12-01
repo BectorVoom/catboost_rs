@@ -87,7 +87,10 @@ fn host_best(
     let der_all: Vec<f64> = docs.iter().map(|&i| der1[i]).collect();
     let w_all: Vec<f64> = docs.iter().map(|&i| weight[i]).collect();
     let baseline = host_score(
-        &[LeafStats { sum_weighted_delta: sum_f64(&der_all), sum_weight: sum_f64(&w_all) }],
+        &[LeafStats {
+            sum_weighted_delta: sum_f64(&der_all),
+            sum_weight: sum_f64(&w_all),
+        }],
         scaled_l2,
         score_fn,
     );
@@ -110,8 +113,14 @@ fn host_best(
                 }
             }
             let leaves = [
-                LeafStats { sum_weighted_delta: sum_f64(&ld), sum_weight: sum_f64(&lw) },
-                LeafStats { sum_weighted_delta: sum_f64(&rd), sum_weight: sum_f64(&rw) },
+                LeafStats {
+                    sum_weighted_delta: sum_f64(&ld),
+                    sum_weight: sum_f64(&lw),
+                },
+                LeafStats {
+                    sum_weighted_delta: sum_f64(&rd),
+                    sum_weight: sum_f64(&rw),
+                },
             ];
             let score = host_score(&leaves, scaled_l2, score_fn);
             if score > best_score {
@@ -134,11 +143,22 @@ fn host_best(
             left.push(obj);
         }
     }
-    Some(HostBest { feature, bin, gain, left, right })
+    Some(HostBest {
+        feature,
+        bin,
+        gain,
+        left,
+        right,
+    })
 }
 
 enum RefNode {
-    Interior { feature: u32, bin: u32, left: usize, right: usize },
+    Interior {
+        feature: u32,
+        bin: u32,
+        left: usize,
+        right: usize,
+    },
     Leaf,
 }
 
@@ -175,7 +195,13 @@ fn cpu_leaf_wise(
         id
     };
 
-    let root = new_node(&mut nodes, &mut node_docs, &mut node_depth, (0..n).collect(), 0);
+    let root = new_node(
+        &mut nodes,
+        &mut node_docs,
+        &mut node_depth,
+        (0..n).collect(),
+        0,
+    );
     let mut leaf_owner: Vec<usize> = vec![root; n];
 
     let mut do_split = |nodes: &mut Vec<RefNode>,
@@ -188,7 +214,12 @@ fn cpu_leaf_wise(
         let depth = node_depth[id] + 1;
         let left = new_node(nodes, node_docs, node_depth, bs.left.clone(), depth);
         let right = new_node(nodes, node_docs, node_depth, bs.right.clone(), depth);
-        nodes[id] = RefNode::Interior { feature: bs.feature, bin: bs.bin, left, right };
+        nodes[id] = RefNode::Interior {
+            feature: bs.feature,
+            bin: bs.bin,
+            left,
+            right,
+        };
         for &obj in &bs.left {
             leaf_owner[obj] = left;
         }
@@ -206,11 +237,24 @@ fn cpu_leaf_wise(
                 for &leaf in &current_level {
                     let docs = node_docs[leaf].clone();
                     if let Some(bs) = host_best(
-                        &docs, der1, weight, cindex, n, n_bins, n_features, min_data_in_leaf,
-                        scaled_l2, score_fn,
+                        &docs,
+                        der1,
+                        weight,
+                        cindex,
+                        n,
+                        n_bins,
+                        n_features,
+                        min_data_in_leaf,
+                        scaled_l2,
+                        score_fn,
                     ) {
                         let (l, r) = do_split(
-                            &mut nodes, &mut node_docs, &mut node_depth, &mut leaf_owner, leaf, &bs,
+                            &mut nodes,
+                            &mut node_docs,
+                            &mut node_depth,
+                            &mut leaf_owner,
+                            leaf,
+                            &bs,
                         );
                         next_level.push(l);
                         next_level.push(r);
@@ -239,7 +283,11 @@ fn cpu_leaf_wise(
             impl Eq for QItem {}
             impl Ord for QItem {
                 fn cmp(&self, other: &Self) -> Ordering {
-                    match self.gain.partial_cmp(&other.gain).unwrap_or(Ordering::Equal) {
+                    match self
+                        .gain
+                        .partial_cmp(&other.gain)
+                        .unwrap_or(Ordering::Equal)
+                    {
                         Ordering::Equal => other.seq.cmp(&self.seq),
                         ord => ord,
                     }
@@ -259,10 +307,23 @@ fn cpu_leaf_wise(
                     if node_depth[node] < max_depth {
                         let docs = node_docs[node].clone();
                         if let Some(bs) = host_best(
-                            &docs, der1, weight, cindex, n, n_bins, n_features, min_data_in_leaf,
-                            scaled_l2, score_fn,
+                            &docs,
+                            der1,
+                            weight,
+                            cindex,
+                            n,
+                            n_bins,
+                            n_features,
+                            min_data_in_leaf,
+                            scaled_l2,
+                            score_fn,
                         ) {
-                            heap.push(QItem { gain: bs.gain, seq, node, best: bs });
+                            heap.push(QItem {
+                                gain: bs.gain,
+                                seq,
+                                node,
+                                best: bs,
+                            });
                             seq += 1;
                         }
                     }
@@ -274,7 +335,11 @@ fn cpu_leaf_wise(
                     break;
                 }
                 let (l, r) = do_split(
-                    &mut nodes, &mut node_docs, &mut node_depth, &mut leaf_owner, item.node,
+                    &mut nodes,
+                    &mut node_docs,
+                    &mut node_depth,
+                    &mut leaf_owner,
+                    item.node,
                     &item.best,
                 );
                 leaf_count += 1;
@@ -294,7 +359,12 @@ fn cpu_leaf_wise(
     let mut next_leaf_id = 0u32;
     for (id, node) in nodes.iter().enumerate() {
         match node {
-            RefNode::Interior { feature, bin, left, right } => {
+            RefNode::Interior {
+                feature,
+                bin,
+                left,
+                right,
+            } => {
                 splits.push((*feature, *bin, false));
                 node_id_to_leaf_id[id] = u32::MAX;
                 step_nodes.push((
@@ -315,10 +385,18 @@ fn cpu_leaf_wise(
             }
         }
     }
-    let leaf_of: Vec<u32> =
-        leaf_owner.iter().map(|&node| node_to_leaf[node].unwrap_or(0)).collect();
+    let leaf_of: Vec<u32> = leaf_owner
+        .iter()
+        .map(|&node| node_to_leaf[node].unwrap_or(0))
+        .collect();
 
-    CpuTree { splits, step_nodes, node_id_to_leaf_id, leaf_values, leaf_of }
+    CpuTree {
+        splits,
+        step_nodes,
+        node_id_to_leaf_id,
+        leaf_values,
+        leaf_of,
+    }
 }
 
 /// Build a clear-gain-margin fixture (feature 0 aligned with the der1 ramp) — the SAME
@@ -359,14 +437,36 @@ fn assert_matches(policy: NonsymPolicy, score_fn: u32, label: &str) {
 
         // Unsampled: the score channels ARE the leaf channels (D-04 byte-unchanged).
         let dev = grow_nonsym_tree(
-            policy, &der1, &weight, &der1, &weight, &cindex, n, n_bins, n_features, max_depth,
-            max_leaves, min_data_in_leaf, scaled_l2, score_fn,
+            policy,
+            &der1,
+            &weight,
+            &der1,
+            &weight,
+            &cindex,
+            n,
+            n_bins,
+            n_features,
+            max_depth,
+            max_leaves,
+            min_data_in_leaf,
+            scaled_l2,
+            score_fn,
         )
         .expect("device non-sym grow must succeed on the clear-margin fixture");
 
         let cpu = cpu_leaf_wise(
-            policy, &der1, &weight, &cindex, n, n_bins, n_features, max_depth, max_leaves,
-            min_data_in_leaf, scaled_l2, score_fn,
+            policy,
+            &der1,
+            &weight,
+            &cindex,
+            n,
+            n_bins,
+            n_features,
+            max_depth,
+            max_leaves,
+            min_data_in_leaf,
+            scaled_l2,
+            score_fn,
         );
 
         // (A) STRUCTURE — integer-exact.
@@ -466,7 +566,11 @@ fn assert_session_weighted_matches(policy: NonsymPolicy, score_fn: u32, label: &
 
     // The CPU reference consumes the WEIGHTED der — exactly what the session arm
     // now feeds `grow_nonsym_tree` (`host_weighted_der1`).
-    let weighted: Vec<f64> = der1.iter().zip(weight.iter()).map(|(&d, &w)| d * w).collect();
+    let weighted: Vec<f64> = der1
+        .iter()
+        .zip(weight.iter())
+        .map(|(&d, &w)| d * w)
+        .collect();
     let cpu = cpu_leaf_wise(
         policy,
         &weighted,
@@ -501,7 +605,11 @@ fn assert_session_weighted_matches(policy: NonsymPolicy, score_fn: u32, label: &
 
 #[test]
 fn depthwise_weighted_matches_cpu_leaf_wise_l2() {
-    assert_session_weighted_matches(NonsymPolicy::Depthwise, SCORE_FN_L2, "depthwise-weighted-l2");
+    assert_session_weighted_matches(
+        NonsymPolicy::Depthwise,
+        SCORE_FN_L2,
+        "depthwise-weighted-l2",
+    );
 }
 
 #[test]
@@ -515,7 +623,11 @@ fn depthwise_weighted_matches_cpu_leaf_wise_cosine() {
 
 #[test]
 fn lossguide_weighted_matches_cpu_leaf_wise_l2() {
-    assert_session_weighted_matches(NonsymPolicy::Lossguide, SCORE_FN_L2, "lossguide-weighted-l2");
+    assert_session_weighted_matches(
+        NonsymPolicy::Lossguide,
+        SCORE_FN_L2,
+        "lossguide-weighted-l2",
+    );
 }
 
 #[test]
@@ -587,33 +699,79 @@ fn assert_sampled_matches(policy: NonsymPolicy, score_fn: u32, label: &str) {
             _ => 2.0,
         })
         .collect();
-    let score_der1: Vec<f64> = der1.iter().zip(sample.iter()).map(|(&d, &s)| d * s).collect();
-    let score_weight: Vec<f64> =
-        weight.iter().zip(sample.iter()).map(|(&w, &s)| w * s).collect();
+    let score_der1: Vec<f64> = der1
+        .iter()
+        .zip(sample.iter())
+        .map(|(&d, &s)| d * s)
+        .collect();
+    let score_weight: Vec<f64> = weight
+        .iter()
+        .zip(sample.iter())
+        .map(|(&w, &s)| w * s)
+        .collect();
 
     let sampled = grow_nonsym_tree(
-        policy, &der1, &weight, &score_der1, &score_weight, &cindex, n, n_bins, n_features,
-        max_depth, max_leaves, min_data_in_leaf, scaled_l2, score_fn,
+        policy,
+        &der1,
+        &weight,
+        &score_der1,
+        &score_weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        max_leaves,
+        min_data_in_leaf,
+        scaled_l2,
+        score_fn,
     )
     .expect("sampled non-sym grow must succeed");
 
     // (A) STRUCTURE is decided by the SAMPLED score channels.
     let all_sampled = grow_nonsym_tree(
-        policy, &score_der1, &score_weight, &score_der1, &score_weight, &cindex, n, n_bins,
-        n_features, max_depth, max_leaves, min_data_in_leaf, scaled_l2, score_fn,
+        policy,
+        &score_der1,
+        &score_weight,
+        &score_der1,
+        &score_weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        max_leaves,
+        min_data_in_leaf,
+        scaled_l2,
+        score_fn,
     )
     .expect("all-sampled non-sym grow must succeed");
     assert_eq!(
         sampled.splits, all_sampled.splits,
         "[{label}] the node splits must be decided by the SAMPLED score channels"
     );
-    assert_eq!(sampled.leaf_of, all_sampled.leaf_of, "[{label}] routing follows the sampled structure");
+    assert_eq!(
+        sampled.leaf_of, all_sampled.leaf_of,
+        "[{label}] routing follows the sampled structure"
+    );
 
     // …and (A) is only meaningful if the sampled structure DIFFERS from the unsampled one.
     // Otherwise a fixture where both coincide would pass (A) vacuously.
     let unsampled = grow_nonsym_tree(
-        policy, &der1, &weight, &der1, &weight, &cindex, n, n_bins, n_features, max_depth,
-        max_leaves, min_data_in_leaf, scaled_l2, score_fn,
+        policy,
+        &der1,
+        &weight,
+        &der1,
+        &weight,
+        &cindex,
+        n,
+        n_bins,
+        n_features,
+        max_depth,
+        max_leaves,
+        min_data_in_leaf,
+        scaled_l2,
+        score_fn,
     )
     .expect("unsampled non-sym grow must succeed");
     assert_ne!(
@@ -667,5 +825,9 @@ fn lossguide_matches_cpu_with_nontrivial_sample() {
     // Lossguide additionally orders its priority queue by the per-node GAIN, which is
     // computed from the score channels — so this arm exercises the sample's effect on
     // expansion ORDER, not just on each node's chosen split.
-    assert_sampled_matches(NonsymPolicy::Lossguide, SCORE_FN_COSINE, "lossguide-sampled-cosine");
+    assert_sampled_matches(
+        NonsymPolicy::Lossguide,
+        SCORE_FN_COSINE,
+        "lossguide-sampled-cosine",
+    );
 }

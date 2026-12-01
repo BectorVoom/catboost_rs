@@ -18,8 +18,8 @@ use cubecl::features::{AtomicUsage, Plane};
 use cubecl::prelude::*;
 
 use crate::kernels::{
-    block_reduce_atomic_kernel, block_reduce_fixedpoint_kernel, block_reduce_kernel, full_scan_into,
-    key_head_flag_kernel, reduce_by_key_kernel, segment_offset_scatter_kernel,
+    block_reduce_atomic_kernel, block_reduce_fixedpoint_kernel, block_reduce_kernel,
+    full_scan_into, key_head_flag_kernel, reduce_by_key_kernel, segment_offset_scatter_kernel,
     segmented_reduce_kernel, REDUCE_FIXEDPOINT_SCALE_F64,
 };
 
@@ -155,7 +155,9 @@ fn oracle_f64(input: &[f64], use_plane: bool) -> (f64, f64, f64, f64) {
 #[test]
 fn block_reduce_matches_cpu_sum_f32() {
     // Multiple-of-CUBE_DIM length (8 full cubes of 32) with a mix of signs/magnitudes.
-    let input: Vec<f32> = (0..256).map(|k| ((k % 17) as f32) - 8.0 + 0.25 * (k as f32)).collect();
+    let input: Vec<f32> = (0..256)
+        .map(|k| ((k % 17) as f32) - 8.0 + 0.25 * (k as f32))
+        .collect();
 
     let has_plane = device_has_plane();
     let mut max_abs = 0.0_f64;
@@ -222,7 +224,10 @@ fn block_reduce_edge_cases() {
         // baseline. `launch_block_reduce_f64(&[])` must return `Ok(vec![])` without
         // touching the device.
         let out = crate::gpu_runtime::launch_block_reduce_f64(&empty).unwrap();
-        assert!(out.is_empty(), "launch_block_reduce_f64(&[]) must return Ok(vec![])");
+        assert!(
+            out.is_empty(),
+            "launch_block_reduce_f64(&[]) must return Ok(vec![])"
+        );
     }
 
     // n = 1 -> sum equals the single element.
@@ -230,16 +235,24 @@ fn block_reduce_edge_cases() {
         let input = vec![42.5_f64];
         let (dev, base, abs, _rel) = oracle_f64(&input, false);
         println!("[reduce f64 n=1] device_sum={dev} baseline={base} abs_div={abs:.3e}");
-        assert!(abs <= F64_ABS_TOL_TIGHT, "n=1 reduce mismatch: abs={abs:.3e}");
+        assert!(
+            abs <= F64_ABS_TOL_TIGHT,
+            "n=1 reduce mismatch: abs={abs:.3e}"
+        );
         if has_plane {
             let (_d, _b, abs_p, _r) = oracle_f64(&input, true);
-            assert!(abs_p <= F64_ABS_TOL_TIGHT, "n=1 plane reduce mismatch: abs={abs_p:.3e}");
+            assert!(
+                abs_p <= F64_ABS_TOL_TIGHT,
+                "n=1 plane reduce mismatch: abs={abs_p:.3e}"
+            );
         }
     }
 
     // Large N (100_000) -> matches the CPU baseline within the reported tolerance.
     {
-        let input: Vec<f64> = (0..100_000).map(|k| ((k % 1000) as f64) * 1e-3 - 0.5).collect();
+        let input: Vec<f64> = (0..100_000)
+            .map(|k| ((k % 1000) as f64) * 1e-3 - 0.5)
+            .collect();
         let (dev, base, abs, rel) = oracle_f64(&input, false);
         println!("[reduce f64 N=100000] device_sum={dev} baseline={base} abs_div={abs:.3e} rel_div={rel:.3e}");
         assert!(
@@ -266,7 +279,9 @@ fn block_reduce_atomic_finalize_matches_cpu_sum_and_reports_variance() {
     // Multi-cube input (300 elements -> ~10 cubes at CUBE_DIM 32) so several cubes
     // race to fetch_add into the single accumulator — the setup that exposes any
     // cross-cube order non-determinism.
-    let input: Vec<f64> = (0..300).map(|k| ((k % 23) as f64) - 11.0 + 0.125 * (k as f64)).collect();
+    let input: Vec<f64> = (0..300)
+        .map(|k| ((k % 23) as f64) - 11.0 + 0.125 * (k as f64))
+        .collect();
     let baseline = cb_core::sum_f64(&input);
 
     // Run the atomic finalize repeatedly and collect the device sums.
@@ -352,7 +367,10 @@ fn block_reduce_atomic_finalize_matches_cpu_sum_and_reports_variance() {
 /// finalize — the headline deliverable of commit 4916c8e — on the in-env hardware,
 /// regardless of the advertised capability. Without this, the gated oracle takes the
 /// deterministic host-sum branch and the atomic kernel is never launched in-env.
-#[cfg_attr(not(feature = "rocm"), ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it")]
+#[cfg_attr(
+    not(feature = "rocm"),
+    ignore = "requires GPU channel-atomic-add; only the rocm backend is expected to have it"
+)]
 #[test]
 fn block_reduce_atomic_kernel_direct_matches_cpu_sum() {
     // Multi-cube input (300 elements -> ~10 cubes at CUBE_DIM 32) so several cubes
@@ -367,7 +385,9 @@ fn block_reduce_atomic_kernel_direct_matches_cpu_sum() {
     // defense-in-depth in case that attribute is ever removed.
     crate::gpu_runtime::skip_unless_channel_atomics!();
 
-    let input: Vec<f64> = (0..300).map(|k| ((k % 23) as f64) - 11.0 + 0.125 * (k as f64)).collect();
+    let input: Vec<f64> = (0..300)
+        .map(|k| ((k % 23) as f64) - 11.0 + 0.125 * (k as f64))
+        .collect();
     let baseline = cb_core::sum_f64(&input);
 
     let has_plane = device_has_plane();
@@ -390,7 +410,11 @@ fn block_reduce_atomic_kernel_direct_matches_cpu_sum() {
             min_sum = min_sum.min(sum);
             max_sum = max_sum.max(sum);
             let abs = (sum - baseline).abs();
-            let rel = if baseline.abs() > 0.0 { abs / baseline.abs() } else { abs };
+            let rel = if baseline.abs() > 0.0 {
+                abs / baseline.abs()
+            } else {
+                abs
+            };
             max_abs = max_abs.max(abs);
             max_rel = max_rel.max(rel);
         }
@@ -434,7 +458,11 @@ where
     segmented_reduce_kernel::launch::<F, crate::SelectedRuntime>(
         &client,
         CubeCount::Static(num_segments as u32, 1, 1),
-        CubeDim { x: crate::gpu_runtime::cube_dim() as u32, y: 1, z: 1 },
+        CubeDim {
+            x: crate::gpu_runtime::cube_dim() as u32,
+            y: 1,
+            z: 1,
+        },
         unsafe { ArrayArg::from_raw_parts(in_handle, input.len()) },
         unsafe { ArrayArg::from_raw_parts(off_handle, seg_offsets.len()) },
         unsafe { ArrayArg::from_raw_parts(out_handle.clone(), num_segments) },
@@ -479,7 +507,11 @@ where
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim { x: crate::gpu_runtime::cube_dim() as u32, y: 1, z: 1 };
+    let dim32 = CubeDim {
+        x: crate::gpu_runtime::cube_dim() as u32,
+        y: 1,
+        z: 1,
+    };
     let n_cubes = n.div_ceil(crate::gpu_runtime::cube_dim()).max(1);
 
     let keys_h = client.create(cubecl::bytes::Bytes::from_elems(keys.to_vec()));
@@ -501,8 +533,10 @@ where
 
     // Phase 3: scatter each head's position into `seg_offsets[seg_id]`. Init every slot
     // to `n` so the trailing slot `[num_segments]` is `n`; heads overwrite `[0..num_segments]`.
-    let seg_offsets_h =
-        client.create(cubecl::bytes::Bytes::from_elems(vec![n as u32; num_segments + 1]));
+    let seg_offsets_h = client.create(cubecl::bytes::Bytes::from_elems(vec![
+        n as u32;
+        num_segments + 1
+    ]));
     segment_offset_scatter_kernel::launch::<F, crate::SelectedRuntime>(
         &client,
         CubeCount::Static(n_cubes as u32, 1, 1),
@@ -572,7 +606,9 @@ fn segmented_reduce_matches_serial() {
         offsets.push(acc);
     }
     let n = acc as usize;
-    let input_f64: Vec<f64> = (0..n).map(|k| ((k % 19) as f64) - 9.0 + 0.125 * (k as f64)).collect();
+    let input_f64: Vec<f64> = (0..n)
+        .map(|k| ((k % 19) as f64) - 9.0 + 0.125 * (k as f64))
+        .collect();
     let input_f32: Vec<f32> = input_f64.iter().map(|&v| v as f32).collect();
     let expected = cpu_segmented_reduce(&input_f64, &offsets);
 
@@ -595,7 +631,10 @@ fn segmented_reduce_matches_serial() {
             "segmented-reduce f32 seg {s} diverged: dev={d} exp={e} abs={abs:.3e}"
         );
     }
-    println!("[segmented-reduce] {} segments, n={n} — f32+f64 match serial", seg_sizes.len());
+    println!(
+        "[segmented-reduce] {} segments, n={n} — f32+f64 match serial",
+        seg_sizes.len()
+    );
 }
 
 #[test]
@@ -606,7 +645,11 @@ fn reduce_by_key_matches_serial() {
         let values = vec![1.0_f64; 5];
         let (dk, ds) = run_reduce_by_key(&keys, &values);
         assert_eq!(dk, vec![7u32, 3], "behaviour example keys [a,b] mismatch");
-        assert_eq!(ds, vec![2.0_f64, 3.0], "behaviour example sums [2,3] mismatch");
+        assert_eq!(
+            ds,
+            vec![2.0_f64, 3.0],
+            "behaviour example sums [2,3] mismatch"
+        );
     }
 
     // Larger multi-run case with runs longer than CUBE_DIM and mixed magnitudes (f64+f32).
@@ -645,7 +688,10 @@ fn reduce_by_key_matches_serial() {
             "reduce-by-key f32 run {s} diverged: dev={d} exp={e} abs={abs:.3e}"
         );
     }
-    println!("[reduce-by-key] {} runs — f32+f64 keys+sums match serial", run_spec.len());
+    println!(
+        "[reduce-by-key] {} runs — f32+f64 keys+sums match serial",
+        run_spec.len()
+    );
 }
 
 // ===========================================================================
@@ -705,7 +751,11 @@ fn tree_reduce_into(
     block_reduce_kernel::launch::<f64, crate::SelectedRuntime>(
         client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim { x: crate::gpu_runtime::cube_dim() as u32, y: 1, z: 1 },
+        CubeDim {
+            x: crate::gpu_runtime::cube_dim() as u32,
+            y: 1,
+            z: 1,
+        },
         unsafe { ArrayArg::from_raw_parts(in_handle, n) },
         unsafe { ArrayArg::from_raw_parts(out.clone(), num_cubes) },
         false,
@@ -745,7 +795,10 @@ fn run_fixedpoint_reduce(input: &[f64]) -> (f64, ReduceFinalizeStrategy) {
     if !device_supports_u64_atomic_add() {
         // Documented capability downgrade (gfx1100 case): the deterministic host sum
         // stands in and the returned strategy says so — the harness asserts this.
-        return (run_host_sum_finalize(input), ReduceFinalizeStrategy::HostSum);
+        return (
+            run_host_sum_finalize(input),
+            ReduceFinalizeStrategy::HostSum,
+        );
     }
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
@@ -759,7 +812,11 @@ fn run_fixedpoint_reduce(input: &[f64]) -> (f64, ReduceFinalizeStrategy) {
     block_reduce_fixedpoint_kernel::launch::<f64, crate::SelectedRuntime>(
         &client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim { x: crate::gpu_runtime::cube_dim() as u32, y: 1, z: 1 },
+        CubeDim {
+            x: crate::gpu_runtime::cube_dim() as u32,
+            y: 1,
+            z: 1,
+        },
         unsafe { ArrayArg::from_raw_parts(in_handle, n) },
         unsafe { ArrayArg::from_raw_parts(acc_handle.clone(), 1) },
     );
@@ -797,7 +854,8 @@ fn assert_zero_spread<Fp>(
         match first_bits {
             None => first_bits = Some(bits),
             Some(b) => assert_eq!(
-                bits, b,
+                bits,
+                b,
                 "[{name}] run-to-run spread detected ({} vs {}) — a deterministic \
                  strategy must be byte-identical across launches (T-10-06)",
                 f64::from_bits(b),
@@ -807,7 +865,11 @@ fn assert_zero_spread<Fp>(
     }
     let sum = f64::from_bits(first_bits.unwrap());
     let abs = (sum - baseline).abs();
-    let rel = if baseline.abs() > 0.0 { abs / baseline.abs() } else { abs };
+    let rel = if baseline.abs() > 0.0 {
+        abs / baseline.abs()
+    } else {
+        abs
+    };
     assert!(
         rel <= F64_REL_TOL || abs <= F64_ABS_TOL_LARGE_N,
         "[{name}] diverged from baseline: sum={sum} baseline={baseline} abs={abs:.3e}"
@@ -822,7 +884,9 @@ fn assert_zero_spread<Fp>(
 fn reduce_finalize_strategies_are_deterministic_and_report_path() {
     // Multi-cube input (300 elements → ~10 cubes at CUBE_DIM 32) so the cross-cube
     // finalize (where any nondeterminism would live) is exercised by every strategy.
-    let input: Vec<f64> = (0..300).map(|k| ((k % 23) as f64) - 11.0 + 0.125 * (k as f64)).collect();
+    let input: Vec<f64> = (0..300)
+        .map(|k| ((k % 23) as f64) - 11.0 + 0.125 * (k as f64))
+        .collect();
     let baseline = cb_core::sum_f64(&input);
     let runs = 32;
 
@@ -833,7 +897,12 @@ fn reduce_finalize_strategies_are_deterministic_and_report_path() {
         "fixed-order-tree",
         runs,
         baseline,
-        || (run_fixed_order_tree_reduce(&input), ReduceFinalizeStrategy::FixedOrderTree),
+        || {
+            (
+                run_fixed_order_tree_reduce(&input),
+                ReduceFinalizeStrategy::FixedOrderTree,
+            )
+        },
         ReduceFinalizeStrategy::FixedOrderTree,
     );
 
@@ -842,7 +911,12 @@ fn reduce_finalize_strategies_are_deterministic_and_report_path() {
         "host-sum",
         runs,
         baseline,
-        || (run_host_sum_finalize(&input), ReduceFinalizeStrategy::HostSum),
+        || {
+            (
+                run_host_sum_finalize(&input),
+                ReduceFinalizeStrategy::HostSum,
+            )
+        },
         ReduceFinalizeStrategy::HostSum,
     );
 
@@ -855,7 +929,13 @@ fn reduce_finalize_strategies_are_deterministic_and_report_path() {
     } else {
         ReduceFinalizeStrategy::HostSum
     };
-    assert_zero_spread("fixed-point-atomic", runs, baseline, || run_fixedpoint_reduce(&input), expected_c);
+    assert_zero_spread(
+        "fixed-point-atomic",
+        runs,
+        baseline,
+        || run_fixedpoint_reduce(&input),
+        expected_c,
+    );
 
     println!(
         "[reduce finalize strategies] u64_atomic_advertised={u64_atomic} — all 3 strategies \

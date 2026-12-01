@@ -151,7 +151,10 @@ fn counter_vs_feature_freq_denominators_apply_distinctly() {
     let f_a = ctr_value_for_projection(&freq, "a", Prior::unit(0.0), 0.0, 1.0, 0);
     assert_abs_close(&[3.0 / 7.0], &[f_a], 1e-5).expect("feature_freq 'a'");
     // The two DIFFER (Pitfall 4): distinct denominators.
-    assert!((c_a - f_a).abs() > 1e-3, "Counter vs FeatureFreq must differ");
+    assert!(
+        (c_a - f_a).abs() > 1e-3,
+        "Counter vs FeatureFreq must differ"
+    );
 }
 
 #[test]
@@ -208,9 +211,11 @@ fn combined_projection_ctr_applies_on_folded_hash() {
 
     // The combined projection apply reproduces the bucket values ≤1e-5, keying on
     // the FOLDED hash (the projection members IN ORDER), not a single feature.
-    let v_ax = ctr_value_for_combined_projection(&table, &["a", "x"], Prior::unit(0.5), 0.0, 1.0, 0);
+    let v_ax =
+        ctr_value_for_combined_projection(&table, &["a", "x"], Prior::unit(0.5), 0.0, 1.0, 0);
     assert_abs_close(&[0.625], &[v_ax], 1e-5).expect("combined (a,x) CTR");
-    let v_by = ctr_value_for_combined_projection(&table, &["b", "y"], Prior::unit(0.5), 0.0, 1.0, 0);
+    let v_by =
+        ctr_value_for_combined_projection(&table, &["b", "y"], Prior::unit(0.5), 0.0, 1.0, 0);
     assert_abs_close(&[0.3], &[v_by], 1e-5).expect("combined (b,y) CTR");
 
     // A combination NOT present in the table -> not-found→empty Calc(0,0):
@@ -251,8 +256,19 @@ fn e11_baked(ctr_type: cb_train::ECtrType) -> cb_train::BakedCtrTable {
         .collect();
     let target_class: Vec<usize> = vec![1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1];
     let proj = cb_train::TProjection::from_features(&[0]);
-    cb_train::bake_ctr_table(&[col], &proj, &target_class, 2, 15, 0.5, 1.0, ctr_type, true, &[])
-        .expect("bake must succeed")
+    cb_train::bake_ctr_table(
+        &[col],
+        &proj,
+        &target_class,
+        2,
+        15,
+        0.5,
+        1.0,
+        ctr_type,
+        true,
+        &[],
+    )
+    .expect("bake must succeed")
 }
 
 #[test]
@@ -263,7 +279,10 @@ fn from_baked_carries_mean_tables_for_btmv() {
     let data = cb_model::CtrData::from_baked(&baked);
 
     let key = cb_model::ctr_base_key(cb_model::ECtrType::BinarizedTargetMeanValue, &[0]);
-    let table = data.tables.get(&key).expect("the BTMV table must be present");
+    let table = data
+        .tables
+        .get(&key)
+        .expect("the BTMV table must be present");
 
     assert_eq!(table.mean.len(), 3, "one (Sum, Count) pair per bucket");
     assert!(

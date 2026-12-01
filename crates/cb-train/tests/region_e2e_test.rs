@@ -13,14 +13,18 @@
 //! Lives under `tests/` (integration) so `cb_train` is the SAME external crate
 //! instance `cb_model` links — a src-mounted unit test would hit the dev-dep
 //! diamond (two `cb_train` versions). Mirrors `non_symmetric_grower_oracle_test.rs`.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_backend::CpuBackend;
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
 use cb_model::Model as CbModel;
-use cb_train::{
-    train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType, Split,
-};
+use cb_train::{train, BoostParams, EBootstrapType, EGrowPolicy, EOverfittingDetectorType, Split};
 
 /// The pinned, perfectly-separable fixture (matches `region_grow_test.rs`): `f0`
 /// separates the three gradient groups, RMSE der1 == `-target`.
@@ -101,10 +105,26 @@ fn region_grow_policy_trains_and_applies_to_the_frozen_reference() {
 
     // FROZEN structure: depth-2 path (2 levels), EXACTLY 3 leaves (d+1, NOT 2^d).
     let rt = &model.region_trees[0];
-    assert_eq!(rt.splits, vec![Split { feature: 0, border: 1.5 }, Split { feature: 0, border: 0.5 }]);
+    assert_eq!(
+        rt.splits,
+        vec![
+            Split {
+                feature: 0,
+                border: 1.5
+            },
+            Split {
+                feature: 0,
+                border: 0.5
+            }
+        ]
+    );
     assert_eq!(rt.directions, vec![false, true]);
     assert_eq!(rt.one_hot, vec![false, false]);
-    assert_eq!(rt.leaf_values.len(), rt.splits.len() + 1, "d+1 leaves, never 2^d");
+    assert_eq!(
+        rt.leaf_values.len(),
+        rt.splits.len() + 1,
+        "d+1 leaves, never 2^d"
+    );
     assert_eq!(rt.leaf_values.len(), 3);
 
     // Lift into the canonical model and apply.

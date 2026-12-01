@@ -29,13 +29,13 @@ use crate::ctr_data_generated::ncat_boost_fbs::{
     TModelCtrBaseArgs as TailModelCtrBaseArgs,
 };
 use crate::error::ModelError;
+use crate::model::ModelSplit;
 use crate::model_generated::ncat_boost_fbs::{
     root_as_tmodel_core, ECtrType as CoreECtrType, TCtrFeature, TCtrFeatureArgs,
     TFeatureCombination, TFeatureCombinationArgs, TFloatFeature, TFloatFeatureArgs, TModelCtr,
     TModelCtrArgs, TModelCtrBase, TModelCtrBaseArgs, TModelTrees, TModelTreesArgs, TOneHotFeature,
     TOneHotFeatureArgs,
 };
-use crate::model::ModelSplit;
 use crate::ECtrType;
 
 // ── Shared fixture-file helpers ──────────────────────────────────────────────
@@ -307,7 +307,10 @@ fn save_ctr_split(cats: &[usize], border: f64, scale: f64) -> crate::CtrSplit {
     crate::CtrSplit {
         projection: cb_train::TProjection::from_features(cats),
         ctr_type: ECtrType::Borders,
-        prior: Prior { num: 0.0, denom: 1.0 },
+        prior: Prior {
+            num: 0.0,
+            denom: 1.0,
+        },
         target_border_idx: 0,
         border,
         shift: 0.0,
@@ -318,7 +321,10 @@ fn save_ctr_split(cats: &[usize], border: f64, scale: f64) -> crate::CtrSplit {
 /// A minimal `Model` carrying one oblivious tree whose splits are the given CTR
 /// splits (float borders / leaves are irrelevant to grouping).
 fn model_with_ctr_splits(splits: Vec<crate::CtrSplit>) -> crate::Model {
-    let model_splits = splits.into_iter().map(crate::model::ModelSplit::Ctr).collect();
+    let model_splits = splits
+        .into_iter()
+        .map(crate::model::ModelSplit::Ctr)
+        .collect();
     crate::Model {
         cat_feature_count: 0,
         oblivious_trees: vec![crate::ObliviousTree {
@@ -369,11 +375,17 @@ fn group_ctr_features_assigns_stable_indices() {
         ctr_split_to_global_index(&a_hi, n_float_bins, &plan).unwrap(),
         4
     );
-    assert_eq!(ctr_split_to_global_index(&b, n_float_bins, &plan).unwrap(), 5);
+    assert_eq!(
+        ctr_split_to_global_index(&b, n_float_bins, &plan).unwrap(),
+        5
+    );
 
     // A float split still maps via the existing float-only index (unchanged).
     let bins = super::build_bin_features(&[vec![0.5, 2.5], vec![1.5]]);
-    let fs = crate::Split { feature: 1, border: 1.5 };
+    let fs = crate::Split {
+        feature: 1,
+        border: 1.5,
+    };
     assert_eq!(super::split_to_global_index(&fs, &bins).unwrap(), 2);
 }
 
@@ -387,7 +399,10 @@ fn tctr_feature_roundtrips_via_ctr_split_from() {
     let identity = CtrIdentity {
         projection: cb_train::TProjection::from_features(&[2, 0, 1]),
         ctr_type: ECtrType::Counter,
-        prior: Prior { num: 0.5, denom: 1.0 },
+        prior: Prior {
+            num: 0.5,
+            denom: 1.0,
+        },
         target_border_idx: 1,
         shift: 0.25,
         scale: 2.0,
@@ -411,7 +426,11 @@ fn tctr_feature_roundtrips_via_ctr_split_from() {
 
     for (k, &b) in identity.borders.iter().enumerate() {
         let split = ctr_split_from(tcf, k).expect("ctr_split_from must succeed");
-        assert_eq!(split.projection.cat_features(), &[0, 1, 2], "sorted + deduped");
+        assert_eq!(
+            split.projection.cat_features(),
+            &[0, 1, 2],
+            "sorted + deduped"
+        );
         assert_eq!(split.ctr_type, ECtrType::Counter);
         assert_eq!(split.target_border_idx, 1);
         assert!((split.prior.num - 0.5).abs() < 1e-6);
@@ -446,13 +465,21 @@ fn ctr_split_from_flatbuffer_maps_fields() {
     assert_eq!(split.target_border_idx, 0);
     // Exact f32->f64 cast of the wire border (cross-checked against the
     // committed `simple.json`'s `features_info.ctrs[0].borders[0]`).
-    assert!((split.border - 0.999_998_986_721_038_8).abs() < 1e-12, "got {}", split.border);
+    assert!(
+        (split.border - 0.999_998_986_721_038_8).abs() < 1e-12,
+        "got {}",
+        split.border
+    );
     assert!((split.shift - 0.0).abs() < 1e-6);
     assert!((split.scale - 15.0).abs() < 1e-6);
 
     // border_index=1 selects the SECOND border of the same feature.
     let split1 = ctr_split_from(tcf, 1).expect("ctr_split_from must succeed");
-    assert!((split1.border - 5.999_999_046_325_684).abs() < 1e-12, "got {}", split1.border);
+    assert!(
+        (split1.border - 5.999_999_046_325_684).abs() < 1e-12,
+        "got {}",
+        split1.border
+    );
 }
 
 #[test]
@@ -585,14 +612,22 @@ fn decode_ctr_parts_matches_dissected_combo() {
     let (_core, tail) = split_core_and_tail(&buf);
 
     let ctr_data = decode_ctr_model_parts(tail).expect("decode_ctr_model_parts must succeed");
-    assert_eq!(ctr_data.tables.len(), 4, "4 model-parts tables (combination adds one)");
+    assert_eq!(
+        ctr_data.tables.len(),
+        4,
+        "4 model-parts tables (combination adds one)"
+    );
 
     let key_combo = ctr_base_key(ECtrType::Borders, &[0, 1]);
     let combo_table = ctr_data
         .tables
         .get(&key_combo)
         .expect("Borders proj=[0,1] combination table present");
-    assert_eq!(combo_table.hashes.len(), 20, "20 filled buckets of 64 slots");
+    assert_eq!(
+        combo_table.hashes.len(),
+        20,
+        "20 filled buckets of 64 slots"
+    );
 }
 
 // ── T4-adjacent regression lock (numeric .cbm still decodes with ctr_data:
@@ -752,13 +787,19 @@ fn decode_ctr_parts_mean_ctr_type_round_trips_sum_and_count() {
                 .values()
                 .next()
                 .expect("one decoded mean table expected");
-            assert!(!table.mean.is_empty(), "anti-vacuity: the mean pairs must decode");
+            assert!(
+                !table.mean.is_empty(),
+                "anti-vacuity: the mean pairs must decode"
+            );
             assert_eq!(
                 table.mean,
                 vec![(7.0f32, 3i64)],
                 "the single bucket must reconstruct exactly (Sum, Count) = (7.0, 3)"
             );
-            assert!(table.int_counts.is_empty(), "a mean table carries no int_counts");
+            assert!(
+                table.int_counts.is_empty(),
+                "a mean table carries no int_counts"
+            );
         }
         other => panic!("mean ctr_type must decode after E19, got {other:?}"),
     }
@@ -839,7 +880,9 @@ fn decode_ctr_parts_duplicate_table_key_is_typed_error() {
     tail.extend_from_slice(&part_b);
     match decode_ctr_model_parts(&tail) {
         Err(ModelError::Deserialize(_)) => {}
-        other => panic!("duplicate (ctr_type,projection) key must be Deserialize error, got {other:?}"),
+        other => {
+            panic!("duplicate (ctr_type,projection) key must be Deserialize error, got {other:?}")
+        }
     }
 }
 
@@ -895,7 +938,9 @@ fn ctr_features_present_with_empty_tail_is_typed_error() {
     // must reject it (never silently `ctr_data: None`).
     match super::reconstruct_model(&trees, Vec::new(), &[]) {
         Err(ModelError::Deserialize(_)) => {}
-        other => panic!("CtrFeatures-present + empty tail must be Deserialize error, got {other:?}"),
+        other => {
+            panic!("CtrFeatures-present + empty tail must be Deserialize error, got {other:?}")
+        }
     }
 }
 
@@ -914,7 +959,10 @@ fn numeric_only_model_still_decodes_with_ctr_data_none() {
     );
     let trees = flatbuffers::root::<TModelTrees>(&buf).expect("verifying root parse");
     let model = super::reconstruct_model(&trees, Vec::new(), &[]).expect("must decode");
-    assert!(model.ctr_data.is_none(), "numeric model must keep ctr_data: None");
+    assert!(
+        model.ctr_data.is_none(),
+        "numeric model must keep ctr_data: None"
+    );
     assert_eq!(model.oblivious_trees.len(), 1);
     match &model.oblivious_trees[0].splits[0] {
         ModelSplit::Float(s) => {
@@ -944,7 +992,11 @@ fn save_non_symmetric_ctr_split_is_typed_error() {
     // A non-symmetric tree carrying a CTR split at an INTERIOR node: v1 supports
     // CTR splits on oblivious trees only — the save arm must error, not write `0`.
     let tree = crate::NonSymmetricTree {
-        tree_splits: vec![crate::model::ModelSplit::Ctr(save_ctr_split(&[0], 1.0, 15.0))],
+        tree_splits: vec![crate::model::ModelSplit::Ctr(save_ctr_split(
+            &[0],
+            1.0,
+            15.0,
+        ))],
         step_nodes: vec![(1, 0)], // NOT (0,0) -> an interior (non-leaf) node.
         node_id_to_leaf_id: vec![0],
         leaf_values: vec![0.0],
@@ -975,7 +1027,10 @@ fn save_numeric_model_emits_no_tail() {
     let model = crate::Model {
         cat_feature_count: 0,
         oblivious_trees: vec![crate::ObliviousTree {
-            splits: vec![crate::model::ModelSplit::Float(crate::Split { feature: 0, border: 0.5 })],
+            splits: vec![crate::model::ModelSplit::Float(crate::Split {
+                feature: 0,
+                border: 0.5,
+            })],
             leaf_values: vec![0.1, -0.2],
             leaf_weights: vec![1.0, 1.0],
         }],
@@ -1102,12 +1157,20 @@ fn non_symmetric_model_with_ctr_features_is_typed_error() {
 /// below is not vacuous.
 fn one_hot_acceptance_model() -> (crate::Model, [i32; 4]) {
     // h1 > h2: referencing h1 first makes first-referenced != ascending.
-    let (h0, h1, h2, h3) = (1_296_865_003_i32, 476_319_382_i32, -784_473_192_i32, 999_i32);
+    let (h0, h1, h2, h3) = (
+        1_296_865_003_i32,
+        476_319_382_i32,
+        -784_473_192_i32,
+        999_i32,
+    );
     let model = crate::Model {
         cat_feature_count: 0,
         oblivious_trees: vec![crate::ObliviousTree {
             splits: vec![
-                crate::model::ModelSplit::Float(crate::Split { feature: 0, border: 0.25 }),
+                crate::model::ModelSplit::Float(crate::Split {
+                    feature: 0,
+                    border: 0.25,
+                }),
                 crate::model::ModelSplit::OneHot(crate::OneHotModelSplit {
                     cat_feature: 1,
                     value_hash: h1,
@@ -1162,7 +1225,10 @@ fn one_hot_save_emits_pruned_values_and_float_then_one_hot_bin_offsets() {
     let _ = std::fs::remove_file(&path);
 
     let (core, tail) = split_core_and_tail(&bytes);
-    assert!(tail.is_empty(), "a one-hot model without CTRs emits no tail");
+    assert!(
+        tail.is_empty(),
+        "a one-hot model without CTRs emits no tail"
+    );
     let core_root = root_as_tmodel_core(core).expect("core parses");
     let trees = core_root.ModelTrees().expect("ModelTrees present");
 
@@ -1171,12 +1237,20 @@ fn one_hot_save_emits_pruned_values_and_float_then_one_hot_bin_offsets() {
     assert_eq!(ohf.len(), 2, "one entry per referenced cat feature");
     assert_eq!(ohf.get(0).Index(), 0);
     assert_eq!(
-        ohf.get(0).Values().expect("values").iter().collect::<Vec<i32>>(),
+        ohf.get(0)
+            .Values()
+            .expect("values")
+            .iter()
+            .collect::<Vec<i32>>(),
         vec![h0]
     );
     assert_eq!(ohf.get(1).Index(), 1);
     assert_eq!(
-        ohf.get(1).Values().expect("values").iter().collect::<Vec<i32>>(),
+        ohf.get(1)
+            .Values()
+            .expect("values")
+            .iter()
+            .collect::<Vec<i32>>(),
         vec![h2, h1],
         "Values are ASCENDING SIGNED i32, and the unreferenced value is pruned"
     );
@@ -1190,7 +1264,11 @@ fn one_hot_save_emits_pruned_values_and_float_then_one_hot_bin_offsets() {
 
     // TreeSplits: float border 0.25 -> 0; cat1==h1 -> 4 (the ASCENDING second
     // value of cat 1); cat0==h0 -> 2; cat1==h2 -> 3.
-    let ts = trees.TreeSplits().expect("TreeSplits").iter().collect::<Vec<i32>>();
+    let ts = trees
+        .TreeSplits()
+        .expect("TreeSplits")
+        .iter()
+        .collect::<Vec<i32>>();
     assert_eq!(ts, vec![0, 4, 2, 3], "combined Float -> OneHot bin space");
 }
 
@@ -1210,10 +1288,22 @@ fn one_hot_cbm_round_trips_to_model_split_one_hot() {
     assert_eq!(
         loaded.oblivious_trees[0].splits,
         vec![
-            crate::model::ModelSplit::Float(crate::Split { feature: 0, border: 0.25 }),
-            crate::model::ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 1, value_hash: h1 }),
-            crate::model::ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 0, value_hash: h0 }),
-            crate::model::ModelSplit::OneHot(crate::OneHotModelSplit { cat_feature: 1, value_hash: h2 }),
+            crate::model::ModelSplit::Float(crate::Split {
+                feature: 0,
+                border: 0.25
+            }),
+            crate::model::ModelSplit::OneHot(crate::OneHotModelSplit {
+                cat_feature: 1,
+                value_hash: h1
+            }),
+            crate::model::ModelSplit::OneHot(crate::OneHotModelSplit {
+                cat_feature: 0,
+                value_hash: h0
+            }),
+            crate::model::ModelSplit::OneHot(crate::OneHotModelSplit {
+                cat_feature: 1,
+                value_hash: h2
+            }),
         ],
         "every split round-trips, in the SAME level order"
     );

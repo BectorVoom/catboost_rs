@@ -14,7 +14,12 @@
 //! |--------------|---------------------------|------------------|
 //! | `Constant`   | `1 - rate * learning_rate`| `0.97^4 = 0.88529` |
 //! | `Decreasing` | `1 - rate / i`            | `0.9*0.95*0.96667*0.975 = 0.80583` |
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

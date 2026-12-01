@@ -41,7 +41,9 @@ fn l2_sqr_matches_scalar_reference() {
 fn empty_index_returns_no_neighbors() {
     let idx = OnlineHnswIndex::new(4, 3, 300).expect("opts valid");
     assert!(idx.is_empty());
-    assert!(idx.get_nearest_neighbors(&[0.0, 0.0, 0.0, 0.0], 3).is_empty());
+    assert!(idx
+        .get_nearest_neighbors(&[0.0, 0.0, 0.0, 0.0], 3)
+        .is_empty());
 }
 
 #[test]
@@ -86,7 +88,11 @@ fn query_after_full_insert_finds_self_nearest() {
     }
     for (i, p) in pts.iter().enumerate() {
         let got = cloud.nearest_neighbors(p, 3).expect("query");
-        assert_eq!(got.first().copied(), Some(i), "self is nearest for point {i}");
+        assert_eq!(
+            got.first().copied(),
+            Some(i),
+            "self is nearest for point {i}"
+        );
     }
 }
 
@@ -181,9 +187,16 @@ fn random_online_prefix_invariants_and_naive_path_equals_exact() {
 
             // Cardinality: never more than the prefix or k; non-empty once a prefix
             // exists.
-            assert!(got.len() <= k.min(i), "seed {seed} prefix {i}: len {} > min(k,i)", got.len());
+            assert!(
+                got.len() <= k.min(i),
+                "seed {seed} prefix {i}: len {} > min(k,i)",
+                got.len()
+            );
             if i > 0 {
-                assert!(!got.is_empty(), "seed {seed} prefix {i}: empty over non-empty prefix");
+                assert!(
+                    !got.is_empty(),
+                    "seed {seed} prefix {i}: empty over non-empty prefix"
+                );
             }
 
             // Ids valid + distinct.
@@ -194,9 +207,15 @@ fn random_online_prefix_invariants_and_naive_path_equals_exact() {
             }
 
             // Returned distances non-decreasing (nearest first).
-            let dists: Vec<f32> = got.iter().map(|&id| l2_sqr_f32(query, &prefix[id])).collect();
+            let dists: Vec<f32> = got
+                .iter()
+                .map(|&id| l2_sqr_f32(query, &prefix[id]))
+                .collect();
             for w in dists.windows(2) {
-                assert!(w[0] <= w[1], "seed {seed} prefix {i}: distances not ascending: {dists:?}");
+                assert!(
+                    w[0] <= w[1],
+                    "seed {seed} prefix {i}: distances not ascending: {dists:?}"
+                );
             }
 
             // Naive-exact regime: the port is a strict differential oracle vs exact.
@@ -221,7 +240,11 @@ fn random_online_prefix_invariants_and_naive_path_equals_exact() {
         let naive_full = k + 1 >= n;
         for (i, p) in pts.iter().enumerate() {
             let got = full.nearest_neighbors(p, k).expect("query");
-            assert!(got.len() <= k.min(n), "seed {seed}: full len {} > min(k,n)", got.len());
+            assert!(
+                got.len() <= k.min(n),
+                "seed {seed}: full len {} > min(k,n)",
+                got.len()
+            );
             assert!(!got.is_empty(), "seed {seed}: full query empty for {i}");
             let mut seen = std::collections::HashSet::new();
             for &id in &got {
@@ -230,15 +253,25 @@ fn random_online_prefix_invariants_and_naive_path_equals_exact() {
             }
             let dists: Vec<f32> = got.iter().map(|&id| l2_sqr_f32(p, &pts[id])).collect();
             for w in dists.windows(2) {
-                assert!(w[0] <= w[1], "seed {seed}: full distances not ascending: {dists:?}");
+                assert!(
+                    w[0] <= w[1],
+                    "seed {seed}: full distances not ascending: {dists:?}"
+                );
             }
             if naive_full {
-                assert_eq!(got.first().copied(), Some(i), "seed {seed}: self not nearest for {i}");
+                assert_eq!(
+                    got.first().copied(),
+                    Some(i),
+                    "seed {seed}: self not nearest for {i}"
+                );
             }
         }
 
         // Determinism: an identical insertion stream reproduces the neighbor stream.
         let stream2 = online_prefix_stream(&pts, dim, k);
-        assert_eq!(stream, stream2, "seed {seed}: non-deterministic neighbor stream");
+        assert_eq!(
+            stream, stream2,
+            "seed {seed}: non-deterministic neighbor stream"
+        );
     }
 }

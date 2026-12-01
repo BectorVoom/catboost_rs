@@ -16,7 +16,12 @@
 //! a wrong per-fold advance count would yield a different AveragingFold permutation,
 //! hence different leaf values, hence predictions diverging > 1e-5 here. The test
 //! runs unconditionally (never skipped / never ignore-attributed).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -25,9 +30,7 @@ use cb_compute::{LeafMethod, Loss};
 use cb_data::stringify_int_category;
 use cb_model::Model as CbModel;
 use cb_oracle::{compare_stage, load_f64_vec, Stage};
-use cb_train::{
-    train_cat, BoostParams, EBootstrapType, EBoostingType, EOverfittingDetectorType,
-};
+use cb_train::{train_cat, BoostParams, EBoostingType, EBootstrapType, EOverfittingDetectorType};
 use ndarray::Array2;
 use ndarray_npy::read_npy;
 
@@ -123,9 +126,10 @@ fn tensor_ctr_params_pc4() -> BoostParams {
 fn permutation_count_four_predictions_match_upstream() {
     let cat_cols = load_cat_columns();
     let target = load_f64_vec(&oracle_fixture("tensor_ctr_e2e/y.npy")).unwrap();
-    let expected_predictions =
-        load_f64_vec(&train_fixture("multi_permutation_fold/predictions_pc4.npy"))
-            .unwrap_or_else(|e| panic!("multi_permutation_fold/predictions_pc4.npy must load: {e:?}"));
+    let expected_predictions = load_f64_vec(&train_fixture(
+        "multi_permutation_fold/predictions_pc4.npy",
+    ))
+    .unwrap_or_else(|e| panic!("multi_permutation_fold/predictions_pc4.npy must load: {e:?}"));
 
     // Categorical-only model: no float feature columns / borders. Train the
     // tensor-CTR model at the PRODUCTION-DEFAULT permutation_count=4, driving the

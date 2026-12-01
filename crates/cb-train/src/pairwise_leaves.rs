@@ -66,13 +66,22 @@ fn compute_pairwise_weight_sums(
                     continue;
                 }
                 let w = competitor.weight;
-                if let Some(c) = sums.get_mut(winner_leaf).and_then(|r| r.get_mut(loser_leaf)) {
+                if let Some(c) = sums
+                    .get_mut(winner_leaf)
+                    .and_then(|r| r.get_mut(loser_leaf))
+                {
                     *c -= w;
                 }
-                if let Some(c) = sums.get_mut(loser_leaf).and_then(|r| r.get_mut(winner_leaf)) {
+                if let Some(c) = sums
+                    .get_mut(loser_leaf)
+                    .and_then(|r| r.get_mut(winner_leaf))
+                {
                     *c -= w;
                 }
-                if let Some(c) = sums.get_mut(winner_leaf).and_then(|r| r.get_mut(winner_leaf)) {
+                if let Some(c) = sums
+                    .get_mut(winner_leaf)
+                    .and_then(|r| r.get_mut(winner_leaf))
+                {
                     *c += w;
                 }
                 if let Some(c) = sums.get_mut(loser_leaf).and_then(|r| r.get_mut(loser_leaf)) {

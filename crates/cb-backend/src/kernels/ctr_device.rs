@@ -433,10 +433,12 @@ fn wgpu_reject() -> CbError {
 /// downstream diagnostics).
 pub(crate) struct ResidentCtr {
     /// Per-object good count `N[1]` read before the label (u32, object order).
-    #[allow(dead_code)] // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
+    #[allow(dead_code)]
+    // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
     pub good: Handle,
     /// Per-object total count `N[0] + N[1]` read before the label (u32, object order).
-    #[allow(dead_code)] // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
+    #[allow(dead_code)]
+    // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
     pub total: Handle,
     /// Per-object online CTR value `(good + prior) / (total + 1)` (f64, object order).
     pub value: Handle,
@@ -454,10 +456,12 @@ pub(crate) struct ResidentCtr {
 pub(crate) struct ResidentCtrMean {
     /// Per-object `TCtrMeanHistory::Sum` read before the document's own target (**f32**, object
     /// order). The width is load-bearing — see the struct docs.
-    #[allow(dead_code)] // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
+    #[allow(dead_code)]
+    // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
     pub sum: Handle,
     /// Per-object `TCtrMeanHistory::Count` read before the document's own target (u32, object order).
-    #[allow(dead_code)] // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
+    #[allow(dead_code)]
+    // consumed by the #[cfg(test)] ctr_device_test self-oracle (source/test separation)
     pub count: Handle,
     /// Per-object online CTR value `(f64(sum) + prior) / (count + 1)` (f64, object order).
     pub value: Handle,
@@ -920,15 +924,7 @@ pub(crate) fn compute_ordered_ctr_host(
     prior: f64,
     bucket_count: usize,
 ) -> CbResult<(Vec<i64>, Vec<i64>, Vec<f64>)> {
-    compute_ordered_ctr_host_mode(
-        perm,
-        bins,
-        class,
-        prior,
-        bucket_count,
-        CTR_TYPE_BORDERS,
-        0,
-    )
+    compute_ordered_ctr_host_mode(perm, bins, class, prior, bucket_count, CTR_TYPE_BORDERS, 0)
 }
 
 /// DCTR-06: [`compute_ordered_ctr_host`] with the `(ctr_type, target_border_idx)` numerator
@@ -1087,16 +1083,8 @@ pub(crate) fn compute_btmv_ctr_host(
     }
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
-    let res = launch_btmv_ctr_resident(
-        &client,
-        perm,
-        bins,
-        class,
-        prior,
-        divisor,
-        bucket_count,
-        n,
-    )?;
+    let res =
+        launch_btmv_ctr_resident(&client, perm, bins, class, prior, divisor, bucket_count, n)?;
     let sum_b = client
         .read_one(res.sum)
         .map_err(|e| CbError::Degenerate(format!("CubeCL BTMV CTR sum read-back failed: {e:?}")))?;
@@ -1140,16 +1128,8 @@ pub(crate) fn read_btmv_sum_bytes(
     }
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
-    let res = launch_btmv_ctr_resident(
-        &client,
-        perm,
-        bins,
-        class,
-        prior,
-        divisor,
-        bucket_count,
-        n,
-    )?;
+    let res =
+        launch_btmv_ctr_resident(&client, perm, bins, class, prior, divisor, bucket_count, n)?;
     let sum_b = client
         .read_one(res.sum)
         .map_err(|e| CbError::Degenerate(format!("CubeCL BTMV CTR sum read-back failed: {e:?}")))?;
@@ -1180,16 +1160,8 @@ pub(crate) fn binarize_btmv_column_host(
     }
     let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
     let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
-    let res = launch_btmv_ctr_resident(
-        &client,
-        perm,
-        bins,
-        class,
-        prior,
-        divisor,
-        bucket_count,
-        n,
-    )?;
+    let res =
+        launch_btmv_ctr_resident(&client, perm, bins, class, prior, divisor, bucket_count, n)?;
     let bins_h = binarize_ctr_column_resident(&client, &res.value, borders, n)?;
     let bytes = client.read_one(bins_h).map_err(|e| {
         CbError::Degenerate(format!("CubeCL BTMV CTR cindex read-back failed: {e:?}"))

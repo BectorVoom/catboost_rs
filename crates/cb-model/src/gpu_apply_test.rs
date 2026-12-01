@@ -9,9 +9,13 @@
     clippy::float_cmp
 )]
 
-use super::{check_gpu_apply_supported, flatten_oblivious_f64, FlatObliviousF64, GpuApplyUnsupported};
+use super::{
+    check_gpu_apply_supported, flatten_oblivious_f64, FlatObliviousF64, GpuApplyUnsupported,
+};
 use crate::ctr_data::{CtrData, ECtrType, Prior};
-use crate::model::{CtrSplit, Model, ModelSplit, NonSymmetricTree, ObliviousTree, RegionTree, Split};
+use crate::model::{
+    CtrSplit, Model, ModelSplit, NonSymmetricTree, ObliviousTree, RegionTree, Split,
+};
 use crate::predict_raw;
 
 // ── Shared fixtures ─────────────────────────────────────────────────────────
@@ -37,8 +41,14 @@ fn empty_model() -> Model {
 fn depth2_tree(f0: usize, b0: f64, f1: usize, b1: f64, leaves: [f64; 4]) -> ObliviousTree {
     ObliviousTree {
         splits: vec![
-            ModelSplit::Float(Split { feature: f0, border: b0 }),
-            ModelSplit::Float(Split { feature: f1, border: b1 }),
+            ModelSplit::Float(Split {
+                feature: f0,
+                border: b0,
+            }),
+            ModelSplit::Float(Split {
+                feature: f1,
+                border: b1,
+            }),
         ],
         leaf_values: leaves.to_vec(),
         leaf_weights: vec![1.0; 4],
@@ -71,7 +81,10 @@ fn minimal_ctr_split() -> CtrSplit {
     CtrSplit {
         projection: cb_train::TProjection::single(0),
         ctr_type: ECtrType::Borders,
-        prior: Prior { num: 0.0, denom: 1.0 },
+        prior: Prior {
+            num: 0.0,
+            denom: 1.0,
+        },
         target_border_idx: 0,
         border: 0.0,
         shift: 0.0,
@@ -106,7 +119,9 @@ fn guard_rejects_ctr() {
 
     // (b) via baked ctr_data.
     let mut via_data = empty_model();
-    via_data.ctr_data = Some(CtrData { tables: std::collections::BTreeMap::new() });
+    via_data.ctr_data = Some(CtrData {
+        tables: std::collections::BTreeMap::new(),
+    });
     assert!(matches!(
         check_gpu_apply_supported(&via_data),
         Err(GpuApplyUnsupported::CategoricalFeatures)
@@ -226,8 +241,14 @@ fn flatten_offsets_invariants() {
     // Offsets start at 0, end at the concatenated lengths, and are monotonic.
     assert_eq!(flat.tree_split_offsets[0], 0);
     assert_eq!(flat.tree_leaf_offsets[0], 0);
-    assert_eq!(*flat.tree_split_offsets.last().unwrap() as usize, flat.split_features.len());
-    assert_eq!(*flat.tree_leaf_offsets.last().unwrap() as usize, flat.leaf_values.len());
+    assert_eq!(
+        *flat.tree_split_offsets.last().unwrap() as usize,
+        flat.split_features.len()
+    );
+    assert_eq!(
+        *flat.tree_leaf_offsets.last().unwrap() as usize,
+        flat.leaf_values.len()
+    );
     for w in flat.tree_split_offsets.windows(2) {
         assert!(w[1] >= w[0]);
     }
@@ -256,7 +277,6 @@ fn flatten_rejects_unsupported() {
     assert!(flatten_oblivious_f64(&model).is_err());
 }
 
-
 // ── SPEC-OH-17 — the guard names one-hot explicitly ─────────────────────────
 
 #[test]
@@ -278,5 +298,8 @@ fn gpu_apply_guard_names_one_hot_splits_explicitly() {
     // …and the flattener inherits the SAME rejection (it calls the guard first),
     // never the "unexpected one-hot split in a guard-passed model" fallback.
     let flat = flatten_oblivious_f64(&model);
-    assert!(flat.is_err(), "the flattener must inherit the guard rejection");
+    assert!(
+        flat.is_err(),
+        "the flattener must inherit the guard rejection"
+    );
 }

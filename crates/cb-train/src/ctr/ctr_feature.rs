@@ -148,7 +148,8 @@ pub fn materialize_ctr_feature(
     projection: &TProjection,
     permutation: &[i32],
     target_class: &[usize],
-    prior_num: f64, prior_denom: f64,
+    prior_num: f64,
+    prior_denom: f64,
     ctr_border_count: usize,
     ctr_type: ECtrType,
     target_border_idx: usize,
@@ -244,8 +245,7 @@ pub fn materialize_ctr_feature(
             let next = remap.len();
             if next >= u32::MAX as usize {
                 return Err(CbError::OutOfRange(
-                    "materialize_ctr_feature: more than u32::MAX distinct combined keys"
-                        .to_owned(),
+                    "materialize_ctr_feature: more than u32::MAX distinct combined keys".to_owned(),
                 ));
             }
             let bin = *remap.entry(key).or_insert(next as u32);

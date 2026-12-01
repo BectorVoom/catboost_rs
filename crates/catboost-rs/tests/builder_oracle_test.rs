@@ -31,7 +31,12 @@
 //! `score_function=L2`, `bootstrap_type=No`, `random_seed=0` (see each
 //! `config.json`) — the builder is configured to match.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 

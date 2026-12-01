@@ -13,12 +13,16 @@
 //!
 //! The prior phase's `device_gate_composition_test.rs` is left untouched; this is its
 //! sibling for the FPP relaxations.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::float_cmp
+)]
 
 use cb_compute::{EScoreFunction, LeafMethod, Loss};
-use cb_train::{
-    BoostParams, EBootstrapType, EOverfittingDetectorType,
-};
+use cb_train::{BoostParams, EBootstrapType, EOverfittingDetectorType};
 
 /// The `ctr_device_mixed` config, parameterized for the composition cases.
 fn base_params() -> BoostParams {
@@ -69,18 +73,18 @@ fn base_params() -> BoostParams {
 mod device {
     // Atomics, not `Cell`: `cb_train::train` requires `R: Runtime + Sync` so the
     // fit can run inside a `thread_count`-sized rayon pool.
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::base_params;
     use cb_backend::GpuBackend;
+    use cb_compute::LeafMethod;
     use cb_compute::{
         DeviceGrownTree, DeviceTrainConfig, EScoreFunction, FamilyTreeArgs, Loss, Runtime,
     };
     use cb_core::CbResult;
     use cb_data::stringify_int_category;
     use cb_oracle::load_f64_vec;
-    use cb_compute::LeafMethod;
     use cb_train::{train, train_cat, BoostParams, EBootstrapType};
     use ndarray::{Array1, Array2};
     use ndarray_npy::read_npy;
@@ -128,8 +132,19 @@ mod device {
             config: &DeviceTrainConfig,
         ) -> CbResult<bool> {
             self.inner.begin_device_training(
-                loss, depth, plain, fold_count, score_function, bins, weight, n, n_features,
-                n_bins, lr, scaled_l2, config,
+                loss,
+                depth,
+                plain,
+                fold_count,
+                score_function,
+                bins,
+                weight,
+                n,
+                n_features,
+                n_bins,
+                lr,
+                scaled_l2,
+                config,
             )
         }
 
@@ -138,9 +153,11 @@ mod device {
             approx: &[f64],
             target: &[f64],
             sample: &[f64],
-        family: Option<&FamilyTreeArgs<'_>>,
+            family: Option<&FamilyTreeArgs<'_>>,
         ) -> CbResult<Option<DeviceGrownTree>> {
-            let out = self.inner.grow_tree_on_device(approx, target, sample, family)?;
+            let out = self
+                .inner
+                .grow_tree_on_device(approx, target, sample, family)?;
             if out.is_some() {
                 self.grown.fetch_add(1, Ordering::Relaxed);
             }
@@ -157,8 +174,10 @@ mod device {
         let x: Array2<f32> = read_npy(fixture("X.npy")).expect("X.npy loads");
         let columns: Vec<Vec<f32>> = (0..x.ncols()).map(|fi| x.column(fi).to_vec()).collect();
         let cat: Array1<i32> = read_npy(fixture("X_cat.npy")).expect("X_cat.npy");
-        let cat_columns =
-            vec![cat.iter().map(|&c| stringify_int_category(i64::from(c))).collect()];
+        let cat_columns = vec![cat
+            .iter()
+            .map(|&c| stringify_int_category(i64::from(c)))
+            .collect()];
         let target = load_f64_vec(&fixture("y.npy")).unwrap();
         (columns, cat_columns, target)
     }
@@ -167,7 +186,6 @@ mod device {
         let arr: Array2<f64> = read_npy(fixture(name)).expect("borders load");
         (0..arr.nrows()).map(|r| arr.row(r).to_vec()).collect()
     }
-
 
     /// FPP-17.1 (POSITIVE): bias × weighted × CTR admit TOGETHER.
     ///
@@ -179,14 +197,27 @@ mod device {
         let (columns, cat_columns, target) = load_mixed();
         let borders = load_borders("borders_weighted.npy");
         let weights = load_f64_vec(&fixture("weights.npy")).unwrap();
-        assert!(weights.iter().any(|&w| (w - 1.0).abs() > 1e-12), "weights must be non-uniform");
+        assert!(
+            weights.iter().any(|&w| (w - 1.0).abs() > 1e-12),
+            "weights must be non-uniform"
+        );
         let params = BoostParams {
             boost_from_average: true,
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         let (trained, _baked) = train_cat(
-            &gpu, &columns, &borders, &cat_columns, &target, &weights, &params, None,
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &weights,
+            &params,
+            None,
         )
         .expect("bias × weighted × CTR device fit must succeed");
         assert_eq!(
@@ -196,7 +227,10 @@ mod device {
              relaxation narrowed another's reach"
         );
         assert_eq!(trained.oblivious_trees.len(), params.iterations);
-        println!("[bias×weighted×ctr] device grows = {}", gpu.grown.load(Ordering::Relaxed));
+        println!(
+            "[bias×weighted×ctr] device grows = {}",
+            gpu.grown.load(Ordering::Relaxed)
+        );
     }
 
     /// FPP-17.2: exact leaf × CTR still declines. FPP-06 admitted Exact for {Mae,
@@ -210,9 +244,21 @@ mod device {
             leaf_method: LeafMethod::Exact,
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
-        train_cat(&gpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-            .expect("exact-leaf × CTR CPU fit must succeed");
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
+        train_cat(
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .expect("exact-leaf × CTR CPU fit must succeed");
         assert_eq!(
             gpu.grown.load(Ordering::Relaxed),
             0,
@@ -234,7 +280,10 @@ mod device {
             subsample: 0.66,
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &columns, &borders, &target, &[], &params, None)
             .expect("exact-leaf × sampling CPU fit must succeed");
         assert_eq!(
@@ -273,14 +322,30 @@ mod device {
     /// SPEC-OH-26 rejects.
     pub fn one_hot_x_ctr_still_declines() {
         let (columns, cat_columns, target, borders) = load_combo();
-        assert_eq!(cat_columns.len(), 2, "the mixed shape needs two cat columns");
+        assert_eq!(
+            cat_columns.len(),
+            2,
+            "the mixed shape needs two cat columns"
+        );
         let params = BoostParams {
             one_hot_max_size: 3,
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
-        let err = train_cat(&gpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-            .expect_err("a mixed one-hot/CTR pool must be REFUSED, not trained");
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
+        let err = train_cat(
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .expect_err("a mixed one-hot/CTR pool must be REFUSED, not trained");
         let msg = format!("{err}");
         assert!(
             msg.contains("one-hot") && msg.contains("CTR"),
@@ -345,9 +410,21 @@ mod device {
             permutation_count: 4,
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
-        train_cat(&gpu, &columns, &borders, &cat_columns, &target, &[], &params, None)
-            .expect("multi-permutation × CTR CPU fit must succeed");
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
+        train_cat(
+            &gpu,
+            &columns,
+            &borders,
+            &cat_columns,
+            &target,
+            &[],
+            &params,
+            None,
+        )
+        .expect("multi-permutation × CTR CPU fit must succeed");
         assert_eq!(
             gpu.grown.load(Ordering::Relaxed),
             0,
@@ -366,7 +443,10 @@ mod device {
             random_strength: 1.0,
             ..base_params()
         };
-        let gpu = CountingGpu { inner: GpuBackend::default(), grown: AtomicUsize::new(0) };
+        let gpu = CountingGpu {
+            inner: GpuBackend::default(),
+            grown: AtomicUsize::new(0),
+        };
         train(&gpu, &columns, &borders, &target, &[], &params, None)
             .expect("random_strength CPU fit must succeed");
         assert_eq!(

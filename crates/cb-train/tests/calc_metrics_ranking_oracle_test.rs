@@ -8,7 +8,12 @@
 //! metric at DEFAULT params, each @k metric at `top=2`, QueryAUC Ranking +
 //! Classic, plus the empty-group (single group) and non-contiguous-group edge
 //! cases.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -51,8 +56,15 @@ fn gate(metric: EvalMetric, fixture_name: &str, target: &[f64], approx: &[f64], 
 fn ndcg_default() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::Ndcg { top: -1, dcg_type: DcgMetricType::Base, denominator: DcgDenominator::LogPosition },
-        "ndcg.npy", &t, &a, &g,
+        EvalMetric::Ndcg {
+            top: -1,
+            dcg_type: DcgMetricType::Base,
+            denominator: DcgDenominator::LogPosition,
+        },
+        "ndcg.npy",
+        &t,
+        &a,
+        &g,
     );
 }
 
@@ -60,21 +72,46 @@ fn ndcg_default() {
 fn dcg_default() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::Dcg { top: -1, dcg_type: DcgMetricType::Base, denominator: DcgDenominator::LogPosition },
-        "dcg.npy", &t, &a, &g,
+        EvalMetric::Dcg {
+            top: -1,
+            dcg_type: DcgMetricType::Base,
+            denominator: DcgDenominator::LogPosition,
+        },
+        "dcg.npy",
+        &t,
+        &a,
+        &g,
     );
 }
 
 #[test]
 fn map_default() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Map { top: -1, border: 0.5 }, "map.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Map {
+            top: -1,
+            border: 0.5,
+        },
+        "map.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn mrr_default() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Mrr { top: -1, border: 0.5 }, "mrr.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Mrr {
+            top: -1,
+            border: 0.5,
+        },
+        "mrr.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
@@ -86,32 +123,75 @@ fn err_default() {
 #[test]
 fn pfound_default() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::PFound { top: -1, decay: 0.85 }, "pfound.npy", &t, &a, &g);
+    gate(
+        EvalMetric::PFound {
+            top: -1,
+            decay: 0.85,
+        },
+        "pfound.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn precision_at_default() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::PrecisionAt { top: -1, border: 0.5 }, "precision_at.npy", &t, &a, &g);
+    gate(
+        EvalMetric::PrecisionAt {
+            top: -1,
+            border: 0.5,
+        },
+        "precision_at.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn recall_at_default() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::RecallAt { top: -1, border: 0.5 }, "recall_at.npy", &t, &a, &g);
+    gate(
+        EvalMetric::RecallAt {
+            top: -1,
+            border: 0.5,
+        },
+        "recall_at.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn queryauc_ranking() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::QueryAuc { auc_type: AucType::Ranking }, "queryauc_ranking.npy", &t, &a, &g);
+    gate(
+        EvalMetric::QueryAuc {
+            auc_type: AucType::Ranking,
+        },
+        "queryauc_ranking.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn queryauc_classic() {
     let (_, a, g) = metric_inputs();
     let binary_target = load_f64_vec(&fixture("binary_target.npy")).unwrap();
-    gate(EvalMetric::QueryAuc { auc_type: AucType::Classic }, "queryauc_classic.npy", &binary_target, &a, &g);
+    gate(
+        EvalMetric::QueryAuc {
+            auc_type: AucType::Classic,
+        },
+        "queryauc_classic.npy",
+        &binary_target,
+        &a,
+        &g,
+    );
 }
 
 // --- explicit top=2 cases ---------------------------------------------------
@@ -120,8 +200,15 @@ fn queryauc_classic() {
 fn ndcg_top2() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::Ndcg { top: 2, dcg_type: DcgMetricType::Base, denominator: DcgDenominator::LogPosition },
-        "ndcg_top2.npy", &t, &a, &g,
+        EvalMetric::Ndcg {
+            top: 2,
+            dcg_type: DcgMetricType::Base,
+            denominator: DcgDenominator::LogPosition,
+        },
+        "ndcg_top2.npy",
+        &t,
+        &a,
+        &g,
     );
 }
 
@@ -129,21 +216,46 @@ fn ndcg_top2() {
 fn dcg_top2() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::Dcg { top: 2, dcg_type: DcgMetricType::Base, denominator: DcgDenominator::LogPosition },
-        "dcg_top2.npy", &t, &a, &g,
+        EvalMetric::Dcg {
+            top: 2,
+            dcg_type: DcgMetricType::Base,
+            denominator: DcgDenominator::LogPosition,
+        },
+        "dcg_top2.npy",
+        &t,
+        &a,
+        &g,
     );
 }
 
 #[test]
 fn map_top2() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Map { top: 2, border: 0.5 }, "map_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Map {
+            top: 2,
+            border: 0.5,
+        },
+        "map_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn mrr_top2() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Mrr { top: 2, border: 0.5 }, "mrr_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Mrr {
+            top: 2,
+            border: 0.5,
+        },
+        "mrr_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
@@ -155,19 +267,46 @@ fn err_top2() {
 #[test]
 fn pfound_top2() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::PFound { top: 2, decay: 0.85 }, "pfound_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::PFound {
+            top: 2,
+            decay: 0.85,
+        },
+        "pfound_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn precision_at_top2() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::PrecisionAt { top: 2, border: 0.5 }, "precision_at_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::PrecisionAt {
+            top: 2,
+            border: 0.5,
+        },
+        "precision_at_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn recall_at_top2() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::RecallAt { top: 2, border: 0.5 }, "recall_at_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::RecallAt {
+            top: 2,
+            border: 0.5,
+        },
+        "recall_at_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 // --- group edge cases -------------------------------------------------------
@@ -177,10 +316,20 @@ fn recall_at_top2() {
 fn empty_group_is_single_group() {
     let (t, a, _) = metric_inputs();
     let got = calc_metric(
-        &EvalMetric::Ndcg { top: -1, dcg_type: DcgMetricType::Base, denominator: DcgDenominator::LogPosition },
-        &t, &a, &[], &[],
+        &EvalMetric::Ndcg {
+            top: -1,
+            dcg_type: DcgMetricType::Base,
+            denominator: DcgDenominator::LogPosition,
+        },
+        &t,
+        &a,
+        &[],
+        &[],
     );
-    assert!(got.is_ok(), "empty group_id should evaluate as one group: {got:?}");
+    assert!(
+        got.is_ok(),
+        "empty group_id should evaluate as one group: {got:?}"
+    );
     assert!(got.unwrap().is_finite());
 }
 
@@ -192,8 +341,18 @@ fn non_contiguous_group_id_errs() {
     let approx = [0.9_f64, 0.1, 0.5];
     let group_id = [0_u64, 1, 0]; // 0 reappears after 1 => non-contiguous
     let got = calc_metric(
-        &EvalMetric::Ndcg { top: -1, dcg_type: DcgMetricType::Base, denominator: DcgDenominator::LogPosition },
-        &target, &approx, &[], &group_id,
+        &EvalMetric::Ndcg {
+            top: -1,
+            dcg_type: DcgMetricType::Base,
+            denominator: DcgDenominator::LogPosition,
+        },
+        &target,
+        &approx,
+        &[],
+        &group_id,
     );
-    assert!(got.is_err(), "non-contiguous group_id should error: {got:?}");
+    assert!(
+        got.is_err(),
+        "non-contiguous group_id should error: {got:?}"
+    );
 }

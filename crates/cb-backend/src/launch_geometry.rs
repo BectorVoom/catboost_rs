@@ -94,9 +94,9 @@
 // tests from the one build that can run them.
 #![allow(dead_code)]
 
-use cubecl::Runtime;
 use cubecl::client::ComputeClient;
 use cubecl::prelude::{CubeCount, CubeDim};
+use cubecl::Runtime;
 
 /// Scalar element-operations one CPU unit should be worth before a second unit is
 /// allocated.

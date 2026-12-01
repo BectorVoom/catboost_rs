@@ -16,7 +16,12 @@
 //! each @k metric (exercising the nth_element / tie path), plus QueryAUC in BOTH
 //! singleclass modes (Ranking over graded relevance, Classic over a binarized
 //! target).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -91,13 +96,31 @@ fn dcg_default_matches_upstream() {
 #[test]
 fn map_default_matches_upstream() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Map { top: -1, border: 0.5 }, "map.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Map {
+            top: -1,
+            border: 0.5,
+        },
+        "map.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn mrr_default_matches_upstream() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Mrr { top: -1, border: 0.5 }, "mrr.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Mrr {
+            top: -1,
+            border: 0.5,
+        },
+        "mrr.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
@@ -109,14 +132,26 @@ fn err_default_matches_upstream() {
 #[test]
 fn pfound_default_matches_upstream() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::PFound { top: -1, decay: 0.85 }, "pfound.npy", &t, &a, &g);
+    gate(
+        EvalMetric::PFound {
+            top: -1,
+            decay: 0.85,
+        },
+        "pfound.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn precision_at_default_matches_upstream() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::PrecisionAt { top: -1, border: 0.5 },
+        EvalMetric::PrecisionAt {
+            top: -1,
+            border: 0.5,
+        },
         "precision_at.npy",
         &t,
         &a,
@@ -128,7 +163,10 @@ fn precision_at_default_matches_upstream() {
 fn recall_at_default_matches_upstream() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::RecallAt { top: -1, border: 0.5 },
+        EvalMetric::RecallAt {
+            top: -1,
+            border: 0.5,
+        },
         "recall_at.npy",
         &t,
         &a,
@@ -204,13 +242,31 @@ fn dcg_top2_matches_upstream() {
 #[test]
 fn map_top2_matches_upstream() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Map { top: 2, border: 0.5 }, "map_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Map {
+            top: 2,
+            border: 0.5,
+        },
+        "map_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn mrr_top2_matches_upstream() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::Mrr { top: 2, border: 0.5 }, "mrr_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::Mrr {
+            top: 2,
+            border: 0.5,
+        },
+        "mrr_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
@@ -222,14 +278,26 @@ fn err_top2_matches_upstream() {
 #[test]
 fn pfound_top2_matches_upstream() {
     let (t, a, g) = metric_inputs();
-    gate(EvalMetric::PFound { top: 2, decay: 0.85 }, "pfound_top2.npy", &t, &a, &g);
+    gate(
+        EvalMetric::PFound {
+            top: 2,
+            decay: 0.85,
+        },
+        "pfound_top2.npy",
+        &t,
+        &a,
+        &g,
+    );
 }
 
 #[test]
 fn precision_at_top2_matches_upstream() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::PrecisionAt { top: 2, border: 0.5 },
+        EvalMetric::PrecisionAt {
+            top: 2,
+            border: 0.5,
+        },
         "precision_at_top2.npy",
         &t,
         &a,
@@ -241,7 +309,10 @@ fn precision_at_top2_matches_upstream() {
 fn recall_at_top2_matches_upstream() {
     let (t, a, g) = metric_inputs();
     gate(
-        EvalMetric::RecallAt { top: 2, border: 0.5 },
+        EvalMetric::RecallAt {
+            top: 2,
+            border: 0.5,
+        },
         "recall_at_top2.npy",
         &t,
         &a,

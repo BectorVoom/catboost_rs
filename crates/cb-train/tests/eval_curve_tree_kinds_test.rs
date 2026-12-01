@@ -16,7 +16,12 @@
 //!
 //! The device grow path is explicitly excluded when `eval_sets` is non-empty, so
 //! nothing masked this.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use cb_backend::CpuBackend;
 use cb_compute::{LeafMethod, Loss};
@@ -27,7 +32,13 @@ use cb_train::{
 /// A small, learnable regression corpus: `y` is a clean linear function of two
 /// informative float features, so ANY working boosting run drives the eval RMSE
 /// down monotonically for the first several iterations.
-fn corpus() -> (Vec<Vec<f32>>, Vec<Vec<f64>>, Vec<f64>, Vec<Vec<f32>>, Vec<f64>) {
+fn corpus() -> (
+    Vec<Vec<f32>>,
+    Vec<Vec<f64>>,
+    Vec<f64>,
+    Vec<Vec<f32>>,
+    Vec<f64>,
+) {
     let n = 120_usize;
     let f0: Vec<f32> = (0..n).map(|i| (i % 13) as f32).collect();
     let f1: Vec<f32> = (0..n).map(|i| (i % 7) as f32).collect();
@@ -115,9 +126,8 @@ fn run(grow_policy: EGrowPolicy, iterations: usize, use_best_model: bool) -> (us
         Some(&mut curve),
     )
     .expect("training with an eval set must succeed");
-    let tree_count = model.oblivious_trees.len()
-        + model.non_symmetric_trees.len()
-        + model.region_trees.len();
+    let tree_count =
+        model.oblivious_trees.len() + model.non_symmetric_trees.len() + model.region_trees.len();
     (tree_count, curve)
 }
 
@@ -129,7 +139,11 @@ fn run(grow_policy: EGrowPolicy, iterations: usize, use_best_model: bool) -> (us
 fn the_eval_curve_advances_under_a_non_symmetric_grow_policy() {
     for policy in [EGrowPolicy::Lossguide, EGrowPolicy::Depthwise] {
         let (_, curve) = run(policy, 20, false);
-        assert_eq!(curve.len(), 20, "one metric value per iteration ({policy:?})");
+        assert_eq!(
+            curve.len(),
+            20,
+            "one metric value per iteration ({policy:?})"
+        );
         let first = curve[0];
         assert!(
             curve.iter().any(|v| (v - first).abs() > 1e-9),

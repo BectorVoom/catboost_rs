@@ -43,8 +43,16 @@ impl Runtime for CpuHostRuntime {
         target: &[f64],
         _approx_dimension: usize,
     ) -> CbResult<Derivatives> {
-        let der1 = approx.iter().zip(target).map(|(&a, &t)| rmse_der1(a, t)).collect();
-        let der2 = approx.iter().zip(target).map(|(&a, &t)| rmse_der2(a, t)).collect();
+        let der1 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der1(a, t))
+            .collect();
+        let der2 = approx
+            .iter()
+            .zip(target)
+            .map(|(&a, &t)| rmse_der2(a, t))
+            .collect();
         Ok(Derivatives { der1, der2 })
     }
 }
@@ -137,7 +145,9 @@ fn pool(threads: usize) -> rayon::ThreadPool {
 // --------------------------------------------------------------------------
 fn part_a() {
     let (n, nf, nbins, iters) = (10_000usize, 20usize, 128usize, 8usize);
-    println!("RSBENCH005 part=A_meta n={n} nf={nf} nbins={nbins} iters={iters} threads_swept=1,2,4,8,16");
+    println!(
+        "RSBENCH005 part=A_meta n={n} nf={nf} nbins={nbins} iters={iters} threads_swept=1,2,4,8,16"
+    );
     for &depth in &[2usize, 4, 6] {
         let (cols, borders, target) = gen(n, nf, nbins);
         let p = params(depth, iters);
@@ -202,7 +212,8 @@ fn part_b() {
 
     // SERIAL accumulation (the rayon-free build_bucket_histogram).
     let t = Instant::now();
-    let mut hist = build_bucket_histogram(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim);
+    let mut hist =
+        build_bucket_histogram(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim);
     for _ in 1..reps {
         hist = build_bucket_histogram(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim);
     }
@@ -331,12 +342,17 @@ fn part_c() {
     let t = Instant::now();
     pl.install(|| {
         for _ in 0..reps {
-            let h = feature_parallel_build(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim);
+            let h =
+                feature_parallel_build(&bins, &der1, &weight, &leaf_of, n_leaves, nf, nbins, dim);
             black_box(&h);
         }
     });
     let t_par_ms = t.elapsed().as_secs_f64() * 1000.0 / reps as f64;
-    let speedup = if t_par_ms > 0.0 { t_serial_ms / t_par_ms } else { 0.0 };
+    let speedup = if t_par_ms > 0.0 {
+        t_serial_ms / t_par_ms
+    } else {
+        0.0
+    };
 
     println!(
         "RSBENCH005 part=C n={n} nf={nf} nbins={nbins} n_leaves={n_leaves} \
@@ -348,10 +364,15 @@ fn part_c() {
 #[test]
 fn spike005_parallel_scaling() {
     if std::env::var("CB_PERF").is_err() {
-        eprintln!("SKIP spike005_parallel_scaling: set CB_PERF=1 to run the parallel-scaling diagnostic");
+        eprintln!(
+            "SKIP spike005_parallel_scaling: set CB_PERF=1 to run the parallel-scaling diagnostic"
+        );
         return;
     }
-    println!("RSBENCH005_META cores={}", std::thread::available_parallelism().map_or(0, |c| c.get()));
+    println!(
+        "RSBENCH005_META cores={}",
+        std::thread::available_parallelism().map_or(0, |c| c.get())
+    );
     part_a();
     part_b();
     part_c();

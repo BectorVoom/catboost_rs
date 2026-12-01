@@ -55,11 +55,7 @@ fn extract_len_checked_f64(
 /// pass that accepts non-negative WHOLE numbers and rejects negative / NaN /
 /// non-integral values with a typed error — never the previous silent
 /// `g as u64` saturating cast, which collapsed distinct query groups.
-fn extract_group_ids(
-    obj: &Bound<'_, PyAny>,
-    name: &str,
-    expected: usize,
-) -> PyResult<Vec<u64>> {
+fn extract_group_ids(obj: &Bound<'_, PyAny>, name: &str, expected: usize) -> PyResult<Vec<u64>> {
     let ids = match obj.extract::<Vec<u64>>() {
         Ok(u) => u,
         Err(_) => {

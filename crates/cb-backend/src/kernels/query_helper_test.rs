@@ -148,7 +148,10 @@ fn group_means_and_max_match_cpu_within_epsilon() {
     assert_eq!(dev_means.len(), n_groups, "one mean per query");
     assert_eq!(dev_max.len(), n_groups, "one max per query");
     for &v in dev_means.iter().chain(dev_max.iter()) {
-        assert!(v.is_finite(), "device group reduction must be finite, got {v}");
+        assert!(
+            v.is_finite(),
+            "device group reduction must be finite, got {v}"
+        );
     }
 
     let mean_div = max_abs_divergence(&dev_means, &ref_means);
@@ -159,8 +162,14 @@ fn group_means_and_max_match_cpu_within_epsilon() {
         device_backend_active()
     );
     if device_backend_active() {
-        assert!(mean_div <= TOL, "device group means diverged from CPU: {mean_div:e} > {TOL:e}");
-        assert!(max_div <= TOL, "device group max diverged from CPU: {max_div:e} > {TOL:e}");
+        assert!(
+            mean_div <= TOL,
+            "device group means diverged from CPU: {mean_div:e} > {TOL:e}"
+        );
+        assert!(
+            max_div <= TOL,
+            "device group max diverged from CPU: {max_div:e} > {TOL:e}"
+        );
     }
 }
 
@@ -180,7 +189,10 @@ fn zero_weight_query_mean_is_zero() {
     let div = max_abs_divergence(&dev, &ref_means);
     println!("[query_helper] zero-weight means max_div={div:e}");
     if device_backend_active() {
-        assert!(div <= TOL, "device zero-weight mean diverged: {div:e} > {TOL:e}");
+        assert!(
+            div <= TOL,
+            "device zero-weight mean diverged: {div:e} > {TOL:e}"
+        );
     }
 }
 
@@ -201,8 +213,16 @@ fn empty_group_means_no_fault() {
         .expect("all-empty-group means must not error (n==0 short-circuit, no device launch)");
 
     // Right LENGTH (one mean per group) AND right VALUE (empty group ⇒ 0.0) — not merely no panic.
-    assert_eq!(means.len(), 1, "one mean per group (n_groups == q_offsets.len()-1 == 1)");
-    assert_eq!(means, vec![0.0], "all-empty group mean must be exactly [0.0], not Vec::new()");
+    assert_eq!(
+        means.len(),
+        1,
+        "one mean per group (n_groups == q_offsets.len()-1 == 1)"
+    );
+    assert_eq!(
+        means,
+        vec![0.0],
+        "all-empty group mean must be exactly [0.0], not Vec::new()"
+    );
     println!(
         "[query_helper] empty-group means = {means:?} (device_backend_active={})",
         device_backend_active()
@@ -217,9 +237,11 @@ fn remove_group_means_matches_cpu_bias_removal() {
     let n = values.len();
 
     let ref_qids = cpu_group_ids(&q_offsets, n);
-    let dev_qids =
-        compute_group_ids_host(&q_offsets, n).expect("device group-ids must not error");
-    assert_eq!(dev_qids, ref_qids, "device qids must match the CPU scatter (exact u32)");
+    let dev_qids = compute_group_ids_host(&q_offsets, n).expect("device group-ids must not error");
+    assert_eq!(
+        dev_qids, ref_qids,
+        "device qids must match the CPU scatter (exact u32)"
+    );
 
     let means = cpu_group_means(&values, &weights, &q_offsets);
     let ref_residual: Vec<f64> = (0..n)
@@ -229,7 +251,10 @@ fn remove_group_means_matches_cpu_bias_removal() {
     let dev_residual = remove_group_means_host(&values, &dev_qids, &means)
         .expect("device bias removal must not error");
     assert_eq!(dev_residual.len(), n, "one residual per doc");
-    assert!(dev_residual.iter().all(|v| v.is_finite()), "residuals must be finite");
+    assert!(
+        dev_residual.iter().all(|v| v.is_finite()),
+        "residuals must be finite"
+    );
 
     let div = max_abs_divergence(&dev_residual, &ref_residual);
     println!(
@@ -237,7 +262,10 @@ fn remove_group_means_matches_cpu_bias_removal() {
         device_backend_active()
     );
     if device_backend_active() {
-        assert!(div <= TOL, "device bias removal diverged from CPU: {div:e} > {TOL:e}");
+        assert!(
+            div <= TOL,
+            "device bias removal diverged from CPU: {div:e} > {TOL:e}"
+        );
     }
 }
 
@@ -249,7 +277,9 @@ fn remove_group_means_matches_cpu_bias_removal() {
 #[test]
 fn create_sort_keys_keep_queries_contiguous() {
     if !device_backend_active() {
-        eprintln!("[query_helper] contiguity skipped — segmented_radix_sort needs rocm/cuda (plane scan)");
+        eprintln!(
+            "[query_helper] contiguity skipped — segmented_radix_sort needs rocm/cuda (plane scan)"
+        );
         return;
     }
     let q_offsets = vec![0u32, 4, 5, 11]; // uneven: sizes 4 / 1 / 6
@@ -258,7 +288,11 @@ fn create_sort_keys_keep_queries_contiguous() {
 
     let sorted_docs = shuffle_within_queries_host(&q_offsets, 0x51ED_2024_u64, n)
         .expect("in-query shuffle must not error");
-    assert_eq!(sorted_docs.len(), n, "the shuffle is a permutation of all docs");
+    assert_eq!(
+        sorted_docs.len(),
+        n,
+        "the shuffle is a permutation of all docs"
+    );
 
     // Every doc appears exactly once (a genuine permutation).
     let mut seen = vec![false; n];
@@ -282,15 +316,18 @@ fn create_sort_keys_keep_queries_contiguous() {
     for g in 0..(q_offsets.len() - 1) {
         let begin = q_offsets[g] as usize;
         let end = q_offsets[g + 1] as usize;
-        let mut run: Vec<u32> = sorted_docs
-            .get(begin..end)
-            .unwrap_or(&[])
-            .to_vec();
+        let mut run: Vec<u32> = sorted_docs.get(begin..end).unwrap_or(&[]).to_vec();
         run.sort_unstable();
         let expected: Vec<u32> = (begin as u32..end as u32).collect();
-        assert_eq!(run, expected, "query {g}'s docs must stay within its contiguous slice");
+        assert_eq!(
+            run, expected,
+            "query {g}'s docs must stay within its contiguous slice"
+        );
     }
-    println!("[query_helper] contiguity ok over {n} docs / {} queries", q_offsets.len() - 1);
+    println!(
+        "[query_helper] contiguity ok over {n} docs / {} queries",
+        q_offsets.len() - 1
+    );
 }
 
 /// Test 4: `SampledQuerySize` floors at 2 and never exceeds the query — a backend-independent
@@ -303,16 +340,22 @@ fn sampled_query_size_floors_at_two() {
     let sizes = [1usize, 3, 10];
     let rate = 0.1_f64;
 
-    let sampled = compute_sampled_sizes_host(&q_offsets, rate)
-        .expect("device sampled-size must not error");
+    let sampled =
+        compute_sampled_sizes_host(&q_offsets, rate).expect("device sampled-size must not error");
     assert_eq!(sampled.len(), sizes.len(), "one sampled size per query");
     println!("[query_helper] sampled sizes (rate={rate}) = {sampled:?}");
 
     for (g, &q_size) in sizes.iter().enumerate() {
         let s = sampled[g] as usize;
         let floor = 2usize.min(q_size);
-        assert!(s >= floor, "query {g} (size {q_size}) sampled {s} < floor {floor}");
-        assert!(s <= q_size, "query {g} sampled {s} exceeds query size {q_size}");
+        assert!(
+            s >= floor,
+            "query {g} (size {q_size}) sampled {s} < floor {floor}"
+        );
+        assert!(
+            s <= q_size,
+            "query {g} sampled {s} exceeds query size {q_size}"
+        );
     }
     // The 1-doc query yields exactly 1 (floor capped at qSize), the others exactly 2 under rate 0.1.
     assert_eq!(sampled[0], 1, "1-doc query floors to its single doc, not 2");
@@ -320,9 +363,12 @@ fn sampled_query_size_floors_at_two() {
     assert_eq!(sampled[2], 2, "10-doc query at rate 0.1 floors to 2");
 
     // A larger rate exercises the non-floored path: floor(0.6·10) == 6.
-    let sampled_hi = compute_sampled_sizes_host(&q_offsets, 0.6)
-        .expect("device sampled-size must not error");
-    assert_eq!(sampled_hi[2] as usize, 6, "10-doc query at rate 0.6 samples floor(6.0)=6");
+    let sampled_hi =
+        compute_sampled_sizes_host(&q_offsets, 0.6).expect("device sampled-size must not error");
+    assert_eq!(
+        sampled_hi[2] as usize, 6,
+        "10-doc query at rate 0.6 samples floor(6.0)=6"
+    );
 }
 
 /// Test 5: `FillTakenDocsMask` marks the first `sampled_query_size` docs per query; `FillQueryEndMask`
@@ -352,12 +398,22 @@ fn taken_and_query_end_masks_match_cpu() {
         }
     }
 
-    let dev_taken = fill_taken_docs_mask_host(&q_offsets, rate, n)
-        .expect("device taken-mask must not error");
+    let dev_taken =
+        fill_taken_docs_mask_host(&q_offsets, rate, n).expect("device taken-mask must not error");
     let dev_end = fill_query_end_mask_host(&q_offsets, n).expect("device end-mask must not error");
 
-    assert_eq!(dev_taken, ref_taken, "taken mask must match the CPU first-k reference");
-    assert_eq!(dev_end, ref_end, "query-end mask must mark each query's last doc");
+    assert_eq!(
+        dev_taken, ref_taken,
+        "taken mask must match the CPU first-k reference"
+    );
+    assert_eq!(
+        dev_end, ref_end,
+        "query-end mask must mark each query's last doc"
+    );
     // Query-end mask has exactly one set bit per non-empty query.
-    assert_eq!(dev_end.iter().filter(|&&m| m == 1).count(), sizes.len(), "one end per query");
+    assert_eq!(
+        dev_end.iter().filter(|&&m| m == 1).count(),
+        sizes.len(),
+        "one end per query"
+    );
 }

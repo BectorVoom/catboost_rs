@@ -25,7 +25,12 @@
 //! loads those `.npy` arrays via the standard oracle read path and gates each
 //! stage with `compare_stage` (≤1e-5). NO `#[ignore]`, NO weakened tolerance, NO
 //! fabricated fixtures.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -164,7 +169,10 @@ fn canonical_stages(model: &CbTrainModel, feats: &BowEstimatedFeatures) -> (Vec<
         let mut distinct: Vec<(usize, f64)> = Vec::new();
         for s in &tree.splits {
             let key = (s.feature, s.border);
-            if !distinct.iter().any(|&(f, b)| f == key.0 && (b - key.1).abs() <= 1e-12) {
+            if !distinct
+                .iter()
+                .any(|&(f, b)| f == key.0 && (b - key.1).abs() <= 1e-12)
+            {
                 distinct.push(key);
             }
         }
@@ -256,7 +264,10 @@ fn bow_oracle_predictions_match_upstream() {
         load_f64_vec(&fixture("text_calcers/BoW/predictions.npy")).expect("predictions.npy");
     let n = expected.len();
     // The final-iteration approx is the trailing n_docs slice of the staged buffer.
-    assert!(staged.len() >= n, "staged buffer covers the final iteration");
+    assert!(
+        staged.len() >= n,
+        "staged buffer covers the final iteration"
+    );
     let actual = &staged[staged.len() - n..];
     compare_stage(Stage::Predictions, &expected, actual)
         .unwrap_or_else(|e| panic!("BoW predictions diverged from upstream: {e:?}"));

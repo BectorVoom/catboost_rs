@@ -48,14 +48,15 @@ use std::path::Path;
 
 use flatbuffers::{FlatBufferBuilder, WIPOffset};
 
-use crate::ctr_data::{ctr_base_key, decode_ctr_model_parts, encode_ctr_model_parts, ECtrType, Prior};
+use crate::ctr_data::{
+    ctr_base_key, decode_ctr_model_parts, encode_ctr_model_parts, ECtrType, Prior,
+};
 use crate::error::ModelError;
 use crate::model_generated::ncat_boost_fbs::{
-    root_as_tmodel_core, ECtrType as CoreECtrType, ENanValueTreatment, TCatFeature, TCatFeatureArgs,
-    TCtrFeature,
-    TCtrFeatureArgs, TFeatureCombination, TFeatureCombinationArgs, TFloatFeature,
-    TFloatFeatureArgs, TKeyValue, TKeyValueArgs, TModelCore, TModelCoreArgs, TModelCtr,
-    TModelCtrArgs, TModelCtrBase, TModelCtrBaseArgs, TModelTrees, TModelTreesArgs,
+    root_as_tmodel_core, ECtrType as CoreECtrType, ENanValueTreatment, TCatFeature,
+    TCatFeatureArgs, TCtrFeature, TCtrFeatureArgs, TFeatureCombination, TFeatureCombinationArgs,
+    TFloatFeature, TFloatFeatureArgs, TKeyValue, TKeyValueArgs, TModelCore, TModelCoreArgs,
+    TModelCtr, TModelCtrArgs, TModelCtrBase, TModelCtrBaseArgs, TModelTrees, TModelTreesArgs,
     TNonSymmetricTreeStepNode, TOneHotFeature, TOneHotFeatureArgs,
 };
 use crate::{CtrSplit, Model, ModelSplit, NonSymmetricTree, ObliviousTree, Split};
@@ -89,7 +90,9 @@ fn build_bin_features(float_feature_borders: &[Vec<f64>]) -> Vec<BinFeature> {
         .iter()
         .enumerate()
         .flat_map(|(feature, borders)| {
-            borders.iter().map(move |&border| BinFeature { feature, border })
+            borders
+                .iter()
+                .map(move |&border| BinFeature { feature, border })
         })
         .collect()
 }
@@ -157,7 +160,10 @@ fn build_one_hot_features(model: &Model) -> OneHotFeaturePlan {
     for tree in &model.oblivious_trees {
         for split in &tree.splits {
             if let ModelSplit::OneHot(oh) = split {
-                grouped.entry(oh.cat_feature).or_default().insert(oh.value_hash);
+                grouped
+                    .entry(oh.cat_feature)
+                    .or_default()
+                    .insert(oh.value_hash);
             }
         }
     }
@@ -219,7 +225,9 @@ fn one_hot_split_to_global_index(
         .and_then(|g| g.checked_add(value_index))
         .ok_or_else(|| ModelError::Serialize("one-hot global split index overflow".to_owned()))?;
     i32::try_from(global).map_err(|_| {
-        ModelError::SchemaVersion(format!("one-hot global split index {global} exceeds i32 range"))
+        ModelError::SchemaVersion(format!(
+            "one-hot global split index {global} exceeds i32 range"
+        ))
     })
 }
 
@@ -354,9 +362,12 @@ fn ctr_split_to_global_index(
     ctr_bin_base: usize,
     plan: &CtrFeaturePlan,
 ) -> Result<i32, ModelError> {
-    let &c = plan.index_by_key.get(&ctr_identity_key(split)).ok_or_else(|| {
-        ModelError::Serialize("CTR split identity missing from the CtrFeatures plan".to_owned())
-    })?;
+    let &c = plan
+        .index_by_key
+        .get(&ctr_identity_key(split))
+        .ok_or_else(|| {
+            ModelError::Serialize("CTR split identity missing from the CtrFeatures plan".to_owned())
+        })?;
     let identity = plan
         .identities
         .get(c)
@@ -368,11 +379,10 @@ fn ctr_split_to_global_index(
         .ok_or_else(|| {
             ModelError::Serialize("CTR split border missing from its identity".to_owned())
         })?;
-    let offset = plan
-        .offsets
-        .get(c)
-        .copied()
-        .ok_or_else(|| ModelError::Serialize("CtrFeatures plan offset out of range".to_owned()))?;
+    let offset =
+        plan.offsets.get(c).copied().ok_or_else(|| {
+            ModelError::Serialize("CtrFeatures plan offset out of range".to_owned())
+        })?;
     let global = ctr_bin_base
         .checked_add(offset)
         .and_then(|g| g.checked_add(border_index))
@@ -421,9 +431,8 @@ fn build_tctr_feature<'a>(
             TargetBorderClassifierIdx: 0,
         },
     );
-    let target_border_idx = i32::try_from(identity.target_border_idx).map_err(|_| {
-        ModelError::SchemaVersion("TargetBorderIdx exceeds i32 range".to_owned())
-    })?;
+    let target_border_idx = i32::try_from(identity.target_border_idx)
+        .map_err(|_| ModelError::SchemaVersion("TargetBorderIdx exceeds i32 range".to_owned()))?;
     let ctr = TModelCtr::create(
         fbb,
         &TModelCtrArgs {
@@ -670,9 +679,11 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
     // `one_hot_plan.n_bins == 0`, leaving `ctr_bin_base == n_float_bins` and the
     // pre-one-hot wire bytes byte-identical (SPEC-OH-31).
     let one_hot_plan = build_one_hot_features(model);
-    let ctr_bin_base = n_float_bins.checked_add(one_hot_plan.n_bins).ok_or_else(|| {
-        ModelError::Serialize("combined float + one-hot bin count overflow".to_owned())
-    })?;
+    let ctr_bin_base = n_float_bins
+        .checked_add(one_hot_plan.n_bins)
+        .ok_or_else(|| {
+            ModelError::Serialize("combined float + one-hot bin count overflow".to_owned())
+        })?;
 
     // A CTR split must have a matching baked table in `model.ctr_data` (its
     // apply-time lookup key) — never emit a CtrFeature whose table would miss.
@@ -726,7 +737,9 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
             tree_start_offsets.push(node_offset);
             tree_sizes.push(node_count);
             node_offset = node_offset.checked_add(node_count).ok_or_else(|| {
-                ModelError::SchemaVersion("cumulative non-symmetric node offset overflow".to_owned())
+                ModelError::SchemaVersion(
+                    "cumulative non-symmetric node offset overflow".to_owned(),
+                )
             })?;
 
             for (idx, split) in tree.tree_splits.iter().enumerate() {
@@ -765,8 +778,7 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
                 if local_id == u32::MAX {
                     non_symmetric_node_ids.push(u32::MAX);
                 } else {
-                    let global = value_base
-                        + (local_id as usize).saturating_mul(dim.max(1));
+                    let global = value_base + (local_id as usize).saturating_mul(dim.max(1));
                     non_symmetric_node_ids.push(u32::try_from(global).map_err(|_| {
                         ModelError::SchemaVersion(
                             "non-symmetric global leaf id exceeds u32".to_owned(),
@@ -778,12 +790,16 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
             let n_leaves = if dim == 0 { 0 } else { distinct_leaves };
             for l in 0..n_leaves {
                 for d in 0..dim {
-                    let v = tree.leaf_values.get(d * n_leaves + l).copied().ok_or_else(|| {
-                        ModelError::SchemaVersion(
+                    let v = tree
+                        .leaf_values
+                        .get(d * n_leaves + l)
+                        .copied()
+                        .ok_or_else(|| {
+                            ModelError::SchemaVersion(
                             "non-symmetric leaf_values length is not a multiple of approx_dimension"
                                 .to_owned(),
                         )
-                    })?;
+                        })?;
                     leaf_values.push(v);
                 }
             }
@@ -794,9 +810,8 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
 
     let mut split_offset: i32 = 0;
     for tree in &model.oblivious_trees {
-        let size = i32::try_from(tree.splits.len()).map_err(|_| {
-            ModelError::SchemaVersion("tree depth exceeds i32 range".to_owned())
-        })?;
+        let size = i32::try_from(tree.splits.len())
+            .map_err(|_| ModelError::SchemaVersion("tree depth exceeds i32 range".to_owned()))?;
         tree_start_offsets.push(split_offset);
         tree_sizes.push(size);
         split_offset = split_offset.checked_add(size).ok_or_else(|| {
@@ -831,16 +846,23 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
         // wire bytes are byte-identical to the pre-6.2 scalar model. `leaf_weights`
         // stays one-per-leaf (the document partition is shared across dimensions),
         // so it is emitted unchanged at any dimension.
-        let n_leaves = if dim == 0 { 0 } else { tree.leaf_values.len() / dim };
+        let n_leaves = if dim == 0 {
+            0
+        } else {
+            tree.leaf_values.len() / dim
+        };
         for l in 0..n_leaves {
             for d in 0..dim {
                 // Source dim-major index `d * n_leaves + l`; checked `.get` only.
-                let v = tree.leaf_values.get(d * n_leaves + l).copied().ok_or_else(|| {
-                    ModelError::SchemaVersion(
-                        "leaf_values length is not a multiple of approx_dimension"
-                            .to_owned(),
-                    )
-                })?;
+                let v = tree
+                    .leaf_values
+                    .get(d * n_leaves + l)
+                    .copied()
+                    .ok_or_else(|| {
+                        ModelError::SchemaVersion(
+                            "leaf_values length is not a multiple of approx_dimension".to_owned(),
+                        )
+                    })?;
                 leaf_values.push(v);
             }
         }
@@ -931,7 +953,9 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
                 ModelError::Serialize("cat-feature flat index overflow".to_owned())
             })?;
             let flat_index = i32::try_from(flat).map_err(|_| {
-                ModelError::SchemaVersion(format!("cat-feature flat index {flat} exceeds i32 range"))
+                ModelError::SchemaVersion(format!(
+                    "cat-feature flat index {flat} exceeds i32 range"
+                ))
             })?;
             let values_vec = fbb.create_vector(values);
             one_hot_offsets.push(TOneHotFeature::create(
@@ -977,9 +1001,8 @@ fn build_core_blob(model: &Model) -> Result<Vec<u8>, ModelError> {
         Some(fbb.create_vector(&non_symmetric_node_ids))
     };
 
-    let approx_dimension = i32::try_from(dim).map_err(|_| {
-        ModelError::SchemaVersion("approx_dimension exceeds i32 range".to_owned())
-    })?;
+    let approx_dimension = i32::try_from(dim)
+        .map_err(|_| ModelError::SchemaVersion("approx_dimension exceeds i32 range".to_owned()))?;
     let model_trees = TModelTrees::create(
         &mut fbb,
         &TModelTreesArgs {
@@ -1077,14 +1100,12 @@ pub fn decode_cbm(buf: &[u8]) -> Result<Model, ModelError> {
     // BOUND the declared size against the actual remaining bytes BEFORE slicing —
     // a declared size larger than the file is rejected, never allocated/over-read
     // (Security V5 / T-04-03-01).
-    let core = buf
-        .get(8..8usize.saturating_add(declared))
-        .ok_or_else(|| {
-            ModelError::Deserialize(format!(
-                "declared core size {declared} exceeds available {} bytes",
-                buf.len().saturating_sub(8)
-            ))
-        })?;
+    let core = buf.get(8..8usize.saturating_add(declared)).ok_or_else(|| {
+        ModelError::Deserialize(format!(
+            "declared core size {declared} exceeds available {} bytes",
+            buf.len().saturating_sub(8)
+        ))
+    })?;
 
     // VERIFYING accessor — the flatbuffers verifier rejects truncated/corrupt
     // buffers and caps table depth (T-04-03-02); never the `_unchecked` variant.
@@ -1141,12 +1162,9 @@ fn read_class_to_label(core: &TModelCore) -> Result<Vec<f64>, ModelError> {
         for i in 0..info_map.len() {
             let kv = info_map.get(i);
             if kv.Key() == key {
-                let parsed: serde_json::Value =
-                    serde_json::from_str(kv.Value()).map_err(|e| {
-                        ModelError::Deserialize(format!(
-                            "malformed InfoMap {key} JSON value: {e}"
-                        ))
-                    })?;
+                let parsed: serde_json::Value = serde_json::from_str(kv.Value()).map_err(|e| {
+                    ModelError::Deserialize(format!("malformed InfoMap {key} JSON value: {e}"))
+                })?;
                 let labels = parsed
                     .get("class_to_label")
                     .and_then(serde_json::Value::as_array)
@@ -1246,10 +1264,7 @@ fn reconstruct_model(
     // flat-node decode and return early. An oblivious upstream `.cbm` carries an
     // EMPTY `NonSymmetricStepNodes` vector (`Some([])`, NOT `None` — verified
     // catboost 1.2.10), so it falls through to the byte-identical symmetric path.
-    if trees
-        .NonSymmetricStepNodes()
-        .is_some_and(|v| !v.is_empty())
-    {
+    if trees.NonSymmetricStepNodes().is_some_and(|v| !v.is_empty()) {
         // v1 supports CTR splits on OBLIVIOUS trees only (SPEC §2 / research
         // §9.4 scope). A non-symmetric model carrying `CtrFeatures` is a typed
         // error rather than a silent `ctr_data: None` mis-load.
@@ -1262,7 +1277,9 @@ fn reconstruct_model(
             reconstruct_non_symmetric(trees, &bins, &leaf_values, leaf_weights.as_ref(), dim)?;
         let cat_feature_count = decoded_cat_width(
             trees,
-            non_symmetric_trees.iter().flat_map(|t| t.tree_splits.iter()),
+            non_symmetric_trees
+                .iter()
+                .flat_map(|t| t.tree_splits.iter()),
         );
         return Ok(Model {
             cat_feature_count,
@@ -1292,23 +1309,21 @@ fn reconstruct_model(
     let mut weight_cursor: usize = 0;
 
     for ti in 0..tree_sizes.len() {
-        let size = usize::try_from(tree_sizes.get(ti)).map_err(|_| {
-            ModelError::Deserialize("negative tree size".to_owned())
-        })?;
+        let size = usize::try_from(tree_sizes.get(ti))
+            .map_err(|_| ModelError::Deserialize("negative tree size".to_owned()))?;
         // Decode this tree's global split indices into canonical splits.
         let mut splits = Vec::with_capacity(size);
         for off in 0..size {
-            let global = split_cursor.checked_add(off).ok_or_else(|| {
-                ModelError::Deserialize("tree-split cursor overflow".to_owned())
-            })?;
+            let global = split_cursor
+                .checked_add(off)
+                .ok_or_else(|| ModelError::Deserialize("tree-split cursor overflow".to_owned()))?;
             if global >= tree_splits.len() {
                 return Err(ModelError::Deserialize(
                     "TreeSplits shorter than declared tree sizes".to_owned(),
                 ));
             }
-            let gidx = usize::try_from(tree_splits.get(global)).map_err(|_| {
-                ModelError::Deserialize("negative global split index".to_owned())
-            })?;
+            let gidx = usize::try_from(tree_splits.get(global))
+                .map_err(|_| ModelError::Deserialize("negative global split index".to_owned()))?;
             let bin_kind = combined_bins.get(gidx).ok_or_else(|| {
                 ModelError::Deserialize(format!(
                     "global split index {gidx} out of range (bin features: {})",
@@ -1355,10 +1370,12 @@ fn reconstruct_model(
         split_cursor = split_cursor.saturating_add(size);
 
         // Leaf slice for this tree: 2^size leaves, flat-array offset per tree.
-        let leaf_count = 1usize.checked_shl(u32::try_from(size).map_err(|_| {
-            ModelError::Deserialize("tree size exceeds u32".to_owned())
-        })?)
-        .ok_or_else(|| ModelError::Deserialize("2^depth overflowed usize".to_owned()))?;
+        let leaf_count = 1usize
+            .checked_shl(
+                u32::try_from(size)
+                    .map_err(|_| ModelError::Deserialize("tree size exceeds u32".to_owned()))?,
+            )
+            .ok_or_else(|| ModelError::Deserialize("2^depth overflowed usize".to_owned()))?;
 
         let (tree_values, tree_weights) = read_tree_leaves(
             &leaf_values,
@@ -1440,9 +1457,8 @@ fn read_float_feature_borders(trees: &TModelTrees) -> Result<Vec<Vec<f64>>, Mode
     let mut parsed: Vec<(usize, Vec<f64>)> = Vec::with_capacity(features.len());
     for fi in 0..features.len() {
         let ff: TFloatFeature = features.get(fi);
-        let index = usize::try_from(ff.Index()).map_err(|_| {
-            ModelError::Deserialize("negative float-feature Index".to_owned())
-        })?;
+        let index = usize::try_from(ff.Index())
+            .map_err(|_| ModelError::Deserialize("negative float-feature Index".to_owned()))?;
         max_index = max_index.max(index);
         let borders: Vec<f64> = ff
             .Borders()
@@ -1559,8 +1575,7 @@ fn reconstruct_non_symmetric(
                 let gv = usize::try_from(raw_leaf_id).map_err(|_| {
                     ModelError::Deserialize("non-symmetric leaf id exceeds usize".to_owned())
                 })?;
-                min_global_value =
-                    Some(min_global_value.map_or(gv, |m: usize| m.min(gv)));
+                min_global_value = Some(min_global_value.map_or(gv, |m: usize| m.min(gv)));
             }
 
             // Every node carries a split slot. A halt node MAY also be interior on
@@ -1665,9 +1680,9 @@ fn read_tree_leaves(
     let value_span = leaf_count.checked_mul(dim).ok_or_else(|| {
         ModelError::Deserialize("leaf_count * approx_dimension overflow".to_owned())
     })?;
-    let value_end = value_offset.checked_add(value_span).ok_or_else(|| {
-        ModelError::Deserialize("leaf value offset + span overflow".to_owned())
-    })?;
+    let value_end = value_offset
+        .checked_add(value_span)
+        .ok_or_else(|| ModelError::Deserialize("leaf value offset + span overflow".to_owned()))?;
     if value_end > leaf_values.len() {
         return Err(ModelError::Deserialize(
             "LeafValues shorter than declared tree leaves".to_owned(),
@@ -1685,9 +1700,9 @@ fn read_tree_leaves(
     }
     // Weights are one-per-leaf (shared across dimensions). Optional: zero-fill
     // when absent or short.
-    let weight_end = weight_offset.checked_add(leaf_count).ok_or_else(|| {
-        ModelError::Deserialize("leaf weight offset + count overflow".to_owned())
-    })?;
+    let weight_end = weight_offset
+        .checked_add(leaf_count)
+        .ok_or_else(|| ModelError::Deserialize("leaf weight offset + count overflow".to_owned()))?;
     let mut weights = Vec::with_capacity(leaf_count);
     for i in weight_offset..weight_end {
         let w = leaf_weights

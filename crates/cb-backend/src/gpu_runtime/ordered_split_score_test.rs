@@ -166,7 +166,12 @@ fn cpu_ordered_score(
                 Some(&o) => o,
                 None => continue,
             };
-            let bin = fx.bins.get(feature).and_then(|c| c.get(obj)).copied().unwrap_or(0);
+            let bin = fx
+                .bins
+                .get(feature)
+                .and_then(|c| c.get(obj))
+                .copied()
+                .unwrap_or(0);
             let part = part_of.get(obj).copied().unwrap_or(0);
             let side = usize::from(bin > border);
             let leaf = part * 2 + side;
@@ -228,7 +233,12 @@ fn build_segment_bin_sums(fx: &Fixture, part_of: &[usize], n_parts: usize) -> Ve
             let d = fx.der1.get(obj).copied().unwrap_or(0.0);
             let w = fx.weight.get(obj).copied().unwrap_or(0.0);
             for f in 0..N_FEATURES {
-                let bin = fx.bins.get(f).and_then(|c| c.get(obj)).copied().unwrap_or(0);
+                let bin = fx
+                    .bins
+                    .get(f)
+                    .and_then(|c| c.get(obj))
+                    .copied()
+                    .unwrap_or(0);
                 let base = s * seg_stride + part * leaf_stride + (f * N_BINS + bin) * 2;
                 if let Some(slot) = acc.get_mut(base) {
                     *slot += w;
@@ -301,7 +311,12 @@ fn ordered_scorer_matches_cpu_reference_at_level_1() {
     // One already-chosen split defines the two partitions: feature 1, border 1.
     let part_of: Vec<usize> = (0..N)
         .map(|obj| {
-            let bin = fx.bins.get(1).and_then(|c| c.get(obj)).copied().unwrap_or(0);
+            let bin = fx
+                .bins
+                .get(1)
+                .and_then(|c| c.get(obj))
+                .copied()
+                .unwrap_or(0);
             usize::from(bin > 1)
         })
         .collect();
@@ -352,7 +367,12 @@ fn disjoint_range_segments_would_score_differently_than_nested_prefixes() {
                 Some(&o) => o,
                 None => continue,
             };
-            let bin = fx.bins.first().and_then(|c| c.get(obj)).copied().unwrap_or(0);
+            let bin = fx
+                .bins
+                .first()
+                .and_then(|c| c.get(obj))
+                .copied()
+                .unwrap_or(0);
             let side = usize::from(bin > 1);
             if let Some(slot) = sum_d.get_mut(side) {
                 *slot += fx.der1.get(obj).copied().unwrap_or(0.0);
@@ -422,7 +442,13 @@ fn device_prefix_fill_feeds_the_ordered_scorer() {
     let mut bins: Vec<u32> = Vec::with_capacity(N_FEATURES * N);
     for f in 0..N_FEATURES {
         for obj in 0..N {
-            bins.push(fx.bins.get(f).and_then(|c| c.get(obj)).copied().unwrap_or(0) as u32);
+            bins.push(
+                fx.bins
+                    .get(f)
+                    .and_then(|c| c.get(obj))
+                    .copied()
+                    .unwrap_or(0) as u32,
+            );
         }
     }
     let n_buckets = vec![N_BINS; N_FEATURES];
