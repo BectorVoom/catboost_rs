@@ -14,7 +14,7 @@ pipelines can switch with minimal changes.
   (`cpu`, `cuda`, `rocm`, `wgpu`) is chosen at compile time with Cargo
   features. There is no runtime switching.
 
-> **Status:** pre-1.0 (`0.1.0`). The API may change between releases.
+> **Status:** pre-1.0 (`0.2.0`). The API may change between releases.
 > Parity with upstream CatBoost is the goal; anything not yet supported is
 > rejected with a typed error rather than silently approximated.
 
@@ -65,16 +65,20 @@ python3 -m venv .venv
 
 ## Rust
 
-The published crate is `catboost-rs`, which exposes a Builder-pattern API.
-It isn't on crates.io yet, so depend on it from git:
+The Rust crate is published as **`catboost-pure`** and exposes a
+Builder-pattern API. (On crates.io, `catboost-rs` is an unrelated project
+that wraps the C++ library through FFI.)
 
 ```toml
 [dependencies]
-catboost-rs = { git = "https://github.com/BectorVoom/catboost_rs" }
+catboost-pure = "0.2"
 ```
 
+Until 0.2.0 is on crates.io, depend on it from git instead:
+`catboost-pure = { git = "https://github.com/BectorVoom/catboost_rs" }`.
+
 ```rust
-use catboost_rs::{CatBoostBuilder, CatBoostError, IngestSource, Loss, OwnedColumns};
+use catboost_pure::{CatBoostBuilder, CatBoostError, IngestSource, Loss, OwnedColumns};
 
 fn main() -> Result<(), CatBoostError> {
     // Features are column-major: one Vec per feature.
@@ -126,22 +130,27 @@ The crate also provides `cv`, `grid_search`, `randomized_search` and
 Enable exactly one backend:
 
 ```bash
-cargo build -p catboost-rs --no-default-features --features rocm
+cargo build -p catboost-pure --no-default-features --features rocm
 ```
 
 ## Workspace layout
 
-| Crate | Role |
-|---|---|
-| `catboost-rs` | Public Rust API: builder, model, CV and search |
-| `catboost-rs-py` | PyO3 bindings, which build the `catboost_rs` Python module |
-| `cb-core` | Shared error types and primitives, including the ordered float reduction |
-| `cb-data` | `Pool`, data ingestion and quantization |
-| `cb-compute` | Losses, scoring and leaf estimation, generic over runtime and float type |
-| `cb-backend` | CubeCL kernels and selection of the backend runtime |
-| `cb-train` | Boosting loop, tree growing, CTRs and overfitting detection |
-| `cb-model` | Model application, serialization, SHAP, feature importance and export |
-| `cb-oracle` | Parity harness and frozen fixtures generated from `catboost==1.2.10` |
+| Directory | Package | Role |
+|---|---|---|
+| `crates/catboost-rs` | `catboost-pure` | Public Rust API: builder, model, CV and search |
+| `crates/catboost-rs-py` | `catboost-rs-py` (not on crates.io) | PyO3 bindings, which build the `catboost_rs` Python module |
+| `crates/cb-core` | `catboost-pure-core` | Shared error types and primitives, including the ordered float reduction |
+| `crates/cb-data` | `catboost-pure-data` | `Pool`, data ingestion and quantization |
+| `crates/cb-compute` | `catboost-pure-compute` | Losses, scoring and leaf estimation, generic over runtime and float type |
+| `crates/cb-backend` | `catboost-pure-backend` | CubeCL kernels and selection of the backend runtime |
+| `crates/cb-train` | `catboost-pure-train` | Boosting loop, tree growing, CTRs and overfitting detection |
+| `crates/cb-model` | `catboost-pure-model` | Model application, serialization, SHAP, feature importance and export |
+| `crates/cb-oracle` | `cb-oracle` (not on crates.io) | Parity harness and frozen fixtures generated from `catboost==1.2.10` |
+
+The internal `catboost-pure-*` crates are published only because
+`catboost-pure` depends on them; depend on `catboost-pure` itself. Inside the
+workspace their libraries keep short names (`cb_core`, `cb_train`, …), so use
+the package names above with `cargo -p`.
 
 ## Development
 
@@ -170,4 +179,4 @@ Licensed under the [Apache License, Version 2.0](LICENSE).
 
 This is an independent reimplementation and isn't affiliated with or endorsed
 by Yandex. CatBoost is © YANDEX LLC and is also distributed under the Apache
-License 2.0.
+License 2.0; see [NOTICE](NOTICE).

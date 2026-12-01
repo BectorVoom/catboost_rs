@@ -1,0 +1,12 @@
+catboost-rs
+Copyright 2026 The catboost-rs authors
+
+This product is a Rust reimplementation of the CatBoost gradient boosting
+library. Its algorithms are ported from, and its outputs are verified
+against, CatBoost (https://github.com/catboost/catboost):
+
+    CatBoost
+    Copyright 2017-2026 YANDEX LLC
+    Licensed under the Apache License, Version 2.0
+
+This product is not affiliated with or endorsed by YANDEX LLC.
