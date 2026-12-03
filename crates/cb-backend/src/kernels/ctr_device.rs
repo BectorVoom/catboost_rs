@@ -162,15 +162,15 @@ pub(crate) fn combine_projection_bins(
 /// (the host guard rejects `target_border_idx > 1`).
 #[cube(launch)]
 fn ordered_ctr_prefix_kernel(
-    perm: &Array<u32>,
-    bins: &Array<u32>,
-    class: &Array<u32>,
-    prior: &Array<f64>,
-    mode: &Array<u32>,
-    counts: &mut Array<u32>,
-    good: &mut Array<u32>,
-    total: &mut Array<u32>,
-    value: &mut Array<f64>,
+    perm: &[u32],
+    bins: &[u32],
+    class: &[u32],
+    prior: &[f64],
+    mode: &[u32],
+    counts: &mut [u32],
+    good: &mut [u32],
+    total: &mut [u32],
+    value: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         let pr = prior[0];
@@ -256,17 +256,17 @@ fn ordered_ctr_prefix_kernel(
 /// (length `bucket_count`), **PRE-ZEROED by the host** — a reused non-zeroed buffer silently
 /// doubles the tally. Every index derives from a host-validated bound
 /// ([`launch_counter_ctr_resident`] range-checks `bins` against `bucket_count`). Generic over
-/// `F: Float` for the value channel (AGENTS.md generics-float); the tally is `Array<u32>` because
+/// `F: Float` for the value channel (AGENTS.md generics-float); the tally is `[u32]` because
 /// it is an EXACT integer count. `while` with an explicit counter, `if` STATEMENTS only, no
 /// `-inf` literal (Pattern D).
 #[cube(launch)]
 fn counter_ctr_kernel<F: Float>(
-    bins: &Array<u32>,
-    prior: &Array<F>,
-    counts: &mut Array<u32>,
-    good: &mut Array<u32>,
-    total: &mut Array<u32>,
-    value: &mut Array<F>,
+    bins: &[u32],
+    prior: &[F],
+    counts: &mut [u32],
+    good: &mut [u32],
+    total: &mut [u32],
+    value: &mut [F],
 ) {
     if ABSOLUTE_POS == 0 {
         let pr = prior[0];
@@ -325,7 +325,7 @@ fn counter_ctr_kernel<F: Float>(
 /// hist[bucket].count = c + 1
 /// ```
 ///
-/// # The `Array<f32>` accumulator is a PARITY CONTRACT, not an oversight
+/// # The `[f32]` accumulator is a PARITY CONTRACT, not an oversight
 /// AGENTS.md mandates generics-float for new kernels; `sums` / `out_sum` are the **documented
 /// exception** (`PLAN.md` §2.4): a buffer whose WIDTH is a parity contract stays concrete.
 /// `TCtrMeanHistory::Sum` is a `float` upstream (`online_ctr.h:373`), the CPU side pins that with
@@ -352,16 +352,16 @@ fn counter_ctr_kernel<F: Float>(
 /// counter, no iterator adapters, no `if` EXPRESSION, no `-inf` literal (Pattern D).
 #[cube(launch)]
 fn btmv_ctr_prefix_kernel<F: Float>(
-    perm: &Array<u32>,
-    bins: &Array<u32>,
-    class: &Array<u32>,
-    prior: &Array<F>,
-    divisor: &Array<f32>,
-    sums: &mut Array<f32>,
-    cnts: &mut Array<u32>,
-    out_sum: &mut Array<f32>,
-    out_cnt: &mut Array<u32>,
-    value: &mut Array<F>,
+    perm: &[u32],
+    bins: &[u32],
+    class: &[u32],
+    prior: &[F],
+    divisor: &[f32],
+    sums: &mut [f32],
+    cnts: &mut [u32],
+    out_sum: &mut [f32],
+    out_cnt: &mut [u32],
+    value: &mut [F],
 ) {
     if ABSOLUTE_POS == 0 {
         let pr = prior[0];
@@ -396,7 +396,7 @@ fn btmv_ctr_prefix_kernel<F: Float>(
 /// loop). Elementwise, bounds-guarded (the host launches enough cubes to cover `out_bins`).
 /// Generic over `F: Float` (AGENTS.md generics-float); no `-inf` literal (Pattern D).
 #[cube(launch)]
-fn binarize_ctr_kernel<F: Float>(values: &Array<F>, borders: &Array<F>, out_bins: &mut Array<u32>) {
+fn binarize_ctr_kernel<F: Float>(values: &[F], borders: &[F], out_bins: &mut [u32]) {
     if ABSOLUTE_POS < out_bins.len() {
         let v = values[ABSOLUTE_POS];
         let k = borders.len();
@@ -527,7 +527,7 @@ const MAX_TARGET_BORDER_IDX: u32 = 1;
 /// type this kernel implements, or `target_border_idx` exceeds the binclf class count.
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_ordered_ctr_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     perm: &[u32],
     bins: &[u32],
     class: &[u32],
@@ -609,20 +609,20 @@ pub(crate) fn launch_ordered_ctr_resident(
 
         // Serial single-thread launch (unit 0 loops the permutation); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
-        ordered_ctr_prefix_kernel::launch::<SelectedRuntime>(
+        let dim = CubeDim::new_1d(1);
+        ordered_ctr_prefix_kernel::launch(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(perm_h, n) },
-            unsafe { ArrayArg::from_raw_parts(bins_h, n) },
-            unsafe { ArrayArg::from_raw_parts(class_h, n) },
-            unsafe { ArrayArg::from_raw_parts(prior_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(mode_h, 2) },
-            unsafe { ArrayArg::from_raw_parts(counts_h, scratch_len) },
-            unsafe { ArrayArg::from_raw_parts(good_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(total_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(value_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(perm_h, n) },
+            unsafe { BufferArg::from_raw_parts(bins_h, n) },
+            unsafe { BufferArg::from_raw_parts(class_h, n) },
+            unsafe { BufferArg::from_raw_parts(prior_h, 1) },
+            unsafe { BufferArg::from_raw_parts(mode_h, 2) },
+            unsafe { BufferArg::from_raw_parts(counts_h, scratch_len) },
+            unsafe { BufferArg::from_raw_parts(good_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(total_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(value_h.clone(), n) },
         );
         Ok(ResidentCtr {
             good: good_h,
@@ -655,7 +655,7 @@ pub(crate) fn launch_ordered_ctr_resident(
 /// [`CbError::LengthMismatch`] if `bins` disagrees with `n`.
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_counter_ctr_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     bins: &[u32],
     prior: f64,
     bucket_count: usize,
@@ -704,19 +704,19 @@ pub(crate) fn launch_counter_ctr_resident(
 
         // Serial single-thread launch (unit 0 runs the three passes); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
+        let dim = CubeDim::new_1d(1);
         // The kernel is generic over `F: Float`; the launch pins `f64` because the CTR seam is
         // f64 end to end (WR-02) and `binarize_ctr_column_resident` binarizes at f64.
-        counter_ctr_kernel::launch::<f64, SelectedRuntime>(
+        counter_ctr_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bins_h, n) },
-            unsafe { ArrayArg::from_raw_parts(prior_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(counts_h, scratch_len) },
-            unsafe { ArrayArg::from_raw_parts(good_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(total_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(value_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(bins_h, n) },
+            unsafe { BufferArg::from_raw_parts(prior_h, 1) },
+            unsafe { BufferArg::from_raw_parts(counts_h, scratch_len) },
+            unsafe { BufferArg::from_raw_parts(good_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(total_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(value_h.clone(), n) },
         );
         Ok(ResidentCtr {
             good: good_h,
@@ -752,7 +752,7 @@ pub(crate) fn launch_counter_ctr_resident(
 /// [`CbError::LengthMismatch`] if `bins`/`class` disagree with `perm`.
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_btmv_ctr_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     perm: &[u32],
     bins: &[u32],
     class: &[u32],
@@ -832,24 +832,24 @@ pub(crate) fn launch_btmv_ctr_resident(
 
         // Serial single-thread launch (unit 0 loops the permutation); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
+        let dim = CubeDim::new_1d(1);
         // The kernel is generic over `F: Float` for the prior/value channel; the launch pins `f64`
         // because the CTR seam is f64 end to end (WR-02) and `binarize_ctr_column_resident`
         // binarizes at f64. The `sums`/`out_sum` accumulator stays `f32` inside the kernel.
-        btmv_ctr_prefix_kernel::launch::<f64, SelectedRuntime>(
+        btmv_ctr_prefix_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(perm_h, n) },
-            unsafe { ArrayArg::from_raw_parts(bins_h, n) },
-            unsafe { ArrayArg::from_raw_parts(class_h, n) },
-            unsafe { ArrayArg::from_raw_parts(prior_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(divisor_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(sums_h, scratch_len) },
-            unsafe { ArrayArg::from_raw_parts(cnts_h, scratch_len) },
-            unsafe { ArrayArg::from_raw_parts(out_sum_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(out_cnt_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(value_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(perm_h, n) },
+            unsafe { BufferArg::from_raw_parts(bins_h, n) },
+            unsafe { BufferArg::from_raw_parts(class_h, n) },
+            unsafe { BufferArg::from_raw_parts(prior_h, 1) },
+            unsafe { BufferArg::from_raw_parts(divisor_h, 1) },
+            unsafe { BufferArg::from_raw_parts(sums_h, scratch_len) },
+            unsafe { BufferArg::from_raw_parts(cnts_h, scratch_len) },
+            unsafe { BufferArg::from_raw_parts(out_sum_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(out_cnt_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(value_h.clone(), n) },
         );
         Ok(ResidentCtrMean {
             sum: out_sum_h,
@@ -869,7 +869,7 @@ pub(crate) fn launch_btmv_ctr_resident(
 /// [`CbError::OutOfRange`] on the wgpu f64 path (WR-02).
 #[cfg(not(feature = "wgpu"))]
 pub(crate) fn binarize_ctr_column_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     value_h: &Handle,
     borders: &[f64],
     n: usize,
@@ -881,14 +881,14 @@ pub(crate) fn binarize_ctr_column_resident(
     let borders_h = client.create(cubecl::bytes::Bytes::from_elems(borders.to_vec()));
     let num_cubes = n.div_ceil(32).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim { x: 32, y: 1, z: 1 };
-    binarize_ctr_kernel::launch::<f64, SelectedRuntime>(
+    let dim = CubeDim::new_1d(32);
+    binarize_ctr_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(value_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(borders_h, borders.len()) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(value_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(borders_h, borders.len()) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), n) },
     );
     Ok(out)
 }
@@ -898,7 +898,7 @@ pub(crate) fn binarize_ctr_column_resident(
 /// for the session's `cfg`-independent call site.
 #[cfg(feature = "wgpu")]
 pub(crate) fn binarize_ctr_column_resident(
-    _client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    _client: &cubecl::client::Client,
     _value_h: &Handle,
     _borders: &[f64],
     _n: usize,
@@ -947,8 +947,8 @@ pub(crate) fn compute_ordered_ctr_host_mode(
     if n == 0 {
         return Ok((Vec::new(), Vec::new(), Vec::new()));
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let res = launch_ordered_ctr_resident(
         &client,
         perm,
@@ -1003,8 +1003,8 @@ pub(crate) fn compute_counter_ctr_host(
     if n == 0 {
         return Ok((Vec::new(), Vec::new(), Vec::new()));
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let res = launch_counter_ctr_resident(&client, bins, prior, bucket_count, n)?;
     let good_b = client.read_one(res.good).map_err(|e| {
         CbError::Degenerate(format!("CubeCL Counter CTR good read-back failed: {e:?}"))
@@ -1046,8 +1046,8 @@ pub(crate) fn binarize_counter_column_host(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let res = launch_counter_ctr_resident(&client, bins, prior, bucket_count, n)?;
     let bins_h = binarize_ctr_column_resident(&client, &res.value, borders, n)?;
     let bytes = client.read_one(bins_h).map_err(|e| {
@@ -1081,8 +1081,8 @@ pub(crate) fn compute_btmv_ctr_host(
     if n == 0 {
         return Ok((Vec::new(), Vec::new(), Vec::new()));
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let res =
         launch_btmv_ctr_resident(&client, perm, bins, class, prior, divisor, bucket_count, n)?;
     let sum_b = client
@@ -1104,11 +1104,11 @@ pub(crate) fn compute_btmv_ctr_host(
 }
 
 /// DCTR-12 (C-2.1) read-back of the resident BTMV `sum` buffer as RAW BYTES, so the output-width
-/// pin can assert the on-device element width without the test constructing a `ComputeClient`
+/// pin can assert the on-device element width without the test constructing a `Client`
 /// (source/test separation). Deliberately does NOT interpret the bytes.
 ///
 /// **Scope**: this observes the per-document OUTPUT buffer, not the per-bucket accumulator — an
-/// `Array<f64>` bucket history feeding an `f32` output would produce the same byte length. The
+/// `[f64]` bucket history feeding an `f32` output would produce the same byte length. The
 /// numeric width proof is `btmv_f32_accumulation_width_is_load_bearing`.
 ///
 /// # Errors
@@ -1126,8 +1126,8 @@ pub(crate) fn read_btmv_sum_bytes(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let res =
         launch_btmv_ctr_resident(&client, perm, bins, class, prior, divisor, bucket_count, n)?;
     let sum_b = client
@@ -1158,8 +1158,8 @@ pub(crate) fn binarize_btmv_column_host(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let res =
         launch_btmv_ctr_resident(&client, perm, bins, class, prior, divisor, bucket_count, n)?;
     let bins_h = binarize_ctr_column_resident(&client, &res.value, borders, n)?;
@@ -1187,8 +1187,8 @@ pub(crate) fn binarize_ctr_column_host(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let res = launch_ordered_ctr_resident(
         &client,
         perm,

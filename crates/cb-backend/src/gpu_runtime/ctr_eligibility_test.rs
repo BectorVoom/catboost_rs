@@ -32,7 +32,7 @@
 //! # Backend
 //!
 //! [`super::resident_combination_eligible`] is a pure host predicate — it touches no
-//! `ComputeClient` and launches no kernel — so this module runs under **every** backend,
+//! `Client` and launches no kernel — so this module runs under **every** backend,
 //! including the default `cpu` one and `wgpu`. No GPU is required. The same is true of
 //! [`super::resident_eligible_max_bucket_count`], which is a fold over host slices.
 //!

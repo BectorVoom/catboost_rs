@@ -38,6 +38,7 @@
 
 use cubecl::prelude::*;
 use cubecl::server::Handle;
+use cubecl_runtime::runtime::Runtime;
 
 use cb_core::{CbError, CbResult};
 
@@ -92,11 +93,7 @@ fn run_radix_sort_device(keys: &[u32], values: &[u32]) -> CbResult<(Vec<u32>, Ve
 
     let device = <SelectedRuntime as Runtime>::Device::default();
     let client = <SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim32 = CubeDim::new_1d(cube_dim() as u32);
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 
@@ -115,25 +112,25 @@ fn run_radix_sort_device(keys: &[u32], values: &[u32]) -> CbResult<(Vec<u32>, Ve
 
     for bit in 0..num_bits {
         let flags_h = client.empty(n * std::mem::size_of::<f64>());
-        radix_bit_flag_kernel::launch::<f64, SelectedRuntime>(
+        radix_bit_flag_kernel::launch::<f64>(
             &client,
             count.clone(),
             dim32,
-            unsafe { ArrayArg::from_raw_parts(cur_keys.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(flags_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(cur_keys.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(flags_h.clone(), n) },
             bit,
         );
         let ones_before_h = full_scan_into::<f64>(&client, flags_h, n, false)?;
         let total_zeros = keys.iter().filter(|&&k| (k >> bit) & 1 == 0).count() as u32;
-        reorder_one_bit_scatter_kernel::launch::<f64, SelectedRuntime>(
+        reorder_one_bit_scatter_kernel::launch::<f64>(
             &client,
             count.clone(),
             dim32,
-            unsafe { ArrayArg::from_raw_parts(cur_keys.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(cur_vals.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(ones_before_h, n) },
-            unsafe { ArrayArg::from_raw_parts(alt_keys.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(alt_vals.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(cur_keys.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(cur_vals.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(ones_before_h, n) },
+            unsafe { BufferArg::from_raw_parts(alt_keys.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(alt_vals.clone(), n) },
             bit,
             total_zeros,
         );

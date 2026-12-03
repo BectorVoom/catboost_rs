@@ -98,8 +98,8 @@ fn rotate_right_u32(v: u32, r: u32) -> u32 {
 /// [`cb_core::rng::pcg_mix`] exactly.
 #[cube]
 fn pcg_mix(x: u64) -> u32 {
-    let xorshifted = u32::cast_from(((x >> 18u32) ^ x) >> 27u32);
-    let rot = u32::cast_from(x >> 59u32);
+    let xorshifted = u32::cast_from(((x >> 18u64) ^ x) >> 27u64);
+    let rot = u32::cast_from(x >> 59u64);
     rotate_right_u32(xorshifted, rot)
 }
 
@@ -125,10 +125,10 @@ fn fast_log2f(value: f32) -> f32 {
 /// Serial single-thread (unit 0) — the stream is inherently sequential; each object consumes
 /// ONE `gen_rand` (r1 high 32, r2 low 32). `base = [r1x, r1c, r2x, r2c]` is the resident base
 /// state the host snapshotted from the validated RNG. `rate` is the f32-rounded sample rate
-/// (length-1). Output `keep` is `0`/`1` per object (Array<u32>, integer-exact vs the CPU
+/// (length-1). Output `keep` is `0`/`1` per object ([u32], integer-exact vs the CPU
 /// control mask). No `-inf`, no host reach.
 #[cube(launch)]
-fn bootstrap_bernoulli_kernel(base: &Array<u64>, rate: &Array<f64>, keep: &mut Array<u32>) {
+fn bootstrap_bernoulli_kernel(base: &[u64], rate: &[f64], keep: &mut [u32]) {
     if ABSOLUTE_POS == 0 {
         let a = LCG_MULTIPLIER;
         let mut r1x = base[0];
@@ -144,8 +144,8 @@ fn bootstrap_bernoulli_kernel(base: &Array<u64>, rate: &Array<f64>, keep: &mut A
             let hi = pcg_mix(r1x);
             r2x = r2x * a + r2c;
             let lo = pcg_mix(r2x);
-            let rand64 = (u64::cast_from(hi) << 32u32) | u64::cast_from(lo);
-            let real1 = f64::cast_from(rand64 >> 11u32) * REAL1_INV;
+            let rand64 = (u64::cast_from(hi) << 32u64) | u64::cast_from(lo);
+            let real1 = f64::cast_from(rand64 >> 11u64) * REAL1_INV;
             let mut k = 0u32;
             if real1 < rate_v {
                 k = 1u32;
@@ -163,7 +163,7 @@ fn bootstrap_bernoulli_kernel(base: &Array<u64>, rate: &Array<f64>, keep: &mut A
 /// exact `ln` (within ε=1e-4 of upstream's `FastLogf` approximation — see module docs). Output
 /// `weights` is f64 per object.
 #[cube(launch)]
-fn bootstrap_bayesian_kernel(seed: &Array<u64>, temp: &Array<f64>, weights: &mut Array<f64>) {
+fn bootstrap_bayesian_kernel(seed: &[u64], temp: &[f64], weights: &mut [f64]) {
     if ABSOLUTE_POS == 0 {
         let a = LCG_MULTIPLIER;
         let rand_seed = seed[0];
@@ -184,7 +184,7 @@ fn bootstrap_bayesian_kernel(seed: &Array<u64>, temp: &Array<f64>, weights: &mut
             let s1_lo = pcg_mix(dx);
             dx = dx * a + dc;
             let s1_hi = pcg_mix(dx);
-            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u32);
+            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u64);
             // seq1 = gen_rand32.
             dx = dx * a + dc;
             let seq1 = pcg_mix(dx);
@@ -193,7 +193,7 @@ fn bootstrap_bayesian_kernel(seed: &Array<u64>, temp: &Array<f64>, weights: &mut
             let s2_lo = pcg_mix(dx);
             dx = dx * a + dc;
             let s2_hi = pcg_mix(dx);
-            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u32);
+            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u64);
             // seq2 = gen_rand32.
             dx = dx * a + dc;
             let seq2 = pcg_mix(dx);
@@ -206,9 +206,9 @@ fn bootstrap_bayesian_kernel(seed: &Array<u64>, temp: &Array<f64>, weights: &mut
                 r2seq = !seq2;
             }
             let mut r1x = seed1;
-            let r1c = (u64::cast_from(seq1) << 1u32) | 1u64;
+            let r1c = (u64::cast_from(seq1) << 1u64) | 1u64;
             let mut r2x = seed2;
-            let r2c = (u64::cast_from(r2seq) << 1u32) | 1u64;
+            let r2c = (u64::cast_from(r2seq) << 1u64) | 1u64;
 
             // advance(10): 10 sequential iterates on each stream's state (comptime-unrolled;
             // a plain runtime counter is ambiguous to infer in `#[cube]`).
@@ -228,8 +228,8 @@ fn bootstrap_bayesian_kernel(seed: &Array<u64>, temp: &Array<f64>, weights: &mut
                 let hi = pcg_mix(r1x);
                 r2x = r2x * a + r2c;
                 let lo = pcg_mix(r2x);
-                let rand64 = (u64::cast_from(hi) << 32u32) | u64::cast_from(lo);
-                let u = f64::cast_from(rand64 >> 11u32) * REAL1_INV;
+                let rand64 = (u64::cast_from(hi) << 32u64) | u64::cast_from(lo);
+                let u = f64::cast_from(rand64 >> 11u64) * REAL1_INV;
                 // GenerateBayessianWeight (tensor_search_helpers.cpp:322): all f32 —
                 // `w = (-FastLogf((float)u + 1e-100f))^temp`, FastLogf = ln2 * FastLog2f.
                 // `1e-100f` underflows to 0 in f32 (same as upstream), so it is a no-op guard.
@@ -279,7 +279,7 @@ const POISSON_MAX_ALPHA: f64 = 20.0;
 /// No `-inf` literal (a `u == 0` draw yields a runtime `-inf` from `ln`, which exits the loop
 /// with count 0 — exactly what upstream does).
 #[cube(launch)]
-fn poisson_bootstrap_kernel(seeds: &mut Array<u64>, cfg: &Array<f32>, weights: &mut Array<f64>) {
+fn poisson_bootstrap_kernel(seeds: &mut [u64], cfg: &[f32], weights: &mut [f64]) {
     let n = weights.len();
     let t = ABSOLUTE_POS;
     // Threads past the object count do no work; upstream writes their seed back unchanged,
@@ -305,11 +305,11 @@ fn poisson_bootstrap_kernel(seeds: &mut Array<u64>, cfg: &Array<f32>, weights: &
                 // `AdvanceSeed(&s)` (random_gen.cuh:7-15): two independent 16-bit
                 // multiply-with-carry steps on the high/low halves. u32 arithmetic wraps
                 // natively on device, matching C++ unsigned wraparound.
-                let v0 = u32::cast_from(s >> 32u32);
+                let v0 = u32::cast_from(s >> 32u64);
                 let u0 = u32::cast_from(s & 0xFFFF_FFFFu64);
                 let v = 36969u32 * (v0 & 0xFFFFu32) + (v0 >> 16u32);
                 let u = 18000u32 * (u0 & 0xFFFFu32) + (u0 >> 16u32);
-                s = (u64::cast_from(v) << 32u32) | u64::cast_from(u);
+                s = (u64::cast_from(v) << 32u64) | u64::cast_from(u);
                 // `NextUniform` (random_gen.cuh:22-29) re-splits the advanced state; `(v << 16)
                 // + u` is u32 arithmetic (wrapping) BEFORE the widening to f64.
                 let mixed = (v << 16u32) + u;
@@ -357,7 +357,7 @@ fn wgpu_reject() -> CbError {
 /// to a zero-length handle (no launch). No read-back on this path.
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_bootstrap_weights_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     kind: DeviceBootstrapKind,
     base_state: [u64; 4],
     rand_seed: u64,
@@ -379,7 +379,7 @@ pub(crate) fn launch_bootstrap_weights_resident(
         let out = client.empty(n * std::mem::size_of::<f64>());
         // Serial single-thread launch (unit 0 loops the stream); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
+        let dim = CubeDim::new_1d(1);
         match kind {
             DeviceBootstrapKind::Bernoulli => {
                 // The Bernoulli kernel writes a u32 keep-mask; run it into a u32 buffer, then
@@ -389,13 +389,13 @@ pub(crate) fn launch_bootstrap_weights_resident(
                 // f32-round the rate exactly as the CPU (`BernoulliSampleRate` is f32).
                 let rate = f64::from(sample_rate as f32);
                 let rate_h = client.create(cubecl::bytes::Bytes::from_elems(vec![rate]));
-                bootstrap_bernoulli_kernel::launch::<SelectedRuntime>(
+                bootstrap_bernoulli_kernel::launch(
                     client,
                     count,
                     dim,
-                    unsafe { ArrayArg::from_raw_parts(base_h, 4) },
-                    unsafe { ArrayArg::from_raw_parts(rate_h, 1) },
-                    unsafe { ArrayArg::from_raw_parts(keep.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(base_h, 4) },
+                    unsafe { BufferArg::from_raw_parts(rate_h, 1) },
+                    unsafe { BufferArg::from_raw_parts(keep.clone(), n) },
                 );
                 widen_u32_to_f64(client, &keep, n)
             }
@@ -403,13 +403,13 @@ pub(crate) fn launch_bootstrap_weights_resident(
                 let seed_h = client.create(cubecl::bytes::Bytes::from_elems(vec![rand_seed]));
                 let temp = f64::from(bagging_temperature as f32);
                 let temp_h = client.create(cubecl::bytes::Bytes::from_elems(vec![temp]));
-                bootstrap_bayesian_kernel::launch::<SelectedRuntime>(
+                bootstrap_bayesian_kernel::launch(
                     client,
                     count,
                     dim,
-                    unsafe { ArrayArg::from_raw_parts(seed_h, 1) },
-                    unsafe { ArrayArg::from_raw_parts(temp_h, 1) },
-                    unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(seed_h, 1) },
+                    unsafe { BufferArg::from_raw_parts(temp_h, 1) },
+                    unsafe { BufferArg::from_raw_parts(out.clone(), n) },
                 );
                 Ok(out)
             }
@@ -470,7 +470,7 @@ pub(crate) fn poisson_grid(seeds_size: usize, n: usize) -> (usize, usize) {
 ///   read past the buffer for such a size).
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_poisson_bootstrap_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     seeds_h: &Handle,
     seeds_size: usize,
     subsample: f64,
@@ -511,17 +511,13 @@ pub(crate) fn launch_poisson_bootstrap_resident(
         let (num_blocks, _stride) = poisson_grid(seeds_size, n);
         let out = client.empty(n * std::mem::size_of::<f64>());
         let cfg_h = client.create(cubecl::bytes::Bytes::from_elems(vec![alpha]));
-        poisson_bootstrap_kernel::launch::<SelectedRuntime>(
+        poisson_bootstrap_kernel::launch(
             client,
             CubeCount::Static(num_blocks as u32, 1, 1),
-            CubeDim {
-                x: POISSON_BLOCK_SIZE as u32,
-                y: 1,
-                z: 1,
-            },
-            unsafe { ArrayArg::from_raw_parts(seeds_h.clone(), seeds_size) },
-            unsafe { ArrayArg::from_raw_parts(cfg_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            CubeDim::new_1d(POISSON_BLOCK_SIZE as u32),
+            unsafe { BufferArg::from_raw_parts(seeds_h.clone(), seeds_size) },
+            unsafe { BufferArg::from_raw_parts(cfg_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         Ok(out)
     }
@@ -543,7 +539,7 @@ pub(crate) const POISSON_SEEDS_SIZE: usize = 256 * 256;
 /// bit-for-bit is the object → weight map GIVEN a seed buffer, which is where every
 /// upstream-specific decision lives.
 pub(crate) fn create_poisson_seeds(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     rng_seed: u64,
     seeds_size: usize,
 ) -> Handle {
@@ -563,8 +559,8 @@ pub(crate) fn draw_poisson_weights_host(
     n: usize,
     rounds: usize,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let seeds_h = client.create(cubecl::bytes::Bytes::from_elems(seeds.to_vec()));
     let mut out = Vec::with_capacity(rounds * n);
     for _ in 0..rounds {
@@ -581,28 +577,24 @@ pub(crate) fn draw_poisson_weights_host(
 /// Widen a device u32 keep-mask into an f64 weight buffer (`w[i] = keep[i] as f64`) on device,
 /// keeping the result resident. A tiny elementwise `#[cube]` cast; empty short-circuits.
 #[cfg(not(feature = "wgpu"))]
-fn widen_u32_to_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    keep: &Handle,
-    n: usize,
-) -> CbResult<Handle> {
+fn widen_u32_to_f64(client: &cubecl::client::Client, keep: &Handle, n: usize) -> CbResult<Handle> {
     let out = client.empty(n * std::mem::size_of::<f64>());
     let num_cubes = n.div_ceil(32).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim { x: 32, y: 1, z: 1 };
-    widen_u32_to_f64_kernel::launch::<SelectedRuntime>(
+    let dim = CubeDim::new_1d(32);
+    widen_u32_to_f64_kernel::launch(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(keep.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(keep.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), n) },
     );
     Ok(out)
 }
 
 /// Elementwise `out[i] = keep[i] as f64` (grid-strided, bounds-guarded). No `-inf`.
 #[cube(launch)]
-fn widen_u32_to_f64_kernel(keep: &Array<u32>, out: &mut Array<f64>) {
+fn widen_u32_to_f64_kernel(keep: &[u32], out: &mut [f64]) {
     if ABSOLUTE_POS < out.len() {
         out[ABSOLUTE_POS] = f64::cast_from(keep[ABSOLUTE_POS]);
     }
@@ -616,7 +608,7 @@ fn widen_u32_to_f64_kernel(keep: &Array<u32>, out: &mut Array<f64>) {
 /// Empty short-circuits. No `-inf`, no read-back.
 #[cfg(not(feature = "wgpu"))]
 pub(crate) fn fold_weights_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     weight_h: &Handle,
     sample_h: &Handle,
     n: usize,
@@ -627,14 +619,14 @@ pub(crate) fn fold_weights_resident(
     let out = client.empty(n * std::mem::size_of::<f64>());
     let num_cubes = n.div_ceil(32).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim { x: 32, y: 1, z: 1 };
-    crate::kernels::vector_mul_kernel::launch::<f64, SelectedRuntime>(
+    let dim = CubeDim::new_1d(32);
+    crate::kernels::vector_mul_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(weight_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(sample_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(weight_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(sample_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), n) },
     );
     Ok(out)
 }
@@ -644,7 +636,7 @@ pub(crate) fn fold_weights_resident(
 /// exist for the session's `cfg`-independent call site.
 #[cfg(feature = "wgpu")]
 pub(crate) fn fold_weights_resident(
-    _client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    _client: &cubecl::client::Client,
     _weight_h: &Handle,
     _sample_h: &Handle,
     _n: usize,
@@ -669,8 +661,8 @@ pub(crate) fn draw_bootstrap_weights_host(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let handle = launch_bootstrap_weights_resident(
         &client,
         kind,

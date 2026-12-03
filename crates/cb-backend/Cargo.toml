@@ -18,6 +18,7 @@ workspace = true
 # NO per-backend crates. NOTE: `anyhow` is intentionally absent (D-14 structural
 # ban). Do not add it.
 cubecl.workspace = true
+cubecl-runtime.workspace = true
 bytemuck.workspace = true
 # cb-backend implements cb-compute's abstract Runtime trait by launching the
 # `#[cube]` kernels (D-03 keeps cubecl OUT of cb-compute, not the reverse).

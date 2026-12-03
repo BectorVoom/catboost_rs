@@ -501,7 +501,7 @@ fn folds_from_explicit(list: &[Vec<usize>], n_rows: usize) -> Result<Vec<CvFold>
 /// Per-fold work runs under `rayon` (`par_iter`, order-preserving) ONLY when the
 /// `cpu` feature is compiled; under any GPU feature (`wgpu`/`cuda`/`rocm`) fold
 /// execution is SERIAL, sidestepping concurrent per-fold `GpuBackend` /
-/// `ComputeClient` construction against a single device. The aggregated result
+/// `Client` construction against a single device. The aggregated result
 /// is byte-identical either way (each fold's curves are keyed by fold index).
 ///
 /// # Errors

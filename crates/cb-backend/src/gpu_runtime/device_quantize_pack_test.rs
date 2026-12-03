@@ -109,8 +109,8 @@ fn plan_geometry_matches_packer_geometry() {
 /// is what makes this oracle verifiable in the default `cargo test` lane.
 #[test]
 fn device_quantize_pack_words_are_bit_identical_to_host_pipeline() {
-    let device = <crate::SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <crate::SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     // 1000 objects (not a multiple of the 256-lane cube), 12 features at 6 bits each
     // (padded line width 64) → 5 features/word → 3 word groups; border widths 0..=63;
@@ -182,8 +182,8 @@ fn device_quantize_pack_words_are_bit_identical_to_host_pipeline() {
 /// against an equally-broken oracle.
 #[test]
 fn nan_sentinel_column_bins_to_the_top_on_the_device() {
-    let device = <crate::SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <crate::SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let n = 512usize;
     let n_features = 4usize;

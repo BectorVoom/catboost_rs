@@ -108,13 +108,13 @@ pub enum AtomicFinalizePath {
 
 /// Launch geometry: threads per cube (the cube `x` dimension), shared with the
 /// `cpu_runtime.rs` launch helpers (IN-02 — one place, not repeated per helper).
-/// This is the launch-geometry const AND the `SharedMemory` size the kernel
+/// This is the launch-geometry const AND the `Shared` size the kernel
 /// allocates (a comptime-const size — Pitfall 3); it is NOT a wave/warp-size
 /// literal in any reduction stride (D-09).
 const CUBE_DIM: usize = 32;
 
 /// CR-02 guard: the launch-geometry cube width MUST NOT exceed the kernels'
-/// comptime `SharedMemory` allocation ([`crate::kernels::BLOCK_REDUCE_SHMEM`]).
+/// comptime `Shared` allocation ([`crate::kernels::BLOCK_REDUCE_SHMEM`]).
 /// The fallback tree-reduce writes `shared[tid]` for every unit `tid in
 /// 0..CUBE_DIM_X`, so a launch wider than the allocation would write out of
 /// bounds device-side (UB). Coupling the two constants here makes any future
@@ -142,7 +142,7 @@ const _: () = assert!(
 /// runtime: [`CUBE_DIM`] on a GPU, and at most one unit per core on the CPU runtime.
 ///
 /// [`CUBE_DIM`] is the width the kernels were written for and the capacity of their
-/// `SharedMemory`; it stays the compile-time upper bound the asserts above couple to
+/// `Shared`; it stays the compile-time upper bound the asserts above couple to
 /// `BLOCK_REDUCE_SHMEM`. But on `cubecl-cpu` every unit is an OS thread and `sync_cube`
 /// is a pure spin barrier, so launching 32 units on an 8-core host costs about ONE SECOND
 /// PER CUBE (measured; see `launch_geometry::barrier_cube_dim`) — the "hang" every
@@ -156,8 +156,8 @@ const _: () = assert!(
 pub(crate) fn cube_dim() -> usize {
     static WIDTH: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *WIDTH.get_or_init(|| {
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
         crate::launch_geometry::barrier_cube_dim(&client, CUBE_DIM)
     })
 }
@@ -176,7 +176,7 @@ pub(crate) fn single_cube_dim(items: usize) -> usize {
 
 /// Launch geometry for the PARTITION-HISTOGRAM family (fill / zero / fold / derive):
 /// 256 threads per cube. These kernels are pure grid-stride loops with NO
-/// `SharedMemory` allocation, so they are decoupled from the [`CUBE_DIM`]-sized
+/// `Shared` allocation, so they are decoupled from the [`CUBE_DIM`]-sized
 /// shared-mem reduce family above. 32-thread cubes (one warp per block on CUDA)
 /// cap occupancy well below the SM limit on NVIDIA/AMD; 256 is the conventional
 /// occupancy-friendly width for atomic-scatter kernels (upstream CatBoost's
@@ -236,7 +236,7 @@ const _: () = assert!(
 /// [`crate::kernels::partition_hist2_lds_kernel`] are ACTUALLY launched at:
 /// [`HIST_CUBE_DIM`] (== [`PART_UPDATE_CUBE_DIM`]) on a GPU, and at most one unit per
 /// core on the CPU runtime — same reasoning as [`cube_dim`], just at the wider
-/// occupancy-tuned width these two LDS-privatized (`SharedMemory` + `sync_cube`)
+/// occupancy-tuned width these two LDS-privatized (`Shared` + `sync_cube`)
 /// kernels use instead of [`CUBE_DIM`]. `zero_u64_kernel` and the other grid-stride
 /// HIST_CUBE_DIM launches have NO shared memory and stay decoupled from this — see
 /// the doc on [`HIST_CUBE_DIM`].
@@ -252,8 +252,8 @@ const _: () = assert!(
 pub(crate) fn lds_cube_dim() -> usize {
     static WIDTH: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *WIDTH.get_or_init(|| {
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
         crate::launch_geometry::barrier_cube_dim(&client, HIST_CUBE_DIM)
     })
 }
@@ -273,8 +273,8 @@ pub(crate) fn gpu_prof_enabled() -> bool {
 /// Drain the device queue (a profiling FENCE — only ever called under
 /// [`gpu_prof_enabled`], never on the un-profiled hot path). Errors are swallowed:
 /// a failed fence skews a timing report, it must not fail training.
-pub(crate) fn prof_sync(client: &cubecl::client::ComputeClient<SelectedRuntime>) {
-    let _ = cubecl::reader::try_read_sync(client.sync());
+pub(crate) fn prof_sync(client: &cubecl::client::Client) {
+    let _ = cubecl::future::reader::try_read_sync(client.sync());
 }
 
 /// Pointwise-histogram geometry guard (Phase 7.3 / Pitfall 3): the 8-bit non-binary
@@ -313,8 +313,8 @@ pub fn launch_block_reduce_f64(input: &[f64]) -> CbResult<Vec<f64>> {
         return Ok(Vec::new());
     }
 
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let in_handle = client.create(cubecl::bytes::Bytes::from_elems(input.to_vec()));
     let num_cubes = n.div_ceil(cube_dim()).max(1);
@@ -325,18 +325,14 @@ pub fn launch_block_reduce_f64(input: &[f64]) -> CbResult<Vec<f64>> {
     let use_plane = client.features().plane.contains(Plane::Ops);
 
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
-    block_reduce_kernel::launch::<f64, SelectedRuntime>(
+    block_reduce_kernel::launch::<f64>(
         &client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(out_handle.clone(), num_cubes) },
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(out_handle.clone(), num_cubes) },
         use_plane,
     );
 
@@ -361,7 +357,7 @@ pub fn launch_block_reduce_f64(input: &[f64]) -> CbResult<Vec<f64>> {
 /// `SCORE_BOUND` cfg element-type pattern.
 ///
 /// `n_trees` is derived from the CSR offset length (`tree_split_offsets.len() - 1`).
-/// `bias` is uploaded as a length-1 `Array<F>` (a `#[cube(launch)]` scalar must be a
+/// `bias` is uploaded as a length-1 `[F]` (a `#[cube(launch)]` scalar must be a
 /// concrete `CubeElement`, not the generic `F` — house convention).
 /// # Errors
 /// [`CbError::OutOfRange`] on a length/shape precondition violation: feature-matrix
@@ -474,16 +470,12 @@ pub fn launch_apply_oblivious_f64(
         ))
     })?;
 
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let num_cubes = n_objects.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     // The u32 index arrays are backend-invariant — upload once, outside the float cfg.
     let split_features_h = client.create(cubecl::bytes::Bytes::from_elems(split_features.to_vec()));
@@ -516,18 +508,18 @@ pub fn launch_apply_oblivious_f64(
         ));
         let bias_h = client.create(cubecl::bytes::Bytes::from_elems(vec![bias as f32]));
         let out_h = client.empty(n_objects * std::mem::size_of::<f32>());
-        apply_oblivious_float_kernel::launch::<f32, SelectedRuntime>(
+        apply_oblivious_float_kernel::launch::<f32>(
             &client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(features_h, features_feature_major.len()) },
-            unsafe { ArrayArg::from_raw_parts(split_features_h, split_features.len()) },
-            unsafe { ArrayArg::from_raw_parts(split_borders_h, split_borders.len()) },
-            unsafe { ArrayArg::from_raw_parts(tree_split_offsets_h, tree_split_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(leaf_values_h, leaf_values.len()) },
-            unsafe { ArrayArg::from_raw_parts(tree_leaf_offsets_h, tree_leaf_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(out_h.clone(), n_objects) },
-            unsafe { ArrayArg::from_raw_parts(bias_h, 1) },
+            unsafe { BufferArg::from_raw_parts(features_h, features_feature_major.len()) },
+            unsafe { BufferArg::from_raw_parts(split_features_h, split_features.len()) },
+            unsafe { BufferArg::from_raw_parts(split_borders_h, split_borders.len()) },
+            unsafe { BufferArg::from_raw_parts(tree_split_offsets_h, tree_split_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(leaf_values_h, leaf_values.len()) },
+            unsafe { BufferArg::from_raw_parts(tree_leaf_offsets_h, tree_leaf_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(out_h.clone(), n_objects) },
+            unsafe { BufferArg::from_raw_parts(bias_h, 1) },
             n_objects_u32,
             n_features_u32,
             n_trees,
@@ -551,18 +543,18 @@ pub fn launch_apply_oblivious_f64(
         let leaf_values_h = client.create(cubecl::bytes::Bytes::from_elems(leaf_values.to_vec()));
         let bias_h = client.create(cubecl::bytes::Bytes::from_elems(vec![bias]));
         let out_h = client.empty(n_objects * std::mem::size_of::<f64>());
-        apply_oblivious_float_kernel::launch::<f64, SelectedRuntime>(
+        apply_oblivious_float_kernel::launch::<f64>(
             &client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(features_h, features_feature_major.len()) },
-            unsafe { ArrayArg::from_raw_parts(split_features_h, split_features.len()) },
-            unsafe { ArrayArg::from_raw_parts(split_borders_h, split_borders.len()) },
-            unsafe { ArrayArg::from_raw_parts(tree_split_offsets_h, tree_split_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(leaf_values_h, leaf_values.len()) },
-            unsafe { ArrayArg::from_raw_parts(tree_leaf_offsets_h, tree_leaf_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(out_h.clone(), n_objects) },
-            unsafe { ArrayArg::from_raw_parts(bias_h, 1) },
+            unsafe { BufferArg::from_raw_parts(features_h, features_feature_major.len()) },
+            unsafe { BufferArg::from_raw_parts(split_features_h, split_features.len()) },
+            unsafe { BufferArg::from_raw_parts(split_borders_h, split_borders.len()) },
+            unsafe { BufferArg::from_raw_parts(tree_split_offsets_h, tree_split_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(leaf_values_h, leaf_values.len()) },
+            unsafe { BufferArg::from_raw_parts(tree_leaf_offsets_h, tree_leaf_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(out_h.clone(), n_objects) },
+            unsafe { BufferArg::from_raw_parts(bias_h, 1) },
             n_objects_u32,
             n_features_u32,
             n_trees,
@@ -612,8 +604,8 @@ pub fn launch_block_scan_f64(input: &[f64], inclusive: bool) -> CbResult<Vec<f64
         )));
     }
 
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let in_handle = client.create(cubecl::bytes::Bytes::from_elems(input.to_vec()));
     // n <= CUBE_DIM (guarded above), so this is always a single cube, launched at the
@@ -625,23 +617,19 @@ pub fn launch_block_scan_f64(input: &[f64], inclusive: bool) -> CbResult<Vec<f64
     let out_handle = client.empty(n * std::mem::size_of::<f64>());
 
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: width as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(width as u32);
 
     // Query the plane capability ONCE on the host and drive the comptime branch (see
     // PLANE-FREE FALLBACK in `kernels.rs`): the CPU runtime reports no plane ops, and
     // emitting one there does not compile.
     let use_plane = client.features().plane.contains(Plane::Ops);
 
-    block_scan_kernel::launch::<f64, SelectedRuntime>(
+    block_scan_kernel::launch::<f64>(
         &client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
         inclusive,
         use_plane,
     );
@@ -656,13 +644,11 @@ pub fn launch_block_scan_f64(input: &[f64], inclusive: bool) -> CbResult<Vec<f64
 
 /// Does the device support f64 in-kernel atomic-add? Drives the HOST choice between
 /// the D-03 in-kernel-atomic finalize and the portable host-sum fallback (Pitfall
-/// 4). Generic over the runtime (`ComputeClient<R>` is parameterized by the
+/// 4). Generic over the runtime (`Client` is parameterized by the
 /// `Runtime`, not its `Server`/`Channel`); mirrors the cubecl
 /// `runtime_tests/atomic.rs::supports_feature` capability query.
-fn device_supports_f64_atomic_add<R: cubecl::Runtime>(
-    client: &cubecl::client::ComputeClient<R>,
-) -> bool {
-    let ty = <Atomic<f64> as CubePrimitive>::as_type_native_unchecked();
+fn device_supports_f64_atomic_add(client: &cubecl::client::Client) -> bool {
+    let ty = Type::atomic(<f64 as Scalar>::elem_type_native());
     client
         .properties()
         .atomic_type_usage(ty)
@@ -670,15 +656,13 @@ fn device_supports_f64_atomic_add<R: cubecl::Runtime>(
 }
 
 /// Does the device advertise `Atomic<u64>` add? Gates the fixed-point partition-histogram
-/// fill (`partition_hist2_nonbinary_kernel`), which accumulates into `&Array<Atomic<u64>>`
+/// fill (`partition_hist2_nonbinary_kernel`), which accumulates into `&[Atomic<u64>]`
 /// and therefore CANNOT run on a backend without u64 atomic-add (cpu/wgpu). Mirrors
 /// [`device_supports_f64_atomic_add`] and the `kernels::reduce` u64 capability query. WR-02:
 /// the partition-fill launcher gates on this and surfaces a typed error before launch rather
 /// than attempting a kernel the backend cannot execute.
-fn device_supports_u64_atomic_add<R: cubecl::Runtime>(
-    client: &cubecl::client::ComputeClient<R>,
-) -> bool {
-    let ty = <Atomic<u64> as CubePrimitive>::as_type_native_unchecked();
+fn device_supports_u64_atomic_add(client: &cubecl::client::Client) -> bool {
+    let ty = Type::atomic(<u64 as Scalar>::elem_type_native());
     client
         .properties()
         .atomic_type_usage(ty)
@@ -687,7 +671,7 @@ fn device_supports_u64_atomic_add<R: cubecl::Runtime>(
 
 /// Does the device advertise atomic-add for the HISTOGRAM CHANNEL float — `f32` on wgpu,
 /// `f64` everywhere else (RESEARCH A1, the same compile-time channel choice the fills
-/// dispatch on)? Gates every fill that accumulates into `&Array<Atomic<F>>`.
+/// dispatch on)? Gates every fill that accumulates into `&[Atomic<F>]`.
 ///
 /// Why this gate exists (WR-02, and why it is not merely informational): `cubecl-cpu`
 /// 0.10 implements NO atomics — `Atomic<u64>`, `Atomic<f64>` and `Atomic<f32>` all report
@@ -699,13 +683,11 @@ fn device_supports_u64_atomic_add<R: cubecl::Runtime>(
 /// `cargo test -p cb-backend`, the second is indistinguishable from a real numerical
 /// regression. Gate on the advertised capability and surface [`CbError::Unsupported`]
 /// BEFORE the launch, exactly as the sibling `Atomic<u64>` fills already do.
-fn device_supports_channel_atomic_add<R: cubecl::Runtime>(
-    client: &cubecl::client::ComputeClient<R>,
-) -> bool {
+fn device_supports_channel_atomic_add(client: &cubecl::client::Client) -> bool {
     #[cfg(feature = "wgpu")]
-    let ty = <Atomic<f32> as CubePrimitive>::as_type_native_unchecked();
+    let ty = Type::atomic(<f32 as Scalar>::elem_type_native());
     #[cfg(not(feature = "wgpu"))]
-    let ty = <Atomic<f64> as CubePrimitive>::as_type_native_unchecked();
+    let ty = Type::atomic(<f64 as Scalar>::elem_type_native());
     client
         .properties()
         .atomic_type_usage(ty)
@@ -720,8 +702,8 @@ fn device_supports_channel_atomic_add<R: cubecl::Runtime>(
 /// which cargo feature happens to be on.
 #[cfg(test)]
 pub(crate) fn channel_atomics_available() -> bool {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     device_supports_channel_atomic_add(&client)
 }
 
@@ -797,8 +779,8 @@ pub fn launch_block_reduce_atomic_f64(input: &[f64]) -> CbResult<(f64, AtomicFin
         return Ok((0.0, AtomicFinalizePath::HostSumFallback));
     }
 
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     // Pitfall 4: if the backend lacks f64 atomic-add, take the portable host-sum
     // fallback (the Plan-01 atomic-free path) and REPORT it — do not crash, do not
@@ -819,18 +801,14 @@ pub fn launch_block_reduce_atomic_f64(input: &[f64]) -> CbResult<(f64, AtomicFin
     let use_plane = client.features().plane.contains(Plane::Ops);
 
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
-    block_reduce_atomic_kernel::launch::<f64, SelectedRuntime>(
+    block_reduce_atomic_kernel::launch::<f64>(
         &client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(acc_handle.clone(), 1) },
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(acc_handle.clone(), 1) },
         use_plane,
     );
 
@@ -941,7 +919,7 @@ mod session_residency;
 mod session_depth_gt1_test;
 
 // T17 / DCTR-15: the per-level combination-CTR eligibility predicate's covering test. A pure
-// host predicate over member-id lists — no `ComputeClient`, no kernel — so it runs on every
+// host predicate over member-id lists — no `Client`, no kernel — so it runs on every
 // backend. Mounted here (the sibling-module form this file already uses) because
 // `resident_combination_eligible` is a private free function in THIS module.
 #[cfg(test)]
@@ -1099,8 +1077,8 @@ pub fn launch_pointwise_hist2_handle(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_pointwise_hist2_into(&client, der1, weight, cindex, indices, n_bins, n_features)
 }
 
@@ -1112,7 +1090,7 @@ pub fn launch_pointwise_hist2_handle(
 /// that allocated the handle — a CubeCL Handle is bound to its originating client (see
 /// [`launch_der_binary_into`] for the full rationale).
 fn launch_pointwise_hist2_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     weight: &[f64],
     cindex: &[u32],
@@ -1272,7 +1250,7 @@ fn launch_pointwise_hist2_into(
 /// indexing (workspace lints + D-13).
 #[allow(clippy::too_many_arguments)]
 fn hist2_launch_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1_h: Handle,
     weight_h: Handle,
     cindex_words_h: Handle,
@@ -1303,11 +1281,7 @@ fn hist2_launch_resident(
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     // IN-02: the per-family zero-init + channel-float `#[cfg]` split + launch + `return
     // Ok(h)` boilerplate is IDENTICAL across the binary / half-byte / non-binary arms (they
@@ -1322,18 +1296,18 @@ fn hist2_launch_resident(
             #[cfg(feature = "wgpu")]
             {
                 let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; bin_sums_len]));
-                $kernel::launch::<f32, SelectedRuntime>(
+                $kernel::launch::<f32>(
                     client,
                     count,
                     dim,
-                    unsafe { ArrayArg::from_raw_parts(der1_h.clone(), n) },
-                    unsafe { ArrayArg::from_raw_parts(weight_h.clone(), n) },
-                    unsafe { ArrayArg::from_raw_parts(cindex_words_h.clone(), num_words) },
-                    unsafe { ArrayArg::from_raw_parts(offsets_h.clone(), n_features) },
-                    unsafe { ArrayArg::from_raw_parts(shifts_h.clone(), n_features) },
-                    unsafe { ArrayArg::from_raw_parts(masks_h.clone(), n_features) },
-                    unsafe { ArrayArg::from_raw_parts(indices_h.clone(), n) },
-                    unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+                    unsafe { BufferArg::from_raw_parts(der1_h.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(weight_h.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(cindex_words_h.clone(), num_words) },
+                    unsafe { BufferArg::from_raw_parts(offsets_h.clone(), n_features) },
+                    unsafe { BufferArg::from_raw_parts(shifts_h.clone(), n_features) },
+                    unsafe { BufferArg::from_raw_parts(masks_h.clone(), n_features) },
+                    unsafe { BufferArg::from_raw_parts(indices_h.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
                     n_features as u32,
                     // Grid-stride step = this launch's total thread count (GRID STRIDE
                     // in `kernels.rs`): `CUBE_COUNT` is not a CPU-runtime builtin.
@@ -1346,18 +1320,18 @@ fn hist2_launch_resident(
             #[cfg(not(feature = "wgpu"))]
             {
                 let h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; bin_sums_len]));
-                $kernel::launch::<f64, SelectedRuntime>(
+                $kernel::launch::<f64>(
                     client,
                     count,
                     dim,
-                    unsafe { ArrayArg::from_raw_parts(der1_h.clone(), n) },
-                    unsafe { ArrayArg::from_raw_parts(weight_h.clone(), n) },
-                    unsafe { ArrayArg::from_raw_parts(cindex_words_h.clone(), num_words) },
-                    unsafe { ArrayArg::from_raw_parts(offsets_h.clone(), n_features) },
-                    unsafe { ArrayArg::from_raw_parts(shifts_h.clone(), n_features) },
-                    unsafe { ArrayArg::from_raw_parts(masks_h.clone(), n_features) },
-                    unsafe { ArrayArg::from_raw_parts(indices_h.clone(), n) },
-                    unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+                    unsafe { BufferArg::from_raw_parts(der1_h.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(weight_h.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(cindex_words_h.clone(), num_words) },
+                    unsafe { BufferArg::from_raw_parts(offsets_h.clone(), n_features) },
+                    unsafe { BufferArg::from_raw_parts(shifts_h.clone(), n_features) },
+                    unsafe { BufferArg::from_raw_parts(masks_h.clone(), n_features) },
+                    unsafe { BufferArg::from_raw_parts(indices_h.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
                     n_features as u32,
                     // Grid-stride step = this launch's total thread count (GRID STRIDE
                     // in `kernels.rs`): `CUBE_COUNT` is not a CPU-runtime builtin.
@@ -1410,10 +1384,7 @@ fn hist2_launch_resident(
 /// elsewhere. Centralizes the channel-type read so both the readback wrapper and the
 /// `kernels::pointwise_hist` oracle observe the SAME f64 layout regardless of backend.
 /// A read-back failure surfaces [`CbError::Degenerate`] (WR-05).
-fn read_binsums_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-) -> CbResult<Vec<f64>> {
+fn read_binsums_f64(client: &cubecl::client::Client, handle: Handle) -> CbResult<Vec<f64>> {
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("CubeCL device read-back failed: {e:?}")))?;
@@ -1461,8 +1432,8 @@ pub fn launch_pointwise_hist2(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<(Vec<f64>, AtomicFinalizePath)> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     // Report the atomic capability the in-kernel merge depends on (Pitfall 1 / D-03 /
     // RESEARCH A1). The dispatch in `launch_pointwise_hist2_into` uses an f64 channel
@@ -1570,8 +1541,8 @@ pub fn launch_find_optimal_split_pointwise(
     scaled_l2: f64,
     score_fn: u32,
 ) -> CbResult<(Option<BestSplit>, Vec<f64>)> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_find_optimal_split_pointwise_into(
         &client, der1, weight, cindex, indices, n_bins, n_features, scaled_l2, score_fn,
     )
@@ -1585,7 +1556,7 @@ pub fn launch_find_optimal_split_pointwise(
 /// client — see [`launch_der_binary_into`]).
 #[allow(clippy::too_many_arguments)]
 fn launch_find_optimal_split_pointwise_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     weight: &[f64],
     cindex: &[u32],
@@ -1642,7 +1613,7 @@ fn launch_find_optimal_split_pointwise_into(
 /// read-back failure surfaces [`CbError::Degenerate`] (WR-05), never a silent zero buffer.
 /// No `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 fn score_over_binsums(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     bin_sums: Handle,
     n_bins: usize,
     n_features: usize,
@@ -1670,11 +1641,7 @@ fn score_over_binsums(
     // ARGMIN_SHMEM == CUBE_DIM (Pitfall 3).
     let num_cubes = 1usize;
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     // The score / argmin output buffers. `scores` is the per-candidate L2 score (the
     // self-oracle observation); `best_gain`/`best_idx` carry one winner per cube. The
@@ -1701,16 +1668,16 @@ fn score_over_binsums(
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(vec![scaled_l2 as f32]));
-        find_optimal_split_kernel::launch::<f32, SelectedRuntime>(
+        find_optimal_split_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, bin_sums_len) },
-            unsafe { ArrayArg::from_raw_parts(scores_h.clone(), n_candidates) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(lambda_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(real_folds_h.clone(), n_features) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(scores_h.clone(), n_candidates) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(lambda_h, 1) },
+            unsafe { BufferArg::from_raw_parts(real_folds_h.clone(), n_features) },
             n_features as u32,
             /* feature_lo = */ 0u32,
             /* feature_hi = */ n_features as u32,
@@ -1730,16 +1697,16 @@ fn score_over_binsums(
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(vec![scaled_l2]));
-        find_optimal_split_kernel::launch::<f64, SelectedRuntime>(
+        find_optimal_split_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, bin_sums_len) },
-            unsafe { ArrayArg::from_raw_parts(scores_h.clone(), n_candidates) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(lambda_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(real_folds_h.clone(), n_features) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(scores_h.clone(), n_candidates) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(lambda_h, 1) },
+            unsafe { BufferArg::from_raw_parts(real_folds_h.clone(), n_features) },
             n_features as u32,
             /* feature_lo = */ 0u32,
             /* feature_hi = */ n_features as u32,
@@ -1805,10 +1772,7 @@ fn score_over_binsums(
 /// the wgpu arm (RESEARCH A1) and reading the f64 channel directly elsewhere — the score
 /// sibling of [`read_binsums_f64`]. A read-back failure surfaces [`CbError::Degenerate`]
 /// (WR-05), never a silent zero buffer.
-fn read_scores_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-) -> CbResult<Vec<f64>> {
+fn read_scores_f64(client: &cubecl::client::Client, handle: Handle) -> CbResult<Vec<f64>> {
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("CubeCL score read-back failed: {e:?}")))?;
@@ -1877,8 +1841,8 @@ pub fn launch_scan_update_pointwise(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_scan_update_pointwise_into(&client, der1, weight, cindex, indices, n_bins, n_features)
 }
 
@@ -1888,7 +1852,7 @@ pub fn launch_scan_update_pointwise(
 /// lifecycle so the read-back uses the SAME client that allocated the handles (a CubeCL
 /// Handle is bound to its originating client — see [`launch_der_binary_into`]).
 fn launch_scan_update_pointwise_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     weight: &[f64],
     cindex: &[u32],
@@ -1957,11 +1921,7 @@ fn launch_scan_update_pointwise_into(
     // guaranteed above). The kernel decodes feature = CUBE_POS / 2, channel =
     // CUBE_POS % 2, and scans n_bins bins via the single-cube block-scan mechanism.
     let count = CubeCount::Static(num_cubes_u32, 1, 1);
-    let dim = CubeDim {
-        x: single_cube_dim(n_bins) as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(single_cube_dim(n_bins) as u32);
 
     // Query the plane capability ONCE on the host and drive the kernel's comptime
     // branch (see PLANE-FREE FALLBACK in `kernels.rs`): the CPU runtime reports no
@@ -1977,12 +1937,12 @@ fn launch_scan_update_pointwise_into(
             0.0_f32;
             cumulative_len
         ]));
-        scan_update_pointwise_kernel::launch::<f32, SelectedRuntime>(
+        scan_update_pointwise_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, cumulative_len) },
-            unsafe { ArrayArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
             n_bins_u32,
             use_plane,
         );
@@ -1995,12 +1955,12 @@ fn launch_scan_update_pointwise_into(
             0.0_f64;
             cumulative_len
         ]));
-        scan_update_pointwise_kernel::launch::<f64, SelectedRuntime>(
+        scan_update_pointwise_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, cumulative_len) },
-            unsafe { ArrayArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
             n_bins_u32,
             use_plane,
         );
@@ -2019,7 +1979,7 @@ fn launch_scan_update_pointwise_into(
 // The partition split (forward-bit doc-routing reorder == `cb_train::leaf_index`) and
 // partition update (per-partition Σ der1 / Σ weight reduce == upstream
 // `UpdatePartitionProps`) stay ENTIRELY device-resident: handle-in / handle-out, NO
-// `read_one` on the bulk routing (D-05). The grow loop threads ONE `ComputeClient`
+// `read_one` on the bulk routing (D-05). The grow loop threads ONE `Client`
 // through the whole tree, reading back ONLY the O(1) BestSplit descriptor per level and
 // the final `2^depth` part-stats — never the full histogram/partition buffer (the
 // forbidden host hybrid). Cross-oracled in `kernels/grow_loop.rs` against an INLINE
@@ -2031,10 +1991,7 @@ fn launch_scan_update_pointwise_into(
 /// the channel float type (f32 on wgpu, f64 elsewhere — RESEARCH A1). Used by the grow
 /// loop to materialize the resident der1/weight/cumulative buffers ONCE per tree. The
 /// empty case short-circuits to a zero-length handle (Pitfall 5).
-pub(crate) fn upload_channel_floats(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    values: &[f64],
-) -> Handle {
+pub(crate) fn upload_channel_floats(client: &cubecl::client::Client, values: &[f64]) -> Handle {
     if values.is_empty() {
         return client.empty(0);
     }
@@ -2054,7 +2011,7 @@ pub(crate) fn upload_channel_floats(
 /// sibling of [`upload_channel_floats`] for constant vectors (e.g. the RMSE `der2 = -1`
 /// channel), replacing a per-call O(n) host alloc + PCIe upload with O(1) bytes crossing.
 pub(crate) fn create_channel_const(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     value: f64,
     n: usize,
 ) -> Handle {
@@ -2063,21 +2020,17 @@ pub(crate) fn create_channel_const(
     }
     let num_cubes = n.div_ceil(HIST_CUBE_DIM).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: HIST_CUBE_DIM as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(HIST_CUBE_DIM as u32);
     #[cfg(feature = "wgpu")]
     {
         let out = client.empty(n * std::mem::size_of::<f32>());
         let val_h = client.create(cubecl::bytes::Bytes::from_elems(vec![value as f32]));
-        crate::kernels::fill_kernel::launch::<f32, SelectedRuntime>(
+        crate::kernels::fill_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(val_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(val_h, 1) },
         );
         out
     }
@@ -2085,12 +2038,12 @@ pub(crate) fn create_channel_const(
     {
         let out = client.empty(n * std::mem::size_of::<f64>());
         let val_h = client.create(cubecl::bytes::Bytes::from_elems(vec![value]));
-        crate::kernels::fill_kernel::launch::<f64, SelectedRuntime>(
+        crate::kernels::fill_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(val_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(val_h, 1) },
         );
         out
     }
@@ -2101,7 +2054,7 @@ pub(crate) fn create_channel_const(
 /// [`read_binsums_f64`]/[`read_scores_f64`]. A read-back failure surfaces
 /// [`CbError::Degenerate`] (WR-05), never a silent zero buffer.
 pub(crate) fn read_part_stats_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     handle: Handle,
 ) -> CbResult<Vec<f64>> {
     let bytes = client
@@ -2125,7 +2078,7 @@ pub(crate) fn read_part_stats_f64(
 /// to validate the device per-object leaf assignment against `cb_train::leaf_index`; the
 /// grow loop itself never reads the bulk routing back (D-05) — this is the test seam.
 pub(crate) fn read_u32_handle(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     handle: Handle,
 ) -> CbResult<Vec<u32>> {
     let bytes = client
@@ -2141,18 +2094,21 @@ pub(crate) fn read_u32_handle(
 /// like `read_part_stats_f64`. A read-back failure surfaces [`CbError::Degenerate`]
 /// (WR-05), never a silent zero buffer.
 pub(crate) fn read_part_stats_and_leaf_of(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     part_stats_h: Handle,
     leaf_of_h: Handle,
 ) -> CbResult<(Vec<f64>, Vec<u32>)> {
-    let buffers = cubecl::reader::try_read_sync(client.read_async(vec![part_stats_h, leaf_of_h]))
-        .ok_or_else(|| {
-            CbError::Degenerate(
-                "part-stats/leaf_of read-back: blocking reads are unsupported on this platform"
-                    .to_owned(),
-            )
-        })?
-        .map_err(|e| CbError::Degenerate(format!("part-stats/leaf_of read-back failed: {e:?}")))?;
+    let buffers =
+        cubecl::future::reader::try_read_sync(client.read_async(vec![part_stats_h, leaf_of_h]))
+            .ok_or_else(|| {
+                CbError::Degenerate(
+                    "part-stats/leaf_of read-back: blocking reads are unsupported on this platform"
+                        .to_owned(),
+                )
+            })?
+            .map_err(|e| {
+                CbError::Degenerate(format!("part-stats/leaf_of read-back failed: {e:?}"))
+            })?;
     let mut buffers = buffers.into_iter();
     let (Some(stats_bytes), Some(leaf_bytes)) = (buffers.next(), buffers.next()) else {
         return Err(CbError::Degenerate(
@@ -2181,18 +2137,21 @@ pub(crate) fn read_part_stats_and_leaf_of(
 /// bit-for-bit as `u32` on every backend (never round-tripped through a float). A read-back
 /// failure surfaces [`CbError::Degenerate`] (WR-05), never a silent zero buffer.
 fn read_gain_and_idx(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     best_gain_h: Handle,
     best_idx_h: Handle,
 ) -> CbResult<(Vec<f64>, Vec<u32>)> {
-    let buffers = cubecl::reader::try_read_sync(client.read_async(vec![best_gain_h, best_idx_h]))
-        .ok_or_else(|| {
-            CbError::Degenerate(
-                "best-gain/best-idx read-back: blocking reads are unsupported on this platform"
-                    .to_owned(),
-            )
-        })?
-        .map_err(|e| CbError::Degenerate(format!("best-gain/best-idx read-back failed: {e:?}")))?;
+    let buffers =
+        cubecl::future::reader::try_read_sync(client.read_async(vec![best_gain_h, best_idx_h]))
+            .ok_or_else(|| {
+                CbError::Degenerate(
+                    "best-gain/best-idx read-back: blocking reads are unsupported on this platform"
+                        .to_owned(),
+                )
+            })?
+            .map_err(|e| {
+                CbError::Degenerate(format!("best-gain/best-idx read-back failed: {e:?}"))
+            })?;
     let mut buffers = buffers.into_iter();
     let (Some(gain_bytes), Some(idx_bytes)) = (buffers.next(), buffers.next()) else {
         return Err(CbError::Degenerate(
@@ -2227,7 +2186,7 @@ fn read_gain_and_idx(
 /// `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn launch_partition_split_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: Handle,
     cindex: Handle,
     indices: Handle,
@@ -2244,11 +2203,7 @@ pub(crate) fn launch_partition_split_into(
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     // The new leaf_of starts as a fresh device buffer (the kernel writes every object it
     // strides; idle lanes write nothing, but every object is covered by the grid-stride).
@@ -2274,15 +2229,15 @@ pub(crate) fn launch_partition_split_into(
     let split_mask = u32::MAX;
 
     #[cfg(feature = "wgpu")]
-    partition_split_kernel::launch::<f32, SelectedRuntime>(
+    partition_split_kernel::launch::<f32>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(der1, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex, cindex_stride) },
-        unsafe { ArrayArg::from_raw_parts(indices, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of, n) },
-        unsafe { ArrayArg::from_raw_parts(new_leaf_of.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(der1, n) },
+        unsafe { BufferArg::from_raw_parts(cindex, cindex_stride) },
+        unsafe { BufferArg::from_raw_parts(indices, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of, n) },
+        unsafe { BufferArg::from_raw_parts(new_leaf_of.clone(), n) },
         split_offset,
         split_shift,
         split_mask,
@@ -2296,15 +2251,15 @@ pub(crate) fn launch_partition_split_into(
     );
 
     #[cfg(not(feature = "wgpu"))]
-    partition_split_kernel::launch::<f64, SelectedRuntime>(
+    partition_split_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(der1, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex, cindex_stride) },
-        unsafe { ArrayArg::from_raw_parts(indices, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of, n) },
-        unsafe { ArrayArg::from_raw_parts(new_leaf_of.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(der1, n) },
+        unsafe { BufferArg::from_raw_parts(cindex, cindex_stride) },
+        unsafe { BufferArg::from_raw_parts(indices, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of, n) },
+        unsafe { BufferArg::from_raw_parts(new_leaf_of.clone(), n) },
         split_offset,
         split_shift,
         split_mask,
@@ -2335,7 +2290,7 @@ pub(crate) fn launch_partition_split_into(
 /// zero-creates) instead.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn launch_partition_split_packed_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: Handle,
     cindex_words: Handle,
     indices: Handle,
@@ -2358,26 +2313,22 @@ pub(crate) fn launch_partition_split_packed_into(
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     // No host-side zero buffer + upload here: the kernel writes every covered object
     // (see the doc invariant above), so an uninitialized device allocation suffices.
     let new_leaf_of = client.empty(n * std::mem::size_of::<u32>());
 
     #[cfg(feature = "wgpu")]
-    partition_split_kernel::launch::<f32, SelectedRuntime>(
+    partition_split_kernel::launch::<f32>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(der1, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex_words, num_words) },
-        unsafe { ArrayArg::from_raw_parts(indices, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of, n) },
-        unsafe { ArrayArg::from_raw_parts(new_leaf_of.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(der1, n) },
+        unsafe { BufferArg::from_raw_parts(cindex_words, num_words) },
+        unsafe { BufferArg::from_raw_parts(indices, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of, n) },
+        unsafe { BufferArg::from_raw_parts(new_leaf_of.clone(), n) },
         offset,
         shift,
         mask,
@@ -2388,15 +2339,15 @@ pub(crate) fn launch_partition_split_packed_into(
     );
 
     #[cfg(not(feature = "wgpu"))]
-    partition_split_kernel::launch::<f64, SelectedRuntime>(
+    partition_split_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(der1, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex_words, num_words) },
-        unsafe { ArrayArg::from_raw_parts(indices, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of, n) },
-        unsafe { ArrayArg::from_raw_parts(new_leaf_of.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(der1, n) },
+        unsafe { BufferArg::from_raw_parts(cindex_words, num_words) },
+        unsafe { BufferArg::from_raw_parts(indices, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of, n) },
+        unsafe { BufferArg::from_raw_parts(new_leaf_of.clone(), n) },
         offset,
         shift,
         mask,
@@ -2430,7 +2381,7 @@ pub(crate) fn launch_partition_split_packed_into(
 /// `n_parts == 0`) returns a zero-length handle with NO launch (Pitfall 5). No
 /// `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 pub(crate) fn launch_partition_update_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: Handle,
     weight: Handle,
     der2: Handle,
@@ -2458,11 +2409,7 @@ pub(crate) fn launch_partition_update_into(
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     #[cfg(feature = "wgpu")]
     let part_stats = {
@@ -2470,16 +2417,16 @@ pub(crate) fn launch_partition_update_into(
             0.0_f32;
             part_stats_len
         ]));
-        partition_update_kernel::launch::<f32, SelectedRuntime>(
+        partition_update_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(der1, n) },
-            unsafe { ArrayArg::from_raw_parts(weight, n) },
-            unsafe { ArrayArg::from_raw_parts(der2, n) },
-            unsafe { ArrayArg::from_raw_parts(indices, n) },
-            unsafe { ArrayArg::from_raw_parts(leaf_of, n) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), part_stats_len) },
+            unsafe { BufferArg::from_raw_parts(der1, n) },
+            unsafe { BufferArg::from_raw_parts(weight, n) },
+            unsafe { BufferArg::from_raw_parts(der2, n) },
+            unsafe { BufferArg::from_raw_parts(indices, n) },
+            unsafe { BufferArg::from_raw_parts(leaf_of, n) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), part_stats_len) },
             (num_cubes * cube_dim()) as u32,
         );
         h
@@ -2507,34 +2454,30 @@ pub(crate) fn launch_partition_update_into(
             // match this width, since the kernel's grid-stride loop derives its
             // step from the host-supplied value, not from `PART_UPDATE_CUBE_DIM`.
             let lds_width = lds_cube_dim();
-            partition_update_lds_kernel::launch::<f64, SelectedRuntime>(
+            partition_update_lds_kernel::launch::<f64>(
                 client,
                 CubeCount::Static(lds_cubes as u32, 1, 1),
-                CubeDim {
-                    x: lds_width as u32,
-                    y: 1,
-                    z: 1,
-                },
-                unsafe { ArrayArg::from_raw_parts(der1, n) },
-                unsafe { ArrayArg::from_raw_parts(weight, n) },
-                unsafe { ArrayArg::from_raw_parts(der2, n) },
-                unsafe { ArrayArg::from_raw_parts(indices, n) },
-                unsafe { ArrayArg::from_raw_parts(leaf_of, n) },
-                unsafe { ArrayArg::from_raw_parts(h.clone(), part_stats_len) },
+                CubeDim::new_1d(lds_width as u32),
+                unsafe { BufferArg::from_raw_parts(der1, n) },
+                unsafe { BufferArg::from_raw_parts(weight, n) },
+                unsafe { BufferArg::from_raw_parts(der2, n) },
+                unsafe { BufferArg::from_raw_parts(indices, n) },
+                unsafe { BufferArg::from_raw_parts(leaf_of, n) },
+                unsafe { BufferArg::from_raw_parts(h.clone(), part_stats_len) },
                 (lds_cubes * lds_width) as u32,
                 part_stats_len as u32,
             );
         } else {
-            partition_update_kernel::launch::<f64, SelectedRuntime>(
+            partition_update_kernel::launch::<f64>(
                 client,
                 count,
                 dim,
-                unsafe { ArrayArg::from_raw_parts(der1, n) },
-                unsafe { ArrayArg::from_raw_parts(weight, n) },
-                unsafe { ArrayArg::from_raw_parts(der2, n) },
-                unsafe { ArrayArg::from_raw_parts(indices, n) },
-                unsafe { ArrayArg::from_raw_parts(leaf_of, n) },
-                unsafe { ArrayArg::from_raw_parts(h.clone(), part_stats_len) },
+                unsafe { BufferArg::from_raw_parts(der1, n) },
+                unsafe { BufferArg::from_raw_parts(weight, n) },
+                unsafe { BufferArg::from_raw_parts(der2, n) },
+                unsafe { BufferArg::from_raw_parts(indices, n) },
+                unsafe { BufferArg::from_raw_parts(leaf_of, n) },
+                unsafe { BufferArg::from_raw_parts(h.clone(), part_stats_len) },
                 (num_cubes * cube_dim()) as u32,
             );
         }
@@ -2574,7 +2517,7 @@ pub(crate) fn launch_partition_update_into(
 /// handle (no launch). No `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn launch_partition_hist2_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     weight: &[f64],
     cindex: &[u32],
@@ -2699,7 +2642,7 @@ pub(crate) fn launch_partition_hist2_into(
 /// launch). No `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn launch_partition_hist2_resident_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1_h: Handle,
     weight_h: Handle,
     cindex_words_h: Handle,
@@ -2735,7 +2678,7 @@ pub(crate) fn launch_partition_hist2_resident_into(
         return Ok(client.empty(0));
     }
 
-    // WR-02 / IN-02: the fill accumulates into `&Array<Atomic<u64>>`, so a backend without
+    // WR-02 / IN-02: the fill accumulates into `&[Atomic<u64>]`, so a backend without
     // u64 atomic-add (cpu/wgpu) physically cannot run this kernel. Gate on the device's
     // ADVERTISED capability here — the single choke point both grow paths route through
     // (`launch_partition_hist2_into` and `grow_oblivious_tree_resident`) — and surface a
@@ -3005,7 +2948,7 @@ static HIST_FILL_PROBED: std::sync::LazyLock<
 /// [`find_optimal_split_ordered_kernel`] indexes as `seg * seg_stride + ...`. Stays device-side:
 /// the bulk histogram never crosses to host (D-05).
 pub(crate) fn launch_copy_u64_block(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     src: Handle,
     src_len: usize,
     dst: Handle,
@@ -3027,16 +2970,12 @@ pub(crate) fn launch_copy_u64_block(
         ))
     })?;
     let num_cubes = src_len.div_ceil(HIST_CUBE_DIM).max(1);
-    copy_u64_block_kernel::launch::<SelectedRuntime>(
+    copy_u64_block_kernel::launch(
         client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim {
-            x: HIST_CUBE_DIM as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(src, src_len) },
-        unsafe { ArrayArg::from_raw_parts(dst, dst_len) },
+        CubeDim::new_1d(HIST_CUBE_DIM as u32),
+        unsafe { BufferArg::from_raw_parts(src, src_len) },
+        unsafe { BufferArg::from_raw_parts(dst, dst_len) },
         dst_offset_u32,
         (num_cubes * HIST_CUBE_DIM) as u32,
     );
@@ -3062,7 +3001,7 @@ pub(crate) fn launch_copy_u64_block(
 /// prefix fills already total under 2n object-visits.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn launch_partition_hist2_prefix_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1_h: Handle,
     weight_h: Handle,
     cindex_words_h: Handle,
@@ -3143,7 +3082,7 @@ pub(crate) fn launch_partition_hist2_prefix_into(
 }
 
 fn launch_partition_hist2_multicopy(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1_h: Handle,
     weight_h: Handle,
     cindex_words_h: Handle,
@@ -3181,17 +3120,13 @@ fn launch_partition_hist2_multicopy(
     // additive identity in two's complement too — manual §3; no O(histogram) zero bytes
     // cross the bus). The fill kernel accumulates into it.
     let out = client.empty(alloc_len * std::mem::size_of::<u64>());
-    let hist_dim = CubeDim {
-        x: HIST_CUBE_DIM as u32,
-        y: 1,
-        z: 1,
-    };
+    let hist_dim = CubeDim::new_1d(HIST_CUBE_DIM as u32);
     let zero_cubes = alloc_len.div_ceil(HIST_CUBE_DIM).max(1);
-    zero_u64_kernel::launch::<SelectedRuntime>(
+    zero_u64_kernel::launch(
         client,
         CubeCount::Static(zero_cubes as u32, 1, 1),
         hist_dim,
-        unsafe { ArrayArg::from_raw_parts(out.clone(), alloc_len) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), alloc_len) },
         (zero_cubes * HIST_CUBE_DIM) as u32,
     );
 
@@ -3205,19 +3140,19 @@ fn launch_partition_hist2_multicopy(
     // capability above and returns `CbError::Unsupported` before reaching this launch, so the
     // kernel below only runs on a backend that actually supports it.)
     #[cfg(feature = "wgpu")]
-    partition_hist2_nonbinary_kernel::launch::<f32, SelectedRuntime>(
+    partition_hist2_nonbinary_kernel::launch::<f32>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(der1_h, n) },
-        unsafe { ArrayArg::from_raw_parts(weight_h, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex_words_h, num_words) },
-        unsafe { ArrayArg::from_raw_parts(offsets_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(shifts_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(masks_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(indices_h, n_visit) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of_h, n) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), alloc_len) },
+        unsafe { BufferArg::from_raw_parts(der1_h, n) },
+        unsafe { BufferArg::from_raw_parts(weight_h, n) },
+        unsafe { BufferArg::from_raw_parts(cindex_words_h, num_words) },
+        unsafe { BufferArg::from_raw_parts(offsets_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(shifts_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(masks_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(indices_h, n_visit) },
+        unsafe { BufferArg::from_raw_parts(leaf_of_h, n) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), alloc_len) },
         n_features as u32,
         n_copies as u32,
         filter_mask,
@@ -3226,19 +3161,19 @@ fn launch_partition_hist2_multicopy(
     );
 
     #[cfg(not(feature = "wgpu"))]
-    partition_hist2_nonbinary_kernel::launch::<f64, SelectedRuntime>(
+    partition_hist2_nonbinary_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(der1_h, n) },
-        unsafe { ArrayArg::from_raw_parts(weight_h, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex_words_h, num_words) },
-        unsafe { ArrayArg::from_raw_parts(offsets_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(shifts_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(masks_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(indices_h, n_visit) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of_h, n) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), alloc_len) },
+        unsafe { BufferArg::from_raw_parts(der1_h, n) },
+        unsafe { BufferArg::from_raw_parts(weight_h, n) },
+        unsafe { BufferArg::from_raw_parts(cindex_words_h, num_words) },
+        unsafe { BufferArg::from_raw_parts(offsets_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(shifts_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(masks_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(indices_h, n_visit) },
+        unsafe { BufferArg::from_raw_parts(leaf_of_h, n) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), alloc_len) },
         n_features as u32,
         n_copies as u32,
         filter_mask,
@@ -3251,11 +3186,11 @@ fn launch_partition_hist2_multicopy(
     // `total` (copy 0 only), so the extra copies never leave the device.
     if n_copies > 1 {
         let fold_cubes = total.div_ceil(HIST_CUBE_DIM).max(1);
-        fold_hist_copies_kernel::launch::<SelectedRuntime>(
+        fold_hist_copies_kernel::launch(
             client,
             CubeCount::Static(fold_cubes as u32, 1, 1),
             hist_dim,
-            unsafe { ArrayArg::from_raw_parts(out.clone(), alloc_len) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), alloc_len) },
             n_copies as u32,
             (fold_cubes * HIST_CUBE_DIM) as u32,
         );
@@ -3296,7 +3231,7 @@ fn launch_partition_hist2_multicopy(
 /// consumed with length `total` exactly like the multi-copy arm's copy 0.
 #[allow(clippy::too_many_arguments)]
 fn launch_partition_hist2_lds(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1_h: Handle,
     weight_h: Handle,
     cindex_words_h: Handle,
@@ -3317,17 +3252,13 @@ fn launch_partition_hist2_lds(
     // Allocate + device-zero the single-copy fixed-point u64 histogram (0u64 is the
     // additive identity — no O(histogram) zero bytes cross the bus).
     let out = client.empty(total * std::mem::size_of::<u64>());
-    let hist_dim = CubeDim {
-        x: HIST_CUBE_DIM as u32,
-        y: 1,
-        z: 1,
-    };
+    let hist_dim = CubeDim::new_1d(HIST_CUBE_DIM as u32);
     let zero_cubes = total.div_ceil(HIST_CUBE_DIM).max(1);
-    zero_u64_kernel::launch::<SelectedRuntime>(
+    zero_u64_kernel::launch(
         client,
         CubeCount::Static(zero_cubes as u32, 1, 1),
         hist_dim,
-        unsafe { ArrayArg::from_raw_parts(out.clone(), total) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), total) },
         (zero_cubes * HIST_CUBE_DIM) as u32,
     );
 
@@ -3361,28 +3292,24 @@ fn launch_partition_hist2_lds(
     // `grid_stride` MUST match this width: the kernel derives its grid-stride step from
     // the host-supplied value, not from `HIST_CUBE_DIM`.
     let lds_width = lds_cube_dim();
-    let lds_dim = CubeDim {
-        x: lds_width as u32,
-        y: 1,
-        z: 1,
-    };
+    let lds_dim = CubeDim::new_1d(lds_width as u32);
 
     // The der1/weight channel float type is f32 on wgpu, f64 elsewhere (RESEARCH A1);
     // unreachable on wgpu in practice (the caller's Atomic<u64> capability gate).
     #[cfg(feature = "wgpu")]
-    partition_hist2_lds_kernel::launch::<f32, SelectedRuntime>(
+    partition_hist2_lds_kernel::launch::<f32>(
         client,
         count,
         lds_dim,
-        unsafe { ArrayArg::from_raw_parts(der1_h, n) },
-        unsafe { ArrayArg::from_raw_parts(weight_h, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex_words_h, num_words) },
-        unsafe { ArrayArg::from_raw_parts(offsets_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(shifts_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(masks_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(indices_h, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of_h, n) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), total) },
+        unsafe { BufferArg::from_raw_parts(der1_h, n) },
+        unsafe { BufferArg::from_raw_parts(weight_h, n) },
+        unsafe { BufferArg::from_raw_parts(cindex_words_h, num_words) },
+        unsafe { BufferArg::from_raw_parts(offsets_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(shifts_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(masks_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(indices_h, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of_h, n) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), total) },
         n_features as u32,
         filter_mask,
         n_active as u32,
@@ -3393,19 +3320,19 @@ fn launch_partition_hist2_lds(
     );
 
     #[cfg(not(feature = "wgpu"))]
-    partition_hist2_lds_kernel::launch::<f64, SelectedRuntime>(
+    partition_hist2_lds_kernel::launch::<f64>(
         client,
         count,
         lds_dim,
-        unsafe { ArrayArg::from_raw_parts(der1_h, n) },
-        unsafe { ArrayArg::from_raw_parts(weight_h, n) },
-        unsafe { ArrayArg::from_raw_parts(cindex_words_h, num_words) },
-        unsafe { ArrayArg::from_raw_parts(offsets_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(shifts_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(masks_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(indices_h, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of_h, n) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), total) },
+        unsafe { BufferArg::from_raw_parts(der1_h, n) },
+        unsafe { BufferArg::from_raw_parts(weight_h, n) },
+        unsafe { BufferArg::from_raw_parts(cindex_words_h, num_words) },
+        unsafe { BufferArg::from_raw_parts(offsets_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(shifts_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(masks_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(indices_h, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of_h, n) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), total) },
         n_features as u32,
         filter_mask,
         n_active as u32,
@@ -3428,7 +3355,7 @@ fn launch_partition_hist2_lds(
 /// (already copy-folded) histogram (`half` slots); `hist_h` the current level's
 /// (`2 * half` slots). No read-back; empty dimensions are a no-op.
 pub(crate) fn launch_derive_sibling_hist_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     parent_h: &Handle,
     hist_h: &Handle,
     half: usize,
@@ -3466,31 +3393,27 @@ pub(crate) fn launch_derive_sibling_hist_into(
 
     let num_cubes = cells.div_ceil(HIST_CUBE_DIM).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: HIST_CUBE_DIM as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(HIST_CUBE_DIM as u32);
 
     #[cfg(feature = "wgpu")]
-    derive_sibling_partition_hist_kernel::launch::<f32, SelectedRuntime>(
+    derive_sibling_partition_hist_kernel::launch::<f32>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(parent_h.clone(), cells) },
-        unsafe { ArrayArg::from_raw_parts(hist_h.clone(), hist_len) },
+        unsafe { BufferArg::from_raw_parts(parent_h.clone(), cells) },
+        unsafe { BufferArg::from_raw_parts(hist_h.clone(), hist_len) },
         half_u32,
         leaf_stride_u32,
         (num_cubes * HIST_CUBE_DIM) as u32,
     );
 
     #[cfg(not(feature = "wgpu"))]
-    derive_sibling_partition_hist_kernel::launch::<f64, SelectedRuntime>(
+    derive_sibling_partition_hist_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(parent_h.clone(), cells) },
-        unsafe { ArrayArg::from_raw_parts(hist_h.clone(), hist_len) },
+        unsafe { BufferArg::from_raw_parts(parent_h.clone(), cells) },
+        unsafe { BufferArg::from_raw_parts(hist_h.clone(), hist_len) },
         half_u32,
         leaf_stride_u32,
         (num_cubes * HIST_CUBE_DIM) as u32,
@@ -3527,7 +3450,7 @@ pub(crate) fn launch_derive_sibling_hist_into(
 /// arithmetic exactly.
 #[allow(clippy::too_many_arguments)]
 fn score_partition_over_binsums(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     bin_sums: Handle,
     n_parts: usize,
     n_bins: usize,
@@ -3627,11 +3550,7 @@ fn score_partition_over_binsums(
     // the geometry is byte-unchanged.
     let num_cubes = pass_candidates.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
     // `real_folds` is read ONLY under the comptime `one_hot == true` arm, but it is
     // uploaded on every launch so the kernel signature is uniform. It is O(n_features)
     // `u32`s — negligible against the histogram it accompanies.
@@ -3650,15 +3569,15 @@ fn score_partition_over_binsums(
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(vec![scaled_l2 as f32]));
-        find_optimal_split_partition_kernel::launch::<f32, SelectedRuntime>(
+        find_optimal_split_partition_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, bin_sums_len) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(lambda_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(lambda_h, 1) },
+            unsafe { BufferArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
             n_parts_u32,
             n_features as u32,
             n_bins_used as u32,
@@ -3677,15 +3596,15 @@ fn score_partition_over_binsums(
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(vec![scaled_l2]));
-        find_optimal_split_partition_kernel::launch::<f64, SelectedRuntime>(
+        find_optimal_split_partition_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, bin_sums_len) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(lambda_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(lambda_h, 1) },
+            unsafe { BufferArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
             n_parts_u32,
             n_features as u32,
             n_bins_used as u32,
@@ -3779,7 +3698,7 @@ fn score_partition_over_binsums(
 /// carry a `score_fn` selector. Threshold splits only. Returns `None` on a degenerate level.
 #[allow(clippy::too_many_arguments)]
 fn score_ordered_over_segment_binsums(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     bin_sums: Handle,
     n_parts: usize,
     n_bins: usize,
@@ -3846,11 +3765,7 @@ fn score_ordered_over_segment_binsums(
     // Same geometry as the partition scorer: one CUBE_DIM-thread cube per CUBE_DIM candidates.
     let num_cubes = n_candidates.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
     let real_folds_h = client.create(cubecl::bytes::Bytes::from_elems(real_folds.to_vec()));
 
     #[cfg(feature = "wgpu")]
@@ -3863,15 +3778,15 @@ fn score_ordered_over_segment_binsums(
                 .map(|&v| v as f32)
                 .collect::<Vec<f32>>(),
         ));
-        find_optimal_split_ordered_kernel::launch::<f32, SelectedRuntime>(
+        find_optimal_split_ordered_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, bin_sums_len) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(lambda_h, n_segments) },
-            unsafe { ArrayArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(lambda_h, n_segments) },
+            unsafe { BufferArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
             n_parts_u32,
             n_features as u32,
             n_bins_used as u32,
@@ -3891,15 +3806,15 @@ fn score_ordered_over_segment_binsums(
         let lambda_h = client.create(cubecl::bytes::Bytes::from_elems(
             scaled_l2_per_segment.to_vec(),
         ));
-        find_optimal_split_ordered_kernel::launch::<f64, SelectedRuntime>(
+        find_optimal_split_ordered_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, bin_sums_len) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(lambda_h, n_segments) },
-            unsafe { ArrayArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(lambda_h, n_segments) },
+            unsafe { BufferArg::from_raw_parts(real_folds_h.clone(), real_folds.len()) },
             n_parts_u32,
             n_features as u32,
             n_bins_used as u32,
@@ -3976,7 +3891,7 @@ fn score_ordered_over_segment_binsums(
 #[cfg_attr(not(test), allow(dead_code))]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn launch_subtract_histograms_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     parent: Handle,
     parent_len: usize,
     parent_base: usize,
@@ -4030,20 +3945,16 @@ pub(crate) fn launch_subtract_histograms_into(
 
     let num_cubes = cells.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     #[cfg(feature = "wgpu")]
-    subtract_histograms_kernel::launch::<f32, SelectedRuntime>(
+    subtract_histograms_kernel::launch::<f32>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(parent, parent_len) },
-        unsafe { ArrayArg::from_raw_parts(smaller, smaller_len) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), cells) },
+        unsafe { BufferArg::from_raw_parts(parent, parent_len) },
+        unsafe { BufferArg::from_raw_parts(smaller, smaller_len) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), cells) },
         parent_base_u32,
         smaller_base_u32,
         0u32,
@@ -4052,13 +3963,13 @@ pub(crate) fn launch_subtract_histograms_into(
     );
 
     #[cfg(not(feature = "wgpu"))]
-    subtract_histograms_kernel::launch::<f64, SelectedRuntime>(
+    subtract_histograms_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(parent, parent_len) },
-        unsafe { ArrayArg::from_raw_parts(smaller, smaller_len) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), cells) },
+        unsafe { BufferArg::from_raw_parts(parent, parent_len) },
+        unsafe { BufferArg::from_raw_parts(smaller, smaller_len) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), cells) },
         parent_base_u32,
         smaller_base_u32,
         0u32,
@@ -4082,7 +3993,7 @@ pub(crate) fn launch_subtract_histograms_into(
 /// against the CPU reference; it is compiled out of production builds.
 #[cfg(test)]
 pub(crate) fn read_fixedpoint_hist_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     handle: Handle,
     len: usize,
 ) -> CbResult<Vec<f64>> {
@@ -4140,7 +4051,7 @@ pub struct GrownTree {
 // deterministic argmin (Plan A) -> ONE O(1) BestSplit read-back -> host integer split
 // decision (strict first-wins / lowest-(feature,bin) tie-break == `select_best_candidate`)
 // -> partition-split (forward-bit) -> partition-update, over persistent device buffers
-// threaded through ONE `ComputeClient`, then at the leaves ONE read-back of the
+// threaded through ONE `Client`, then at the leaves ONE read-back of the
 // `2^depth` part-stats and host leaf values via `cb_compute::calc_average`. The bulk
 // histogram / partition / doc-routing stays device-resident across launches; reading
 // the full histogram/partition buffer to host per level is the FORBIDDEN D-05 hybrid.
@@ -4153,7 +4064,7 @@ pub struct GrownTree {
 /// -> ONE O(1) [`BestSplit`] read-back -> the host integer split decision -> the Plan-C
 /// device `partition_split` (forward-bit doc-routing) -> the Plan-C device
 /// `partition_update` (per-partition Σ der1 / Σ weight reduce), over persistent device
-/// handles threaded through ONE `ComputeClient`. At the leaves it reads back ONLY the
+/// handles threaded through ONE `Client`. At the leaves it reads back ONLY the
 /// `2^depth` part-stats and computes leaf values via the FROZEN
 /// `cb_compute::calc_average` formula. The bulk histogram / partition / doc-routing NEVER
 /// crosses to host per level (the FORBIDDEN D-05 host hybrid).
@@ -4207,8 +4118,8 @@ pub fn grow_oblivious_tree(
     scaled_l2: f64,
     score_fn: u32,
 ) -> CbResult<GrownTree> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     grow_oblivious_tree_into(
         &client, der1, weight, cindex, indices, n_bins, n_features, depth, scaled_l2, score_fn,
     )
@@ -4223,7 +4134,7 @@ pub fn grow_oblivious_tree(
 /// [`launch_der_binary_into`]).
 #[allow(clippy::too_many_arguments)]
 fn grow_oblivious_tree_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     weight: &[f64],
     cindex: &[u32],
@@ -4453,8 +4364,8 @@ pub fn grow_oblivious_tree_newton(
     scaled_l2: f64,
     score_fn: u32,
 ) -> CbResult<GrownTree> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     grow_oblivious_tree_newton_into(
         &client, der1, der2, weight, cindex, indices, n_bins, n_features, depth, scaled_l2,
         score_fn,
@@ -4483,7 +4394,7 @@ pub fn grow_oblivious_tree_newton(
 /// indexing (workspace lints + D-13).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn grow_oblivious_tree_newton_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     der2: &[f64],
     weight: &[f64],
@@ -4572,7 +4483,7 @@ pub(crate) fn grow_oblivious_tree_newton_into(
 /// (`n == 0`) or empty `leaf_values` returns `approx_h` unchanged (no launch, Pitfall 5). No
 /// `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 pub(crate) fn launch_apply_leaf_delta_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx_h: Handle,
     leaf_of_h: Handle,
     leaf_values: &[f64],
@@ -4589,35 +4500,31 @@ pub(crate) fn launch_apply_leaf_delta_into(
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     // The kernel writes `approx` in place; clone the resident handle into the `&mut` launch
     // arg so the ORIGINAL stays returnable on-device (a CubeCL Handle clone shares the
     // buffer — the write goes to the shared allocation). NO read-back (SC-3 / Pitfall 1).
     #[cfg(feature = "wgpu")]
-    apply_leaf_delta_kernel::launch::<f32, SelectedRuntime>(
+    apply_leaf_delta_kernel::launch::<f32>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(approx_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of_h, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_values_h, n_leaves) },
-        unsafe { ArrayArg::from_raw_parts(lr_h, 1) },
+        unsafe { BufferArg::from_raw_parts(approx_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of_h, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_values_h, n_leaves) },
+        unsafe { BufferArg::from_raw_parts(lr_h, 1) },
     );
 
     #[cfg(not(feature = "wgpu"))]
-    apply_leaf_delta_kernel::launch::<f64, SelectedRuntime>(
+    apply_leaf_delta_kernel::launch::<f64>(
         client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(approx_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_of_h, n) },
-        unsafe { ArrayArg::from_raw_parts(leaf_values_h, n_leaves) },
-        unsafe { ArrayArg::from_raw_parts(lr_h, 1) },
+        unsafe { BufferArg::from_raw_parts(approx_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(leaf_of_h, n) },
+        unsafe { BufferArg::from_raw_parts(leaf_values_h, n_leaves) },
+        unsafe { BufferArg::from_raw_parts(lr_h, 1) },
     );
 
     Ok(approx_h)
@@ -4888,7 +4795,7 @@ fn resident_phantom_bucket_count(float_leaf_of: &[usize], cat_bucket: &[u32]) ->
 /// coverage gate admits nothing else; anything it rejects trains on the CPU grower unchanged.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn grow_oblivious_tree_ordered_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx_h: Handle,
     der1_h: &Handle,
     leaf_der1_h: &Handle,
@@ -5124,7 +5031,7 @@ pub(crate) fn grow_oblivious_tree_ordered_resident(
 }
 
 pub(crate) fn grow_oblivious_tree_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx_h: Handle,
     der1_h: &Handle,
     // GDC-02: the LEAF-VALUE der channel — `der1 ⊙ weight` when the fit carries
@@ -5707,7 +5614,7 @@ pub(crate) fn grow_oblivious_tree_resident(
 // grow-loop slice; D-7.5-06 non-determinism budget). Loops `grow_oblivious_tree`
 // (Plan C) over a full Plain-boosting run device-resident: each tree's leaf updates
 // feed the next tree's residuals, with der1 recomputed DEVICE-SIDE between trees via
-// the 7.2 der seam (`launch_der_binary_into` RMSE gradient), over ONE `ComputeClient`
+// the 7.2 der seam (`launch_der_binary_into` RMSE gradient), over ONE `Client`
 // threaded through the whole run. Mirrors the CPU `cb_train::boosting` Plain skeleton
 // (`boosting.rs:9-16`): per iteration `compute_gradients(approx, target)` -> grow one
 // oblivious tree -> leaf delta `calc_average` -> store `learning_rate * delta` ->
@@ -5745,7 +5652,7 @@ impl GrownModel {
 /// [`SelectedRuntime`], returning the per-iteration grown trees ([`GrownModel`]). The
 /// genuinely-new multi-iteration driver (D-05 / D-7.5-06): it loops
 /// [`grow_oblivious_tree_into`] (Plan C) over `iterations`, threading ONE
-/// `ComputeClient` through the whole run; between trees it recomputes the running
+/// `Client` through the whole run; between trees it recomputes the running
 /// residual gradient `der1` DEVICE-SIDE via the 7.2 der seam
 /// ([`launch_der_binary_into`], [`DerBinaryKernel::RmseGradient`] = `target - approx`),
 /// after updating the running per-object approx from the just-grown tree
@@ -5806,8 +5713,8 @@ pub fn grow_boosting_pass(
     depth: usize,
     scaled_l2: f64,
 ) -> CbResult<GrownModel> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     grow_boosting_pass_into(
         &client,
         target,
@@ -5834,7 +5741,7 @@ pub fn grow_boosting_pass(
 /// [`launch_der_binary_into`]).
 #[allow(clippy::too_many_arguments)]
 fn grow_boosting_pass_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     target: &[f64],
     weight: &[f64],
     cindex: &[u32],

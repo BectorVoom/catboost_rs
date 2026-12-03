@@ -6,6 +6,7 @@
 //! in `kernels.rs`; all assertions live here.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::gradient_kernel;
 
@@ -27,23 +28,19 @@ where
     let cube_dim = 32usize;
     let num_cubes = n.div_ceil(cube_dim);
 
-    // cubecl 0.10.0 `ArrayArg::from_raw_parts(handle, length)` consumes the
+    // cubecl 0.11 `BufferArg::from_raw_parts(handle, length)` consumes the
     // `Handle` (which is `Clone`); clone the output handle so the original is
     // still readable after launch.
     // Width-1 vectors: this spike sizes its buffers at exactly `n` (no padding), so
     // only the scalar line is admissible — see `launch_geometry::SCALAR_LINE`.
-    gradient_kernel::launch::<F, cubecl::cpu::CpuRuntime>(
+    gradient_kernel::launch::<F>(
         &client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim {
-            x: cube_dim as u32,
-            y: 1,
-            z: 1,
-        },
+        CubeDim::new_1d(cube_dim as u32),
         crate::launch_geometry::SCALAR_LINE,
-        unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(target_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(der1_handle.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(approx_handle, n) },
+        unsafe { BufferArg::from_raw_parts(target_handle, n) },
+        unsafe { BufferArg::from_raw_parts(der1_handle.clone(), n) },
     );
 
     let bytes = client.read_one(der1_handle).unwrap();

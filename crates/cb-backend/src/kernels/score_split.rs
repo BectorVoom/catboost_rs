@@ -49,7 +49,7 @@
 //! against the EXACT documented CPU semantics. (Deviation from the literal plan, which
 //! said `use cb_train::select_best_candidate` — see the 07.5-01 SUMMARY.)
 
-use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use cb_compute::{l2_split_score, scale_l2_reg, LeafStats};
 use cb_core::sum_f64;

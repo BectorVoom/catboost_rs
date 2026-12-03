@@ -65,15 +65,15 @@ pub(crate) fn warmup_thread_active() -> bool {
 /// client is created. Best-effort: if another component already configured
 /// CubeCL (config latched or a user `cubecl.toml` was set programmatically),
 /// the `set` panics internally and is swallowed — never overriding a user
-/// choice, never failing the fit. The default `CacheConfig::Target` resolves to
-/// the workspace `target/` in a dev checkout and to the per-user cache
-/// directory for an installed wheel.
+/// choice, never failing the fit. Since cubecl 0.11 the cache is a plain on/off
+/// switch (`compilation.cache = true`); its location is chosen by the active
+/// cubecl environment.
 pub fn ensure_compile_cache() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        use cubecl::config::{cache::CacheConfig, CubeClRuntimeConfig, RuntimeConfig};
+        use cubecl::config::{CubeClRuntimeConfig, RuntimeConfig};
         let mut cfg = CubeClRuntimeConfig::default();
-        cfg.compilation.cache = Some(CacheConfig::Target);
+        cfg.compilation.cache = true;
         // Silence the default panic hook for the expected already-configured
         // panic (the hook swap is process-global but lasts only this call, once
         // per process, at fit entry).

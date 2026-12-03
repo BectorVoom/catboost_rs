@@ -1,5 +1,5 @@
 //! Structural guard for the SHARED-MEMORY CUBE INDEPENDENCE rule documented at the
-//! top of `kernels.rs`: **every `#[cube]` kernel that declares a `SharedMemory` must
+//! top of `kernels.rs`: **every `#[cube]` kernel that declares shared memory (`Shared::<[T]>`) must
 //! end with a top-level `sync_cube()`**.
 //!
 //! # Why this is a structural test and not a behavioural one
@@ -170,7 +170,7 @@ fn brace_counting_is_soundcheck() {
     );
 }
 
-/// The guard itself. Every `#[cube]` kernel that declares a `SharedMemory` must end
+/// The guard itself. Every `#[cube]` kernel that declares a `Shared` must end
 /// with a `sync_cube()` at the kernel's TOP LEVEL (4-space indent — i.e. not nested
 /// inside an `if`/`while`, where only some units would reach it and the barrier would
 /// deadlock instead of synchronizing).
@@ -180,13 +180,13 @@ fn brace_counting_is_soundcheck() {
 /// tail-expression variable, not `sync_cube();` — `plane_carry_scan` is the first such
 /// case. That shape is still accepted, but only in the exact form that preserves the
 /// same guarantee: the barrier must be the line immediately BEFORE that bare
-/// identifier, i.e. still the last thing touching `SharedMemory` before control
+/// identifier, i.e. still the last thing touching `Shared` before control
 /// returns to the caller. This is a structural generalization of the same rule, not a
 /// named exception — it applies to any future value-returning shared-memory helper
 /// shaped the same way, and nothing that pattern-matches a specific function name.
 ///
 /// See SHARED-MEMORY CUBE INDEPENDENCE at the top of `kernels.rs` for why: CubeCL
-/// shares one `SharedMemory` allocation BETWEEN cubes, and the CPU runtime reuses it
+/// shares one `Shared` allocation BETWEEN cubes, and the CPU runtime reuses it
 /// across sequential cube iterations, so without this barrier a unit that finishes
 /// early overwrites slots a slower unit is still reading for the previous cube.
 #[test]
@@ -204,7 +204,7 @@ fn every_shared_memory_kernel_ends_with_a_trailing_sync_cube() {
 
     let shared: Vec<&Kernel> = kernels
         .iter()
-        .filter(|k| k.body.iter().any(|l| l.contains("SharedMemory")))
+        .filter(|k| k.body.iter().any(|l| l.contains("Shared::<")))
         .collect();
 
     assert!(
@@ -260,7 +260,7 @@ fn every_shared_memory_kernel_ends_with_a_trailing_sync_cube() {
     );
 
     println!(
-        "[cube-independence] {} of {} #[cube] kernels use SharedMemory; all end with \
+        "[cube-independence] {} of {} #[cube] kernels use shared memory; all end with \
          a top-level sync_cube()",
         shared.len(),
         kernels.len()

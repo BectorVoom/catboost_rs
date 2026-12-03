@@ -79,8 +79,8 @@ fn rotate_right_u32(v: u32, r: u32) -> u32 {
 /// [`cb_core::rng::pcg_mix`] exactly.
 #[cube]
 fn pcg_mix(x: u64) -> u32 {
-    let xorshifted = u32::cast_from(((x >> 18u32) ^ x) >> 27u32);
-    let rot = u32::cast_from(x >> 59u32);
+    let xorshifted = u32::cast_from(((x >> 18u64) ^ x) >> 27u64);
+    let rot = u32::cast_from(x >> 59u64);
     rotate_right_u32(xorshifted, rot)
 }
 
@@ -95,7 +95,7 @@ fn pcg_mix(x: u64) -> u32 {
 /// `from_seed(rand_seed + i).advance(10)` stream via the inline Marsaglia-polar loop. The noised der
 /// stays device-resident (no `read_one`). No `-inf` literal; no `cb_core` reach.
 #[cube(launch)]
-fn langevin_noise_kernel(der: &mut Array<f64>, params: &Array<f64>, seed: &Array<u64>) {
+fn langevin_noise_kernel(der: &mut [f64], params: &[f64], seed: &[u64]) {
     if ABSOLUTE_POS == 0 {
         let a = LCG_MULTIPLIER;
         let coefficient = params[0];
@@ -114,7 +114,7 @@ fn langevin_noise_kernel(der: &mut Array<f64>, params: &Array<f64>, seed: &Array
             let s1_lo = pcg_mix(dx);
             dx = dx * a + dc;
             let s1_hi = pcg_mix(dx);
-            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u32);
+            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u64);
             // seq1 = gen_rand32.
             dx = dx * a + dc;
             let seq1 = pcg_mix(dx);
@@ -123,7 +123,7 @@ fn langevin_noise_kernel(der: &mut Array<f64>, params: &Array<f64>, seed: &Array
             let s2_lo = pcg_mix(dx);
             dx = dx * a + dc;
             let s2_hi = pcg_mix(dx);
-            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u32);
+            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u64);
             // seq2 = gen_rand32.
             dx = dx * a + dc;
             let seq2 = pcg_mix(dx);
@@ -135,9 +135,9 @@ fn langevin_noise_kernel(der: &mut Array<f64>, params: &Array<f64>, seed: &Array
                 r2seq = !seq2;
             }
             let mut r1x = seed1;
-            let r1c = (u64::cast_from(seq1) << 1u32) | 1u64;
+            let r1c = (u64::cast_from(seq1) << 1u64) | 1u64;
             let mut r2x = seed2;
-            let r2c = (u64::cast_from(r2seq) << 1u32) | 1u64;
+            let r2c = (u64::cast_from(r2seq) << 1u64) | 1u64;
 
             // advance(10): 10 sequential iterates on each stream (comptime-unrolled).
             #[unroll]
@@ -157,16 +157,16 @@ fn langevin_noise_kernel(der: &mut Array<f64>, params: &Array<f64>, seed: &Array
                 let hx = pcg_mix(r1x);
                 r2x = r2x * a + r2c;
                 let lx = pcg_mix(r2x);
-                let rx64 = (u64::cast_from(hx) << 32u32) | u64::cast_from(lx);
-                let ux = f64::cast_from(rx64 >> 11u32) * REAL1_INV;
+                let rx64 = (u64::cast_from(hx) << 32u64) | u64::cast_from(lx);
+                let ux = f64::cast_from(rx64 >> 11u64) * REAL1_INV;
                 let x = ux * 2.0_f64 - 1.0_f64;
                 // y = gen_rand_real1() * 2 - 1.
                 r1x = r1x * a + r1c;
                 let hy = pcg_mix(r1x);
                 r2x = r2x * a + r2c;
                 let ly = pcg_mix(r2x);
-                let ry64 = (u64::cast_from(hy) << 32u32) | u64::cast_from(ly);
-                let uy = f64::cast_from(ry64 >> 11u32) * REAL1_INV;
+                let ry64 = (u64::cast_from(hy) << 32u64) | u64::cast_from(ly);
+                let uy = f64::cast_from(ry64 >> 11u64) * REAL1_INV;
                 let y = uy * 2.0_f64 - 1.0_f64;
                 // r = x*x + y*y; accept iff 0 < r <= 1.
                 let r = x * x + y * y;
@@ -209,7 +209,7 @@ fn wgpu_reject() -> CbError {
 /// [`CbError::OutOfRange`] on the wgpu backend (no f64/u64 channel, WR-02).
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_langevin_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der_h: &Handle,
     rand_seed: u64,
     coefficient: f64,
@@ -230,14 +230,14 @@ pub(crate) fn launch_langevin_resident(
         let seed_h = client.create(cubecl::bytes::Bytes::from_elems(vec![rand_seed]));
         // Serial single-thread launch (unit 0 loops the objects); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
-        langevin_noise_kernel::launch::<SelectedRuntime>(
+        let dim = CubeDim::new_1d(1);
+        langevin_noise_kernel::launch(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(der_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(seed_h, 1) },
+            unsafe { BufferArg::from_raw_parts(der_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(params_h, 1) },
+            unsafe { BufferArg::from_raw_parts(seed_h, 1) },
         );
         Ok(der_h.clone())
     }
@@ -261,8 +261,8 @@ pub(crate) fn draw_langevin_host(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let der_h = client.create(cubecl::bytes::Bytes::from_elems(derivatives.to_vec()));
     let handle = launch_langevin_resident(&client, &der_h, rand_seed, coefficient, n)?;
     let bytes = client

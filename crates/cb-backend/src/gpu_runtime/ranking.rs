@@ -140,12 +140,7 @@ const QCE_SHIFT_BRACKET: f64 = 30.0;
 /// `TQueryRmseError::CalcDersForQueries` — the querywise der folds the weight IN). Order-independent
 /// (each doc writes its own slot).
 #[cube(launch)]
-fn ranking_rmse_der_kernel(
-    centered: &Array<f64>,
-    weights: &Array<f64>,
-    der1: &mut Array<f64>,
-    der2: &mut Array<f64>,
-) {
+fn ranking_rmse_der_kernel(centered: &[f64], weights: &[f64], der1: &mut [f64], der2: &mut [f64]) {
     let d = ABSOLUTE_POS;
     if d < centered.len() {
         let w = weights[d];
@@ -164,14 +159,14 @@ fn ranking_rmse_der_kernel(
 /// The serial `[begin, end)` walk matches the CPU per-group ascending order exactly (deterministic).
 #[cube(launch)]
 fn query_softmax_der_kernel(
-    approx: &Array<f64>,
-    target: &Array<f64>,
-    weights: &Array<f64>,
-    q_offsets: &Array<u32>,
-    group_max: &Array<f64>,
-    params: &Array<f64>,
-    der1: &mut Array<f64>,
-    der2: &mut Array<f64>,
+    approx: &[f64],
+    target: &[f64],
+    weights: &[f64],
+    q_offsets: &[u32],
+    group_max: &[f64],
+    params: &[f64],
+    der1: &mut [f64],
+    der2: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         let beta = params[0];
@@ -254,12 +249,12 @@ fn query_softmax_der_kernel(
 /// covered QueryRMSE / QuerySoftMax arms.
 #[cube(launch)]
 fn query_cross_entropy_shift_kernel(
-    approx: &Array<f64>,
-    target: &Array<f64>,
-    weights: &Array<f64>,
-    q_offsets: &Array<u32>,
-    params: &Array<f64>,
-    shift_out: &mut Array<f64>,
+    approx: &[f64],
+    target: &[f64],
+    weights: &[f64],
+    q_offsets: &[u32],
+    params: &[f64],
+    shift_out: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         // The FINITE bracket is a RUNTIME scalar (params[0]) — NOT the comptime const directly:
@@ -348,9 +343,9 @@ fn wgpu_reject() -> CbError {
 
 /// The selected-runtime client (one per call, mirroring [`crate::kernels::query_helper`]).
 #[cfg(not(feature = "wgpu"))]
-fn selected_client() -> cubecl::client::ComputeClient<SelectedRuntime> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    <SelectedRuntime as cubecl::Runtime>::client(&device)
+fn selected_client() -> cubecl::client::Client {
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device)
 }
 
 /// Expand the caller's `weights` to a uniform `1.0` column when empty (the covered regime), else
@@ -471,18 +466,14 @@ pub(crate) fn query_rmse_ders_host(
         let der2 = client.empty(n * std::mem::size_of::<f64>());
         let block = 64u32;
         let cubes = n.div_ceil(block as usize).max(1) as u32;
-        ranking_rmse_der_kernel::launch::<SelectedRuntime>(
+        ranking_rmse_der_kernel::launch(
             &client,
             CubeCount::Static(cubes, 1, 1),
-            CubeDim {
-                x: block,
-                y: 1,
-                z: 1,
-            },
-            unsafe { ArrayArg::from_raw_parts(centered_h, n) },
-            unsafe { ArrayArg::from_raw_parts(w_h, n) },
-            unsafe { ArrayArg::from_raw_parts(der1.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(der2.clone(), n) },
+            CubeDim::new_1d(block),
+            unsafe { BufferArg::from_raw_parts(centered_h, n) },
+            unsafe { BufferArg::from_raw_parts(w_h, n) },
+            unsafe { BufferArg::from_raw_parts(der1.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(der2.clone(), n) },
         );
         let der1_v = read_f64(&client, der1, "query_rmse_der1")?;
         let der2_v = read_f64(&client, der2, "query_rmse_der2")?;
@@ -534,18 +525,18 @@ pub(crate) fn query_softmax_ders_host(
         let der1 = client.empty(n * std::mem::size_of::<f64>());
         let der2 = client.empty(n * std::mem::size_of::<f64>());
         // Serial single-thread launch (unit 0 loops the queries).
-        query_softmax_der_kernel::launch::<SelectedRuntime>(
+        query_softmax_der_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(approx_h, n) },
-            unsafe { ArrayArg::from_raw_parts(target_h, n) },
-            unsafe { ArrayArg::from_raw_parts(w_h, n) },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(max_h, n_groups) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 2) },
-            unsafe { ArrayArg::from_raw_parts(der1.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(der2.clone(), n) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(approx_h, n) },
+            unsafe { BufferArg::from_raw_parts(target_h, n) },
+            unsafe { BufferArg::from_raw_parts(w_h, n) },
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(max_h, n_groups) },
+            unsafe { BufferArg::from_raw_parts(params_h, 2) },
+            unsafe { BufferArg::from_raw_parts(der1.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(der2.clone(), n) },
         );
         let der1_v = read_f64(&client, der1, "query_softmax_der1")?;
         let der2_v = read_f64(&client, der2, "query_softmax_der2")?;
@@ -587,16 +578,16 @@ pub(crate) fn query_cross_entropy_shifts_host(
         // The FINITE shift bracket passed as runtime data (see the kernel comment).
         let params_h = client.create(cubecl::bytes::Bytes::from_elems(vec![QCE_SHIFT_BRACKET]));
         let out = client.empty(n_groups * std::mem::size_of::<f64>());
-        query_cross_entropy_shift_kernel::launch::<SelectedRuntime>(
+        query_cross_entropy_shift_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(approx_h, n) },
-            unsafe { ArrayArg::from_raw_parts(target_h, n) },
-            unsafe { ArrayArg::from_raw_parts(w_h, n) },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n_groups) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(approx_h, n) },
+            unsafe { BufferArg::from_raw_parts(target_h, n) },
+            unsafe { BufferArg::from_raw_parts(w_h, n) },
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(params_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n_groups) },
         );
         read_f64(&client, out, "query_cross_entropy_shift")
     }
@@ -660,8 +651,8 @@ fn rank_rotate_right_u32(v: u32, r: u32) -> u32 {
 /// [`cb_core::rng::pcg_mix`] exactly.
 #[cube]
 fn rank_pcg_mix(x: u64) -> u32 {
-    let xorshifted = u32::cast_from(((x >> 18u32) ^ x) >> 27u32);
-    let rot = u32::cast_from(x >> 59u32);
+    let xorshifted = u32::cast_from(((x >> 18u64) ^ x) >> 27u64);
+    let rot = u32::cast_from(x >> 59u64);
     rank_rotate_right_u32(xorshifted, rot)
 }
 
@@ -673,11 +664,11 @@ fn rank_pcg_mix(x: u64) -> u32 {
 /// order), so a per-doc jump is unnecessary — the serial loop advances the stream in place.
 #[cube(launch)]
 fn yetirank_perturb_kernel(
-    approx: &Array<f64>,
-    q_offsets: &Array<u32>,
-    seeds: &Array<u64>,
-    params: &Array<u32>,
-    perturbed: &mut Array<f64>,
+    approx: &[f64],
+    q_offsets: &[u32],
+    seeds: &[u64],
+    params: &[u32],
+    perturbed: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         let a = LCG_MULTIPLIER;
@@ -698,14 +689,14 @@ fn yetirank_perturb_kernel(
             let s1_lo = rank_pcg_mix(dx);
             dx = dx * a + dc;
             let s1_hi = rank_pcg_mix(dx);
-            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u32);
+            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u64);
             dx = dx * a + dc;
             let seq1 = rank_pcg_mix(dx);
             dx = dx * a + dc;
             let s2_lo = rank_pcg_mix(dx);
             dx = dx * a + dc;
             let s2_hi = rank_pcg_mix(dx);
-            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u32);
+            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u64);
             dx = dx * a + dc;
             let seq2 = rank_pcg_mix(dx);
 
@@ -716,9 +707,9 @@ fn yetirank_perturb_kernel(
                 r2seq = !seq2;
             }
             let mut r1x = seed1;
-            let r1c = (u64::cast_from(seq1) << 1u32) | 1u64;
+            let r1c = (u64::cast_from(seq1) << 1u64) | 1u64;
             let mut r2x = seed2;
-            let r2c = (u64::cast_from(r2seq) << 1u32) | 1u64;
+            let r2c = (u64::cast_from(r2seq) << 1u64) | 1u64;
 
             let mut p = 0u32;
             while p < perms {
@@ -730,8 +721,8 @@ fn yetirank_perturb_kernel(
                     let hi = rank_pcg_mix(r1x);
                     r2x = r2x * a + r2c;
                     let lo = rank_pcg_mix(r2x);
-                    let rand64 = (u64::cast_from(hi) << 32u32) | u64::cast_from(lo);
-                    let real1 = f64::cast_from(rand64 >> 11u32) * REAL1_INV;
+                    let rand64 = (u64::cast_from(hi) << 32u64) | u64::cast_from(lo);
+                    let real1 = f64::cast_from(rand64 >> 11u64) * REAL1_INV;
                     // The Gumbel ratio in f32 (both operands f32) — the load-bearing round.
                     let uf = f32::cast_from(real1);
                     let ratio = uf / (YETI_NOISE_GUARD - uf);
@@ -891,15 +882,15 @@ fn yetirank_sample_der_core(
     let params_h = client.create(cubecl::bytes::Bytes::from_elems(vec![permutations]));
     let total = permutations as usize * n;
     let perturbed_h = client.empty(total * std::mem::size_of::<f64>());
-    yetirank_perturb_kernel::launch::<SelectedRuntime>(
+    yetirank_perturb_kernel::launch(
         &client,
         CubeCount::Static(1, 1, 1),
-        CubeDim { x: 1, y: 1, z: 1 },
-        unsafe { ArrayArg::from_raw_parts(approx_h, n) },
-        unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-        unsafe { ArrayArg::from_raw_parts(seeds_h, n_groups) },
-        unsafe { ArrayArg::from_raw_parts(params_h, 1) },
-        unsafe { ArrayArg::from_raw_parts(perturbed_h.clone(), total) },
+        CubeDim::new_1d(1),
+        unsafe { BufferArg::from_raw_parts(approx_h, n) },
+        unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+        unsafe { BufferArg::from_raw_parts(seeds_h, n_groups) },
+        unsafe { BufferArg::from_raw_parts(params_h, 1) },
+        unsafe { BufferArg::from_raw_parts(perturbed_h.clone(), total) },
     );
     // One bulk read-back of the perturbed values (NOT a per-iteration RNG readback — the RNG stays
     // device-resident; this is the same data-crossing class as the deterministic driver's der).
@@ -1065,11 +1056,7 @@ pub(crate) fn yetirank_draw_count(n: usize, permutations: u32) -> usize {
 /// Read a resident `f64` handle back to host, mapping a failure to [`CbError::Degenerate`] (WR-05),
 /// never a silent zero buffer.
 #[cfg(not(feature = "wgpu"))]
-fn read_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-    who: &str,
-) -> CbResult<Vec<f64>> {
+fn read_f64(client: &cubecl::client::Client, handle: Handle, who: &str) -> CbResult<Vec<f64>> {
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("ranking {who} f64 read-back failed: {e:?}")))?;

@@ -17,6 +17,7 @@
 //! pinning the final epsilon.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::segmented_scan_kernel;
 
@@ -49,17 +50,13 @@ where
     let flag_handle = client.create(cubecl::bytes::Bytes::from_elems(flags.to_vec()));
     let out_handle = client.empty(n * std::mem::size_of::<F>());
 
-    segmented_scan_kernel::launch::<F, crate::SelectedRuntime>(
+    segmented_scan_kernel::launch::<F>(
         &client,
         CubeCount::Static(1, 1, 1),
-        CubeDim {
-            x: crate::gpu_runtime::single_cube_dim(n) as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(flag_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+        CubeDim::new_1d(crate::gpu_runtime::single_cube_dim(n) as u32),
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(flag_handle, n) },
+        unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
         inclusive,
     );
 

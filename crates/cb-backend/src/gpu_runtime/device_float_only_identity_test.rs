@@ -277,8 +277,8 @@ fn float_only_scorer_winner_is_numerically_identical_per_level() {
     // claim is asserted once, in `gpu_runtime::one_hot_split_score_test::\
     // float_only_scorer_output_is_numerically_identical_after_the_one_hot_arm`. A second
     // copy of that reference is exactly how two "identical" expectations drift.)
-    let device = <crate::SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <crate::SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let n_parts = 2usize;
     let n_features = 3usize;

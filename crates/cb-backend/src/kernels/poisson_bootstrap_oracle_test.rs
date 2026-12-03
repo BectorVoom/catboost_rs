@@ -248,8 +248,8 @@ fn poisson_seed_buffer_is_well_formed() {
         eprintln!("[poisson oracle] seed-buffer test skipped — needs rocm/cuda");
         return;
     }
-    let device = <crate::SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <crate::SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let handle = create_poisson_seeds(&client, 42, POISSON_SEEDS_SIZE);
     let bytes = client.read_one(handle).unwrap();
     let seeds: &[u64] = bytemuck::cast_slice(&bytes);

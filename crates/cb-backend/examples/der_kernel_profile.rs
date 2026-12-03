@@ -21,7 +21,6 @@ mod harness {
     use std::error::Error;
     use std::time::{Duration, Instant};
 
-    use cubecl::client::ComputeClient;
     use cubecl::cpu::{CpuDevice, CpuRuntime};
     use cubecl::prelude::*;
 
@@ -30,7 +29,6 @@ mod harness {
     };
     use cb_compute::{Loss, Runtime as _};
 
-    type Client = ComputeClient<CpuRuntime>;
     type Res<T> = Result<T, Box<dyn Error>>;
 
     fn ms(d: Duration) -> f64 {
@@ -112,7 +110,7 @@ mod harness {
     }
 
     pub fn vec_sweep(reps: usize) -> Res<()> {
-        let client: Client = <CpuRuntime as cubecl::Runtime>::client(&CpuDevice);
+        let client: Client = <CpuRuntime as cubecl_runtime::runtime::Runtime>::client(&CpuDevice);
         let kernels = ["rmse", "huber", "quantile", "logloss"];
         let widths = [1u32, 2, 3, 4, 8];
         let vectors = [1usize, 8];
@@ -130,13 +128,13 @@ mod harness {
                     let (count, dim) = geometry(n / vector, units);
                     let start = Instant::now();
                     let launch = || {
-                        let a = unsafe { ArrayArg::from_raw_parts(approx_h.clone(), n) };
-                        let t = unsafe { ArrayArg::from_raw_parts(target_h.clone(), n) };
-                        let o = unsafe { ArrayArg::from_raw_parts(out.clone(), n) };
-                        let p1 = unsafe { ArrayArg::from_raw_parts(alpha_h.clone(), 1) };
-                        let p2 = unsafe { ArrayArg::from_raw_parts(delta_h.clone(), 1) };
+                        let a = unsafe { BufferArg::from_raw_parts(approx_h.clone(), n) };
+                        let t = unsafe { BufferArg::from_raw_parts(target_h.clone(), n) };
+                        let o = unsafe { BufferArg::from_raw_parts(out.clone(), n) };
+                        let p1 = unsafe { BufferArg::from_raw_parts(alpha_h.clone(), 1) };
+                        let p2 = unsafe { BufferArg::from_raw_parts(delta_h.clone(), 1) };
                         match kernel {
-                            0 => gradient_kernel::launch::<f64, CpuRuntime>(
+                            0 => gradient_kernel::launch::<f64>(
                                 &client,
                                 count.clone(),
                                 dim,
@@ -145,7 +143,7 @@ mod harness {
                                 t,
                                 o,
                             ),
-                            1 => huber_gradient_kernel::launch::<f64, CpuRuntime>(
+                            1 => huber_gradient_kernel::launch::<f64>(
                                 &client,
                                 count.clone(),
                                 dim,
@@ -155,7 +153,7 @@ mod harness {
                                 o,
                                 p1,
                             ),
-                            2 => quantile_gradient_kernel::launch::<f64, CpuRuntime>(
+                            2 => quantile_gradient_kernel::launch::<f64>(
                                 &client,
                                 count.clone(),
                                 dim,
@@ -166,7 +164,7 @@ mod harness {
                                 p1,
                                 p2,
                             ),
-                            _ => logloss_gradient_kernel::launch::<f64, CpuRuntime>(
+                            _ => logloss_gradient_kernel::launch::<f64>(
                                 &client,
                                 count.clone(),
                                 dim,
@@ -180,7 +178,9 @@ mod harness {
                     let (_, profile) = client
                         .profile(launch, "der")
                         .map_err(|e| format!("{e:?}"))?;
-                    let kernel_time = cubecl::future::block_on(profile.resolve()).duration();
+                    let kernel_time = cubecl::future::block_on(profile.resolve())
+                        .ok_or("profile window carried no device measurement")?
+                        .duration();
                     let bytes = client.read_one(out)?;
                     Ok((bytes.to_vec(), kernel_time, start.elapsed()))
                 };

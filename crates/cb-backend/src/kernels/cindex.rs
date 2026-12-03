@@ -18,6 +18,7 @@
 //! is human-gated via 10-09; here the source bin matrix is the ground truth.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::gpu_runtime::cindex::{feature_bits, pack_cindex, read_bin_host};
 #[cfg(not(feature = "wgpu"))]
@@ -44,11 +45,7 @@ fn pack_then_read_all(bins: &[u32], n_buckets: &[usize], n: usize) -> Vec<u32> {
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim32 = CubeDim::new_1d(cube_dim() as u32);
 
     let words_h = client.create(cubecl::bytes::Bytes::from_elems(packed.words.clone()));
     let offsets_h = client.create(cubecl::bytes::Bytes::from_elems(offsets));
@@ -58,15 +55,15 @@ fn pack_then_read_all(bins: &[u32], n_buckets: &[usize], n: usize) -> Vec<u32> {
     let total = n_features * n;
     let out_h = client.empty(total * std::mem::size_of::<u32>());
     let cubes = total.div_ceil(cube_dim()).max(1);
-    read_all_bins_kernel::launch::<f64, crate::SelectedRuntime>(
+    read_all_bins_kernel::launch::<f64>(
         &client,
         CubeCount::Static(cubes as u32, 1, 1),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(words_h, packed.words.len()) },
-        unsafe { ArrayArg::from_raw_parts(offsets_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(shifts_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(masks_h, n_features) },
-        unsafe { ArrayArg::from_raw_parts(out_h.clone(), total) },
+        unsafe { BufferArg::from_raw_parts(words_h, packed.words.len()) },
+        unsafe { BufferArg::from_raw_parts(offsets_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(shifts_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(masks_h, n_features) },
+        unsafe { BufferArg::from_raw_parts(out_h.clone(), total) },
         n_features as u32,
         // The grid-stride step = this launch's total thread count. Supplied by the
         // host because `CUBE_COUNT` is not a builtin the CPU runtime implements —

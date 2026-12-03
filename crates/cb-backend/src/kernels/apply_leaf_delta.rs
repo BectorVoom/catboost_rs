@@ -15,7 +15,7 @@
 
 #![cfg(not(feature = "wgpu"))]
 
-use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::gpu_runtime::launch_apply_leaf_delta_into;
 

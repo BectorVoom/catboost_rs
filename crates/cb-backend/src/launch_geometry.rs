@@ -94,9 +94,8 @@
 // tests from the one build that can run them.
 #![allow(dead_code)]
 
-use cubecl::client::ComputeClient;
+use cubecl::client::Client;
 use cubecl::prelude::{CubeCount, CubeDim};
-use cubecl::Runtime;
 
 /// Scalar element-operations one CPU unit should be worth before a second unit is
 /// allocated.
@@ -231,7 +230,7 @@ pub(crate) const CPU_CUBE_DIM_MAX: u32 = 64;
 /// sequential-cube CPU runtime by the trailing-`sync_cube()` rule documented under
 /// SHARED-MEMORY CUBE INDEPENDENCE at the top of `kernels.rs`, not by branching
 /// shared-memory staging away on CPU.
-pub(crate) fn has_planes<R: Runtime>(client: &ComputeClient<R>) -> bool {
+pub(crate) fn has_planes(client: &Client) -> bool {
     client.properties().hardware.plane_size_max > 1
 }
 
@@ -257,11 +256,7 @@ pub(crate) fn has_planes<R: Runtime>(client: &ComputeClient<R>) -> bool {
 /// and this preserves the `.max(1)` behaviour of the geometry it replaces: the HIP
 /// backend is unforgiving about zero-extent work, and a degenerate empty column must
 /// not turn into a backend-specific launch failure.
-pub(crate) fn launch_1d<R: Runtime>(
-    client: &ComputeClient<R>,
-    lanes: usize,
-    lane: LaneCost,
-) -> (CubeCount, CubeDim) {
+pub(crate) fn launch_1d(client: &Client, lanes: usize, lane: LaneCost) -> (CubeCount, CubeDim) {
     // Read the device properties ONCE and reuse them for both the plane check and the
     // CPU core count below, rather than paying a second `client.properties()` call.
     let hardware = &client.properties().hardware;
@@ -317,11 +312,11 @@ pub(crate) fn launch_1d<R: Runtime>(
 /// by `CUBE_DIM_X / 2` (`block_reduce_kernel`) and the Hillis-Steele scans double a
 /// stride up to `CUBE_DIM_X`. Every barrier kernel in this crate derives its strides
 /// and slot counts from the `CUBE_DIM_X` builtin — never from a literal 32 (D-09) —
-/// and sizes its `SharedMemory` from the comptime `requested` (e.g.
+/// and sizes its `Shared` from the comptime `requested` (e.g.
 /// [`crate::kernels::BLOCK_REDUCE_SHMEM`]), which stays an upper bound on the width,
 /// so a narrower launch is the same algorithm over fewer slots. Hosts that compute
 /// `num_cubes` MUST use the width this returns, not the constant they requested.
-pub(crate) fn barrier_cube_dim<R: Runtime>(client: &ComputeClient<R>, requested: usize) -> usize {
+pub(crate) fn barrier_cube_dim(client: &Client, requested: usize) -> usize {
     let requested = requested.max(1);
     if has_planes(client) {
         return requested;
@@ -337,7 +332,7 @@ pub(crate) fn barrier_cube_dim<R: Runtime>(client: &ComputeClient<R>, requested:
     1usize << (usize::BITS - 1 - cap.leading_zeros())
 }
 
-/// The vector width (`N` of `Array<Vector<F, N>>`) for a launch whose buffers are
+/// The vector width (`N` of `[Vector<F, N>]`) for a launch whose buffers are
 /// allocated at EXACTLY the element count — no padding. Width 1 is the only width
 /// every element count is a multiple of, so it is the only one such a launch may use.
 ///
@@ -349,7 +344,7 @@ pub(crate) fn barrier_cube_dim<R: Runtime>(client: &ComputeClient<R>, requested:
 /// and a device to measure it on; it is deliberately not done blind.
 pub(crate) const SCALAR_LINE: usize = 1;
 
-/// The vector width (`N` of `Array<Vector<F, N>>`) for the elementwise derivative
+/// The vector width (`N` of `[Vector<F, N>]`) for the elementwise derivative
 /// kernels on `client`, for a launcher that PADS its buffers to a multiple of it.
 ///
 /// On the CPU runtime this is the widest of the device's `io_optimized_vector_sizes`
@@ -364,7 +359,7 @@ pub(crate) const SCALAR_LINE: usize = 1;
 /// was written on). Callers must size every buffer they pass to a multiple of the
 /// returned width — the kernels index whole vectors, so a trailing partial vector is
 /// silently skipped, not bounds-checked.
-pub(crate) fn der_line_size<R: Runtime>(client: &ComputeClient<R>, elem_bytes: usize) -> usize {
+pub(crate) fn der_line_size(client: &Client, elem_bytes: usize) -> usize {
     if has_planes(client) {
         return SCALAR_LINE;
     }

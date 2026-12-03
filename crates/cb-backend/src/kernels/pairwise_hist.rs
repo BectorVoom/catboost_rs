@@ -70,7 +70,7 @@
 //! threads through but is exercised only by Plan E. The host reference and the kernel
 //! use the IDENTICAL formula, so a wrong channel mapping diverges immediately.
 
-use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use cb_core::sum_f64;
 

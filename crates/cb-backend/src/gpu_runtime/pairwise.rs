@@ -107,8 +107,8 @@ pub fn launch_pairwise_hist_handle(
     bits: u32,
     one_hot: bool,
 ) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_pairwise_hist_into(
         &client,
         pair_i,
@@ -132,7 +132,7 @@ pub fn launch_pairwise_hist_handle(
 /// client.
 #[allow(clippy::too_many_arguments)]
 fn launch_pairwise_hist_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     pair_i: &[u32],
     pair_j: &[u32],
     pair_weight: &[f64],
@@ -239,11 +239,7 @@ fn launch_pairwise_hist_into(
 
     let num_cubes = n_pairs.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     let bin_sums_len = pair_hist_binsums_len(n_bins, n_features);
     let cindex_handle = client.create(cubecl::bytes::Bytes::from_elems(cindex.to_vec()));
@@ -265,15 +261,15 @@ fn launch_pairwise_hist_into(
             0.0_f32;
             bin_sums_len
         ]));
-        pairwise_hist_nonbinary_kernel::launch::<f32, SelectedRuntime>(
+        pairwise_hist_nonbinary_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -290,15 +286,15 @@ fn launch_pairwise_hist_into(
             0.0_f64;
             bin_sums_len
         ]));
-        pairwise_hist_nonbinary_kernel::launch::<f64, SelectedRuntime>(
+        pairwise_hist_nonbinary_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -314,10 +310,7 @@ fn launch_pairwise_hist_into(
 /// directly elsewhere. Centralizes the channel-type read so both the readback wrapper
 /// and the `kernels::pairwise_hist` oracle observe the SAME f64 layout regardless of
 /// backend. A read-back failure surfaces [`CbError::Degenerate`].
-fn read_pair_binsums_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-) -> CbResult<Vec<f64>> {
+fn read_pair_binsums_f64(client: &cubecl::client::Client, handle: Handle) -> CbResult<Vec<f64>> {
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("CubeCL device read-back failed: {e:?}")))?;
@@ -357,8 +350,8 @@ pub fn launch_pairwise_hist(
     bits: u32,
     one_hot: bool,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     if pair_i.is_empty() || n_features == 0 || n_bins == 0 {
         return Ok(Vec::new());
@@ -406,8 +399,8 @@ pub fn launch_pairwise_hist_8bit_handle(
     n_features: usize,
     one_hot: bool,
 ) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_pairwise_hist_8bit_into(
         &client,
         pair_i,
@@ -429,7 +422,7 @@ pub fn launch_pairwise_hist_8bit_handle(
 /// `client` lifecycle so a read-back uses the SAME client that allocated the handle.
 #[allow(clippy::too_many_arguments)]
 fn launch_pairwise_hist_8bit_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     pair_i: &[u32],
     pair_j: &[u32],
     pair_weight: &[f64],
@@ -522,11 +515,7 @@ fn launch_pairwise_hist_8bit_into(
 
     let num_cubes = n_pairs.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     let bin_sums_len = pair_hist_binsums_len(n_bins, n_features);
     let cindex_handle = client.create(cubecl::bytes::Bytes::from_elems(cindex.to_vec()));
@@ -544,15 +533,15 @@ fn launch_pairwise_hist_8bit_into(
             0.0_f32;
             bin_sums_len
         ]));
-        pairwise_hist_8bit_atomics_kernel::launch::<f32, SelectedRuntime>(
+        pairwise_hist_8bit_atomics_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -568,15 +557,15 @@ fn launch_pairwise_hist_8bit_into(
             0.0_f64;
             bin_sums_len
         ]));
-        pairwise_hist_8bit_atomics_kernel::launch::<f64, SelectedRuntime>(
+        pairwise_hist_8bit_atomics_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -606,8 +595,8 @@ pub fn launch_pairwise_hist_8bit(
     n_features: usize,
     one_hot: bool,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     if pair_i.is_empty() || n_features == 0 || n_bins == 0 {
         return Ok(Vec::new());
@@ -653,8 +642,8 @@ pub fn launch_pairwise_hist_half_byte_handle(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_pairwise_hist_half_byte_into(
         &client,
         pair_i,
@@ -674,7 +663,7 @@ pub fn launch_pairwise_hist_half_byte_handle(
 /// backend-dispatched channel, and the no-readback seam unchanged. The caller owns the
 /// `client` lifecycle so a read-back uses the SAME client that allocated the handle.
 fn launch_pairwise_hist_half_byte_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     pair_i: &[u32],
     pair_j: &[u32],
     pair_weight: &[f64],
@@ -769,11 +758,7 @@ fn launch_pairwise_hist_half_byte_into(
 
     let num_cubes = n_pairs.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     let bin_sums_len = pair_hist_binsums_len(n_bins, n_features);
     let cindex_handle = client.create(cubecl::bytes::Bytes::from_elems(cindex.to_vec()));
@@ -791,15 +776,15 @@ fn launch_pairwise_hist_half_byte_into(
             0.0_f32;
             bin_sums_len
         ]));
-        pairwise_hist_half_byte_kernel::launch::<f32, SelectedRuntime>(
+        pairwise_hist_half_byte_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -814,15 +799,15 @@ fn launch_pairwise_hist_half_byte_into(
             0.0_f64;
             bin_sums_len
         ]));
-        pairwise_hist_half_byte_kernel::launch::<f64, SelectedRuntime>(
+        pairwise_hist_half_byte_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -849,8 +834,8 @@ pub fn launch_pairwise_hist_half_byte(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     if pair_i.is_empty() || n_features == 0 || n_bins == 0 {
         return Ok(Vec::new());
@@ -895,8 +880,8 @@ pub fn launch_pairwise_hist_binary_handle(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_pairwise_hist_binary_into(
         &client,
         pair_i,
@@ -916,7 +901,7 @@ pub fn launch_pairwise_hist_binary_handle(
 /// no-readback seam unchanged. The caller owns the `client` lifecycle so a read-back uses the
 /// SAME client that allocated the handle.
 fn launch_pairwise_hist_binary_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     pair_i: &[u32],
     pair_j: &[u32],
     pair_weight: &[f64],
@@ -1008,11 +993,7 @@ fn launch_pairwise_hist_binary_into(
 
     let num_cubes = n_pairs.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     let bin_sums_len = pair_hist_binsums_len(n_bins, n_features);
     let cindex_handle = client.create(cubecl::bytes::Bytes::from_elems(cindex.to_vec()));
@@ -1030,15 +1011,15 @@ fn launch_pairwise_hist_binary_into(
             0.0_f32;
             bin_sums_len
         ]));
-        pairwise_hist_binary_kernel::launch::<f32, SelectedRuntime>(
+        pairwise_hist_binary_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -1053,15 +1034,15 @@ fn launch_pairwise_hist_binary_into(
             0.0_f64;
             bin_sums_len
         ]));
-        pairwise_hist_binary_kernel::launch::<f64, SelectedRuntime>(
+        pairwise_hist_binary_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(pair_i_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(pair_j_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(weight_handle, n_pairs) },
-            unsafe { ArrayArg::from_raw_parts(cindex_handle, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), bin_sums_len) },
+            unsafe { BufferArg::from_raw_parts(pair_i_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(pair_j_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(weight_handle, n_pairs) },
+            unsafe { BufferArg::from_raw_parts(cindex_handle, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), bin_sums_len) },
             n_features as u32,
             n_objects as u32,
             (num_cubes * cube_dim()) as u32,
@@ -1088,8 +1069,8 @@ pub fn launch_pairwise_hist_binary(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     if pair_i.is_empty() || n_features == 0 || n_bins == 0 {
         return Ok(Vec::new());
@@ -1127,10 +1108,7 @@ pub fn launch_pairwise_hist_binary(
 /// `Vec<f64>`, UPCASTING the f32 channel on wgpu (RESEARCH A1) — the der-sum sibling of
 /// [`read_pair_binsums_f64`]. A read-back failure surfaces [`CbError::Degenerate`]
 /// (WR-05), never a silent zero buffer.
-fn read_pair_der_sums_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-) -> CbResult<Vec<f64>> {
+fn read_pair_der_sums_f64(client: &cubecl::client::Client, handle: Handle) -> CbResult<Vec<f64>> {
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("pairwise der-sums read-back failed: {e:?}")))?;
@@ -1173,8 +1151,8 @@ pub fn launch_scan_update_pairwise(
     bits: u32,
     one_hot: bool,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_scan_update_pairwise_into(
         &client,
         pair_i,
@@ -1196,7 +1174,7 @@ pub fn launch_scan_update_pairwise(
 /// uses the SAME client that allocated the handle.
 #[allow(clippy::too_many_arguments)]
 fn launch_scan_update_pairwise_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     pair_i: &[u32],
     pair_j: &[u32],
     pair_weight: &[f64],
@@ -1270,11 +1248,7 @@ fn launch_scan_update_pairwise_into(
     // that gives every bin its own unit (`single_cube_dim`; n_bins <= CUBE_DIM is
     // guaranteed above).
     let count = CubeCount::Static(num_cubes_u32, 1, 1);
-    let dim = CubeDim {
-        x: single_cube_dim(n_bins) as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(single_cube_dim(n_bins) as u32);
 
     // Query the plane capability ONCE on the host and drive the kernel's comptime
     // branch (see PLANE-FREE FALLBACK in `kernels.rs`): the CPU runtime reports no
@@ -1290,12 +1264,12 @@ fn launch_scan_update_pairwise_into(
             0.0_f32;
             cumulative_len
         ]));
-        scan_update_pairwise_kernel::launch::<f32, SelectedRuntime>(
+        scan_update_pairwise_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, cumulative_len) },
-            unsafe { ArrayArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
             n_bins_u32,
             use_plane,
         );
@@ -1308,12 +1282,12 @@ fn launch_scan_update_pairwise_into(
             0.0_f64;
             cumulative_len
         ]));
-        scan_update_pairwise_kernel::launch::<f64, SelectedRuntime>(
+        scan_update_pairwise_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(bin_sums, cumulative_len) },
-            unsafe { ArrayArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(bin_sums, cumulative_len) },
+            unsafe { BufferArg::from_raw_parts(cumulative_h.clone(), cumulative_len) },
             n_bins_u32,
             use_plane,
         );
@@ -1345,8 +1319,8 @@ pub fn launch_pairwise_make_derivatives(
     n_bins: usize,
     n_features: usize,
 ) -> CbResult<Vec<f64>> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_pairwise_make_derivatives_into(&client, der1, cindex, indices, n_bins, n_features)
 }
 
@@ -1355,7 +1329,7 @@ pub fn launch_pairwise_make_derivatives(
 /// back ONLY the bounded `n_features * n_bins` der-sum descriptor. The caller owns the
 /// `client` lifecycle so the read-back uses the SAME client that allocated the handles.
 fn launch_pairwise_make_derivatives_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     cindex: &[u32],
     indices: &[u32],
@@ -1429,11 +1403,7 @@ fn launch_pairwise_make_derivatives_into(
 
     let num_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     let der1_h = upload_channel_floats(client, der1);
     let cindex_h = client.create(cubecl::bytes::Bytes::from_elems(cindex.to_vec()));
@@ -1445,14 +1415,14 @@ fn launch_pairwise_make_derivatives_into(
             0.0_f32;
             der_sums_len
         ]));
-        pairwise_make_derivatives_kernel::launch::<f32, SelectedRuntime>(
+        pairwise_make_derivatives_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(der1_h, n) },
-            unsafe { ArrayArg::from_raw_parts(cindex_h, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(indices_h, n) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), der_sums_len) },
+            unsafe { BufferArg::from_raw_parts(der1_h, n) },
+            unsafe { BufferArg::from_raw_parts(cindex_h, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(indices_h, n) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), der_sums_len) },
             n_features as u32,
             (num_cubes * cube_dim()) as u32,
             n_bins_u32,
@@ -1466,14 +1436,14 @@ fn launch_pairwise_make_derivatives_into(
             0.0_f64;
             der_sums_len
         ]));
-        pairwise_make_derivatives_kernel::launch::<f64, SelectedRuntime>(
+        pairwise_make_derivatives_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(der1_h, n) },
-            unsafe { ArrayArg::from_raw_parts(cindex_h, cindex_stride) },
-            unsafe { ArrayArg::from_raw_parts(indices_h, n) },
-            unsafe { ArrayArg::from_raw_parts(h.clone(), der_sums_len) },
+            unsafe { BufferArg::from_raw_parts(der1_h, n) },
+            unsafe { BufferArg::from_raw_parts(cindex_h, cindex_stride) },
+            unsafe { BufferArg::from_raw_parts(indices_h, n) },
+            unsafe { BufferArg::from_raw_parts(h.clone(), der_sums_len) },
             n_features as u32,
             (num_cubes * cube_dim()) as u32,
             n_bins_u32,
@@ -1523,7 +1493,7 @@ fn pairwise_assemble_wgpu_reject() -> CbError {
 /// its lone zero-averaged delta is 0). No `unwrap`/`expect`/`panic`/indexing; never reads a 0-len
 /// handle.
 pub fn launch_pairwise_assemble_system_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     weight_sums: &[f64],
     der_sums: &[f64],
     l2_diag_reg: f64,
@@ -1586,15 +1556,15 @@ pub fn launch_pairwise_assemble_system_into(
         let out = client.empty(out_len * std::mem::size_of::<f64>());
         // Serial single-thread launch (unit 0 packs the small per-leaf system in fixed order).
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
-        pairwise_assemble_system_kernel::launch::<SelectedRuntime>(
+        let dim = CubeDim::new_1d(1);
+        pairwise_assemble_system_kernel::launch(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(ws_h, expected) },
-            unsafe { ArrayArg::from_raw_parts(ds_h, leaf_count) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 2) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), out_len) },
+            unsafe { BufferArg::from_raw_parts(ws_h, expected) },
+            unsafe { BufferArg::from_raw_parts(ds_h, leaf_count) },
+            unsafe { BufferArg::from_raw_parts(params_h, 2) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), out_len) },
         );
         Ok(out)
     }
@@ -1615,8 +1585,8 @@ pub fn assemble_pairwise_system_host(
     if der_sums.len() <= 1 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let handle = launch_pairwise_assemble_system_into(
         &client,
         weight_sums,
@@ -1766,8 +1736,8 @@ pub fn launch_pairwise_split_score(
     pairwise_bucket_weight_prior_reg: f64,
     one_hot: bool,
 ) -> CbResult<PairwiseSplitScore> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_pairwise_split_score_into(
         &client,
         der1,
@@ -1790,7 +1760,7 @@ pub fn launch_pairwise_split_score(
 /// systems, and runs the FROZEN host `calculate_pairwise_score` + best-split argmin.
 #[allow(clippy::too_many_arguments)]
 fn launch_pairwise_split_score_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     pair_i: &[u32],
     pair_j: &[u32],
@@ -2050,7 +2020,7 @@ pub(crate) fn select_best_candidate(scores: &[f64], cand_idxs: &[u32], rel_tol: 
 /// or `None` if no candidate beat the sentinel. A read-back failure surfaces
 /// [`CbError::Degenerate`] (WR-05), never a silent zero buffer.
 fn select_best_split_over_scores(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     scores: &[f64],
     n_splits: usize,
 ) -> CbResult<Option<BestSplit>> {
@@ -2068,11 +2038,7 @@ fn select_best_split_over_scores(
     // winner (the FROZEN pointwise argmin geometry).
     let num_cubes = 1usize;
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim() as u32);
 
     #[cfg(feature = "wgpu")]
     let (best_gain_handle, best_idx_handle) = {
@@ -2080,13 +2046,13 @@ fn select_best_split_over_scores(
         let scores_h = client.create(cubecl::bytes::Bytes::from_elems(scores_f32));
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f32; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
-        select_best_split_kernel::launch::<f32, SelectedRuntime>(
+        select_best_split_kernel::launch::<f32>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(scores_h, n_candidates) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(scores_h, n_candidates) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
             n_candidates_u32,
         );
         (best_gain_h, best_idx_h)
@@ -2097,13 +2063,13 @@ fn select_best_split_over_scores(
         let scores_h = client.create(cubecl::bytes::Bytes::from_elems(scores.to_vec()));
         let best_gain_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0.0_f64; num_cubes]));
         let best_idx_h = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; num_cubes]));
-        select_best_split_kernel::launch::<f64, SelectedRuntime>(
+        select_best_split_kernel::launch::<f64>(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(scores_h, n_candidates) },
-            unsafe { ArrayArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
-            unsafe { ArrayArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(scores_h, n_candidates) },
+            unsafe { BufferArg::from_raw_parts(best_gain_h.clone(), num_cubes) },
+            unsafe { BufferArg::from_raw_parts(best_idx_h.clone(), num_cubes) },
             n_candidates_u32,
         );
         (best_gain_h, best_idx_h)
@@ -2157,7 +2123,7 @@ fn select_best_split_over_scores(
 /// [`BestSplit`] read-back -> the host integer split decision -> the loss-agnostic Plan-C
 /// [`launch_partition_split_into`] (forward-bit doc-routing) -> [`launch_partition_update_into`]
 /// (per-partition Σ der1 / Σ weight reduce), over persistent device handles threaded
-/// through ONE `ComputeClient`. At the leaves it reads back ONLY the `2^depth` part-stats
+/// through ONE `Client`. At the leaves it reads back ONLY the `2^depth` part-stats
 /// and computes leaf values via the FROZEN `cb_compute::calc_average`. The bulk pairwise
 /// histogram / partition / doc-routing NEVER crosses to host per level (D-05).
 ///
@@ -2204,8 +2170,8 @@ pub fn grow_oblivious_tree_pairwise(
     scaled_l2: f64,
     one_hot: bool,
 ) -> CbResult<GrownTree> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     grow_oblivious_tree_pairwise_into(
         &client,
         der1,
@@ -2232,7 +2198,7 @@ pub fn grow_oblivious_tree_pairwise(
 /// lifecycle so every read-back uses the SAME client that allocated the handles.
 #[allow(clippy::too_many_arguments)]
 fn grow_oblivious_tree_pairwise_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der1: &[f64],
     weight: &[f64],
     pair_i: &[u32],

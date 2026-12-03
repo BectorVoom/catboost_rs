@@ -29,13 +29,16 @@ arrow       = "59.0.0"
 polars      = { version = "0.54.4", default-features = false, features = ["dtype-full"] }
 # Phase-3 CubeCL CPU compute seam (D-01/D-03). Wired into `cb-backend` ONLY —
 # never into `cb-compute` (D-03 keeps the generic boundary cubecl-free). Versions
-# confirmed via `cargo search` (cubecl 0.10.0; bytemuck 1.x floor) and the CubeCL
+# confirmed via `cargo search` (cubecl 0.11.4, latest stable; bytemuck 1.x floor) and the CubeCL
 # manual (`bytemuck` for host<->device transfer).
 # Phase-7.1 (D-7.1-02 / RESEARCH Pitfall 1): the per-backend cubecl facade
 # feature (cpu/wgpu/cuda/hip) is selected in `cb-backend`'s feature table, NOT
 # pinned here — an unconditional `features=["cpu"]` would force `cpu` onto every
 # consumer via feature unification and defeat a cpu-free `--features rocm` build.
-cubecl      = { version = "0.10.0" }
+cubecl      = { version = "0.11.4" }
+# cubecl 0.11 no longer re-exports the `Runtime` trait from the facade; it is
+# reached directly from `cubecl-runtime` (same version as the facade).
+cubecl-runtime = { version = "0.11.4" }
 bytemuck    = { version = "1", features = ["extern_crate_std"] }
 # Phase-21 CPU split-finding parallelism (PERF-03). Data-parallel `par_iter` over
 # INDEPENDENT features for the per-level histogram build + border scoring — the

@@ -17,6 +17,7 @@
 //! [`crate::SelectedRuntime`].
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::update_part_props_kernel;
 
@@ -44,17 +45,13 @@ where
     let off_h = client.create(cubecl::bytes::Bytes::from_elems(part_offsets.to_vec()));
     let props_h = client.empty(num_parts * std::mem::size_of::<F>());
 
-    update_part_props_kernel::launch::<F, crate::SelectedRuntime>(
+    update_part_props_kernel::launch::<F>(
         &client,
         CubeCount::Static(num_parts as u32, 1, 1),
-        CubeDim {
-            x: crate::gpu_runtime::cube_dim() as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(stat_h, stat.len()) },
-        unsafe { ArrayArg::from_raw_parts(off_h, part_offsets.len()) },
-        unsafe { ArrayArg::from_raw_parts(props_h.clone(), num_parts) },
+        CubeDim::new_1d(crate::gpu_runtime::cube_dim() as u32),
+        unsafe { BufferArg::from_raw_parts(stat_h, stat.len()) },
+        unsafe { BufferArg::from_raw_parts(off_h, part_offsets.len()) },
+        unsafe { BufferArg::from_raw_parts(props_h.clone(), num_parts) },
     );
 
     let bytes = client.read_one(props_h).unwrap();

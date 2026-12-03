@@ -1,5 +1,5 @@
 //! GPUT-02/03: the per-fit device-resident training session — the residency wrapper that
-//! owns ONE [`cubecl::client::ComputeClient`] plus the persistent device handles for the
+//! owns ONE [`cubecl::client::Client`] plus the persistent device handles for the
 //! whole fit (the quantized matrix in BOTH the packed-cindex `words` layout the histogram
 //! reads AND the plain feature-major layout the partition split reads, the per-feature
 //! TCFeature table, the weights, the object-visiting indices, the target, and the running
@@ -273,7 +273,7 @@ struct CtrSearchState {
 /// declined an unsupported type before this runs, so the `_` dispatch arm is defensive —
 /// but it must stay an error, never a fall-through to the Borders numerator.
 fn build_ctr_cindex_columns(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     permutation: &[u32],
     target_class: &[u32],
     ctr_columns: &[cb_compute::DeviceCtrColumn],
@@ -960,7 +960,7 @@ fn guard_sample_fixedpoint_range(sample: &[f64], der1: &[f64], n: usize) -> CbRe
 /// when the coverage gate passes; dropped (client + handles freed) at end of fit.
 pub struct GpuTrainSession {
     /// The ONE client that allocated every handle below — all read-backs go through it.
-    client: cubecl::client::ComputeClient<SelectedRuntime>,
+    client: cubecl::client::Client,
 
     // --- Persistent device handles, uploaded ONCE at `begin` (cloned per tree) ---
     /// Host copies of the per-feature packed-cindex addressing (TCFeature
@@ -1819,8 +1819,8 @@ impl GpuTrainSession {
         crate::gpu_runtime::warmup::real_fit_reached_device();
 
         // --- One client owns every handle for the whole fit (Pitfall 3). ---
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
         // Phase 12 Plan 08 (GPUT-10): the CTR arm. When a single-permutation CTR config is covered
         // (`ctr_covered` confirmed the shape invariants at the gate), accumulate the ordered

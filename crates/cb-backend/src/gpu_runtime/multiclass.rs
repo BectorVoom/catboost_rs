@@ -364,8 +364,8 @@ fn solve_blocks_device(
     }
     #[cfg(not(feature = "wgpu"))]
     {
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
         let ders_h = client.create(cubecl::bytes::Bytes::from_elems(sum_der.to_vec()));
         let packed_h = client.create(cubecl::bytes::Bytes::from_elems(sum_der2_packed.to_vec()));
         let handle = launch_multi_newton_solve(

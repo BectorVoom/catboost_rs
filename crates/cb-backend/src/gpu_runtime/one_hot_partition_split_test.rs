@@ -19,9 +19,9 @@ use super::cindex::pack_cindex;
 use super::{launch_partition_split_packed_into, read_u32_handle};
 use crate::SelectedRuntime;
 
-fn client() -> cubecl::client::ComputeClient<SelectedRuntime> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    <SelectedRuntime as cubecl::Runtime>::client(&device)
+fn client() -> cubecl::client::Client {
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device)
 }
 
 /// Pack ONE column of bins and route every object through the packed split launcher,

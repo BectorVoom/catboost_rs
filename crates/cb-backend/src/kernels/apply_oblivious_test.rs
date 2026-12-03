@@ -13,6 +13,7 @@
 //! — bias added LAST, NOT pre-seeded, so a bias-ordering regression is caught.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::apply_oblivious_float_kernel;
 
@@ -102,24 +103,20 @@ fn run_kernel(m: &FlatModel, features: &[f64], n_features: usize, n_objects: usi
     let cube_dim = 32usize;
     let num_cubes = n_objects.div_ceil(cube_dim).max(1);
     let count = CubeCount::Static(num_cubes as u32, 1, 1);
-    let dim = CubeDim {
-        x: cube_dim as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(cube_dim as u32);
 
-    apply_oblivious_float_kernel::launch::<f64, crate::SelectedRuntime>(
+    apply_oblivious_float_kernel::launch::<f64>(
         &client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(features_h, features.len()) },
-        unsafe { ArrayArg::from_raw_parts(split_features_h, m.split_features.len()) },
-        unsafe { ArrayArg::from_raw_parts(split_borders_h, m.split_borders.len()) },
-        unsafe { ArrayArg::from_raw_parts(tree_split_offsets_h, m.tree_split_offsets.len()) },
-        unsafe { ArrayArg::from_raw_parts(leaf_values_h, m.leaf_values.len()) },
-        unsafe { ArrayArg::from_raw_parts(tree_leaf_offsets_h, m.tree_leaf_offsets.len()) },
-        unsafe { ArrayArg::from_raw_parts(out_h.clone(), n_objects) },
-        unsafe { ArrayArg::from_raw_parts(bias_h, 1) },
+        unsafe { BufferArg::from_raw_parts(features_h, features.len()) },
+        unsafe { BufferArg::from_raw_parts(split_features_h, m.split_features.len()) },
+        unsafe { BufferArg::from_raw_parts(split_borders_h, m.split_borders.len()) },
+        unsafe { BufferArg::from_raw_parts(tree_split_offsets_h, m.tree_split_offsets.len()) },
+        unsafe { BufferArg::from_raw_parts(leaf_values_h, m.leaf_values.len()) },
+        unsafe { BufferArg::from_raw_parts(tree_leaf_offsets_h, m.tree_leaf_offsets.len()) },
+        unsafe { BufferArg::from_raw_parts(out_h.clone(), n_objects) },
+        unsafe { BufferArg::from_raw_parts(bias_h, 1) },
         n_objects as u32,
         n_features as u32,
         m.n_trees,

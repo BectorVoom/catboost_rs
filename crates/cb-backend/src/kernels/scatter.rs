@@ -6,6 +6,7 @@
 //! `kernels.rs`; all assertions live here.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::histogram_scatter_kernel;
 
@@ -25,17 +26,13 @@ where
     let cube_dim = 32usize;
     let num_cubes = n.div_ceil(cube_dim).max(1);
 
-    histogram_scatter_kernel::launch::<F, cubecl::cpu::CpuRuntime>(
+    histogram_scatter_kernel::launch::<F>(
         &client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim {
-            x: cube_dim as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(der1_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(weight_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(contrib_handle.clone(), n) },
+        CubeDim::new_1d(cube_dim as u32),
+        unsafe { BufferArg::from_raw_parts(der1_handle, n) },
+        unsafe { BufferArg::from_raw_parts(weight_handle, n) },
+        unsafe { BufferArg::from_raw_parts(contrib_handle.clone(), n) },
     );
 
     let bytes = client.read_one(contrib_handle).unwrap();

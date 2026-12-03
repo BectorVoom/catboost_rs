@@ -15,10 +15,10 @@ use cubecl::prelude::*;
 use cubecl::server::Handle;
 
 // ===========================================================================
-// SHARED-MEMORY CUBE INDEPENDENCE — the one rule that makes every `SharedMemory`
+// SHARED-MEMORY CUBE INDEPENDENCE — the one rule that makes every `Shared`
 // kernel in this module correct under BOTH backends.
 //
-// CubeCL allocates `SharedMemory` ONCE per launch and shares it BETWEEN cubes. How
+// CubeCL allocates `Shared` ONCE per launch and shares it BETWEEN cubes. How
 // cubes execute relative to one another is a property of the BACKEND, not of the
 // kernel (CubeCL shared-memory manual §1, "Runtime Execution Semantics"):
 //
@@ -43,7 +43,7 @@ use cubecl::server::Handle;
 // `c`, and the scan silently returns a carry from the wrong cube.
 //
 // The fix is the manual's §4 checklist rule 3 ("Trailing Kernel Barrier"), applied
-// UNIFORMLY: every kernel below that declares a `SharedMemory` ends with a
+// UNIFORMLY: every kernel below that declares a `Shared` ends with a
 // top-level `sync_cube()`, pinning all units to the current cube iteration before
 // any may advance. It is written at every such kernel — including those whose
 // current access pattern is own-slot-or-unit-strided and therefore already safe —
@@ -137,7 +137,7 @@ use cubecl::server::Handle;
 // two coupled if a wider scan launch is ever added.
 // ===========================================================================
 
-/// Comptime `SharedMemory` size for [`block_reduce_kernel`] (Pitfall 3 — the size
+/// Comptime `Shared` size for [`block_reduce_kernel`] (Pitfall 3 — the size
 /// MUST be a compile-time `usize` const, not a runtime/topology value). It equals
 /// the launch-geometry cube width (`CUBE_DIM = 32` in `gpu_runtime.rs` /
 /// `cpu_runtime.rs`): one shared slot per unit (fallback tree-reduce) and an upper
@@ -153,7 +153,7 @@ use cubecl::server::Handle;
 /// assert!(CUBE_DIM.is_power_of_two())` guard so any drift is a compile error.
 pub(crate) const BLOCK_REDUCE_SHMEM: usize = 32;
 
-/// Comptime worst-case `SharedMemory` size for the per-block 2-channel pointwise
+/// Comptime worst-case `Shared` size for the per-block 2-channel pointwise
 /// histogram (Phase 7.3 / Pitfall 3 — the size MUST be a compile-time `usize` const,
 /// not a runtime/topology value). It is the 8-bit worst case: `2 channels * (1 <<
 /// 8) bins = 512`, the upper bound across the one-byte non-binary bit-widths (5/6/7/8
@@ -167,7 +167,7 @@ pub(crate) const HIST_SHMEM: usize = 2 * (1 << 8);
 // ===========================================================================
 // VECTORIZED ELEMENTWISE DER KERNELS — every per-object derivative kernel below
 // (`gradient_kernel` through `mape_gradient_kernel`) is written over
-// `Array<Vector<F, N>>` rather than `Array<F>`.
+// `[Vector<F, N>]` rather than `[F]`.
 //
 // Why. On the CPU runtime these kernels are memory-bound: a lane reads two f64 and
 // writes one against a handful of flops. Written scalar, the JIT emits one load /
@@ -182,10 +182,10 @@ pub(crate) const HIST_SHMEM: usize = 2 * (1 << 8);
 //
 // How the width is chosen. `N` is a launch-time argument (`Size`), NOT a comptime
 // generic of this crate: the host passes the width after `CubeDim`
-// (`kernel::launch::<f64, R>(client, count, dim, line, ...)`) and the JIT
+// (`kernel::launch::<f64>(client, count, dim, line, ...)`) and the JIT
 // specializes per width. `crate::launch_geometry::der_line_size` picks it from the
 // device's `io_optimized_vector_sizes` (8 for f64 on the CPU runtime), and every
-// `ArrayArg` length stays the SCALAR element count, which must be a multiple of the
+// `BufferArg` length stays the SCALAR element count, which must be a multiple of the
 // width — the CPU launcher pads its buffers to one (`cpu_runtime::DerInputs`); the
 // resident GPU der seams launch at width 1 (`launch_geometry::SCALAR_LINE`) because
 // their handles are allocated at exactly `n`.
@@ -199,7 +199,7 @@ pub(crate) const HIST_SHMEM: usize = 2 * (1 << 8);
 // runtime; `cpu_runtime_test` pins the per-loss host references). The one cost of
 // evaluating both arms is the discarded arm's arithmetic, which is 1-3 ops here.
 //
-// Scalar loss parameters (`alpha`, `delta`, `q`, ...) stay length-1 `Array<F>`
+// Scalar loss parameters (`alpha`, `delta`, `q`, ...) stay length-1 `[F]`
 // arguments (the generics-float discipline) and are broadcast once per unit with
 // `Vector::<F, N>::new(param[0])`.
 // ===========================================================================
@@ -218,9 +218,9 @@ pub(crate) const HIST_SHMEM: usize = 2 * (1 << 8);
 /// values in the Wave-1 training slice.
 #[cube(launch)]
 pub fn gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         der1[ABSOLUTE_POS] = target[ABSOLUTE_POS] - approx[ABSOLUTE_POS];
@@ -237,9 +237,9 @@ pub fn gradient_kernel<F: Float, N: Size>(
 /// Vectorized over `N` objects per unit.
 #[cube(launch)]
 pub fn logloss_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let one = Vector::<F, N>::new(F::new(1.0_f32));
@@ -253,7 +253,7 @@ pub fn logloss_gradient_kernel<F: Float, N: Size>(
 /// approx`, `der1 = |val| < delta ? 0 : (val > 0 ? alpha : -(1-alpha))`.
 ///
 /// `error_functions.h:485-489` (`TQuantileError::CalcDer`). `alpha`/`delta` pass
-/// as length-1 `Array<F>` arguments (read at index 0 and broadcast across the
+/// as length-1 `[F]` arguments (read at index 0 and broadcast across the
 /// vector) — NOT scalar args — to keep the kernel fully generic over `F: Float`
 /// (AGENTS.md generics-float; the [`focal_gradient_kernel`] /
 /// [`lq_gradient_kernel`] length-1-array precedent). der2 is the constant `0` (no
@@ -268,11 +268,11 @@ pub fn logloss_gradient_kernel<F: Float, N: Size>(
 /// kernel), so MAE and Quantile{0.5} are bit-identical by construction.
 #[cube(launch)]
 pub fn quantile_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
-    alpha: &Array<F>,
-    delta: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
+    alpha: &[F],
+    delta: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -280,8 +280,8 @@ pub fn quantile_gradient_kernel<F: Float, N: Size>(
         let a = Vector::<F, N>::new(alpha[0]);
         let d = Vector::<F, N>::new(delta[0]);
         let val = target[ABSOLUTE_POS] - approx[ABSOLUTE_POS];
-        let outside_deadzone = Vector::<F, N>::abs(val).greater_equal(d);
-        let signed = select_many(val.greater_than(zero), a, zero - (one - a));
+        let outside_deadzone = Vector::<F, N>::abs(val).greater_equal(&d);
+        let signed = select_many(val.greater_than(&zero), a, zero - (one - a));
         der1[ABSOLUTE_POS] = select_many(outside_deadzone, signed, zero);
     }
 }
@@ -294,8 +294,8 @@ pub fn quantile_gradient_kernel<F: Float, N: Size>(
 /// `-1.0`, so it needs no kernel; the host fills it directly.
 #[cube(launch)]
 pub fn logloss_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -312,7 +312,7 @@ pub fn logloss_hessian_kernel<F: Float, N: Size>(
 /// `der1 = -( at*y*pow(1-pt, gamma) * (gamma*pt*log(pt) + pt - 1) )`.
 ///
 /// Elementwise, order-independent, no reduction (D-02). The loss parameters
-/// `alpha`/`gamma` are passed as length-1 `Array<F>` arguments (read at index 0
+/// `alpha`/`gamma` are passed as length-1 `[F]` arguments (read at index 0
 /// and broadcast) rather than as scalar kernel args — this keeps the kernel FULLY
 /// generic over `F: Float` (AGENTS.md generics-float; a generic scalar arg would
 /// require the non-generic `F: ScalarArgType + CubeElement + …` bound). The
@@ -322,11 +322,11 @@ pub fn logloss_hessian_kernel<F: Float, N: Size>(
 /// produce `NaN` (T-04-02-02).
 #[cube(launch)]
 pub fn focal_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
-    alpha: &Array<F>,
-    gamma: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
+    alpha: &[F],
+    gamma: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -339,7 +339,7 @@ pub fn focal_gradient_kernel<F: Float, N: Size>(
         let p = min(max(one / (one + e), p_min), one - p_min);
 
         let t = target[ABSOLUTE_POS];
-        let is_pos = t.equal(one);
+        let is_pos = t.equal(&one);
         let at = select_many(is_pos, a, one - a);
         let pt = select_many(is_pos, p, one - p);
         let y = two * t - one;
@@ -361,11 +361,11 @@ pub fn focal_gradient_kernel<F: Float, N: Size>(
 /// [`focal_gradient_kernel`].
 #[cube(launch)]
 pub fn focal_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
-    alpha: &Array<F>,
-    gamma: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
+    alpha: &[F],
+    gamma: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -378,7 +378,7 @@ pub fn focal_hessian_kernel<F: Float, N: Size>(
         let p = min(max(one / (one + e), p_min), one - p_min);
 
         let t = target[ABSOLUTE_POS];
-        let is_pos = t.equal(one);
+        let is_pos = t.equal(&one);
         let at = select_many(is_pos, a, one - a);
         let pt = select_many(is_pos, p, one - p);
         let y = two * t - one;
@@ -398,9 +398,9 @@ pub fn focal_hessian_kernel<F: Float, N: Size>(
 /// (D-02). `tanh` is a kernel-legal `Float` op; vectorized over `N` objects.
 #[cube(launch)]
 pub fn logcosh_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -417,9 +417,9 @@ pub fn logcosh_gradient_kernel<F: Float, N: Size>(
 /// vectorized over `N` objects.
 #[cube(launch)]
 pub fn logcosh_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -434,17 +434,17 @@ pub fn logcosh_hessian_kernel<F: Float, N: Size>(
 /// `der1[i] = q * sign(target-approx) * |approx-target|^(q-1)`.
 ///
 /// `error_functions.h:553` (`TLqError::CalcDer`). The loss exponent `q` is passed
-/// as a length-1 `Array<F>` (read at index 0 and broadcast) — NOT a scalar arg — to
+/// as a length-1 `[F]` (read at index 0 and broadcast) — NOT a scalar arg — to
 /// keep the kernel fully generic over `F: Float` (AGENTS.md generics-float; the
 /// `focal_gradient_kernel` length-1-array precedent). The `target - approx > 0`
 /// sign is lane-selected with `select_many`: `+1` only when the residual is
 /// positive, `-1` otherwise (covering the tie), matching upstream's `> 0 ? 1 : -1`.
 #[cube(launch)]
 pub fn lq_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
-    q: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
+    q: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -454,7 +454,7 @@ pub fn lq_gradient_kernel<F: Float, N: Size>(
         let t = target[ABSOLUTE_POS];
         let abs_loss = Vector::<F, N>::abs(a - t);
         let abs_loss_q = Vector::<F, N>::powf(abs_loss, qv - one);
-        let sign = select_many((t - a).greater_than(zero), one, zero - one);
+        let sign = select_many((t - a).greater_than(&zero), one, zero - one);
         der1[ABSOLUTE_POS] = qv * sign * abs_loss_q;
     }
 }
@@ -464,14 +464,14 @@ pub fn lq_gradient_kernel<F: Float, N: Size>(
 ///
 /// `error_functions.h:558` (`TLqError::CalcDer2`). Newton-clean only for
 /// `q >= 2` (RESEARCH Pitfall 6); the Wave-1 fixture pins `q = 2.0`, where this
-/// collapses to the constant `-2`. `q` passes as a length-1 `Array<F>` like
+/// collapses to the constant `-2`. `q` passes as a length-1 `[F]` like
 /// [`lq_gradient_kernel`]. Elementwise, no reduction (D-02).
 #[cube(launch)]
 pub fn lq_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
-    q: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
+    q: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -488,23 +488,23 @@ pub fn lq_hessian_kernel<F: Float, N: Size>(
 /// `der1[i] = |diff| < delta ? diff : (diff > 0 ? delta : -delta)`.
 ///
 /// `error_functions.h:1612` (`THuberError::CalcDer`). `delta` passes as a
-/// length-1 `Array<F>` (read at index 0 and broadcast) — generics-float
+/// length-1 `[F]` (read at index 0 and broadcast) — generics-float
 /// discipline. The in-band / saturated arm and the `diff > 0` sign are both
 /// lane-selected with `select_many`: `±delta` only when `|diff| >= delta`, the
 /// in-band value `diff` otherwise. Elementwise, no reduction (D-02).
 #[cube(launch)]
 pub fn huber_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
-    delta: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
+    delta: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
         let d = Vector::<F, N>::new(delta[0]);
         let diff = target[ABSOLUTE_POS] - approx[ABSOLUTE_POS];
-        let saturated = select_many(diff.greater_than(zero), d, zero - d);
-        let outside_band = Vector::<F, N>::abs(diff).greater_equal(d);
+        let saturated = select_many(diff.greater_than(&zero), d, zero - d);
+        let outside_band = Vector::<F, N>::abs(diff).greater_equal(&d);
         der1[ABSOLUTE_POS] = select_many(outside_band, saturated, diff);
     }
 }
@@ -513,22 +513,22 @@ pub fn huber_gradient_kernel<F: Float, N: Size>(
 /// `der2[i] = |diff| < delta ? -1 : 0`.
 ///
 /// `error_functions.h:1621` (`THuberError::CalcDer2`). `delta` passes as a
-/// length-1 `Array<F>` like [`huber_gradient_kernel`]. The strict `<` band
+/// length-1 `[F]` like [`huber_gradient_kernel`]. The strict `<` band
 /// boundary matches upstream: `-1` inside the band, the saturated `0` outside,
 /// lane-selected with `select_many`. Elementwise, no reduction (D-02).
 #[cube(launch)]
 pub fn huber_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
-    delta: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
+    delta: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
         let one = Vector::<F, N>::new(F::new(1.0_f32));
         let d = Vector::<F, N>::new(delta[0]);
         let diff = target[ABSOLUTE_POS] - approx[ABSOLUTE_POS];
-        let in_band = Vector::<F, N>::abs(diff).less_than(d);
+        let in_band = Vector::<F, N>::abs(diff).less_than(&d);
         der2[ABSOLUTE_POS] = select_many(in_band, zero - one, zero);
     }
 }
@@ -537,16 +537,16 @@ pub fn huber_hessian_kernel<F: Float, N: Size>(
 /// `der1[i] = (e > 0) ? 2*alpha*e : 2*(1-alpha)*e`.
 ///
 /// `error_functions.h:527` (`TExpectileError::CalcDer`). `alpha` passes as a
-/// length-1 `Array<F>` (read at index 0 and broadcast) — generics-float
+/// length-1 `[F]` (read at index 0 and broadcast) — generics-float
 /// discipline. The `e > 0` asymmetry is lane-selected with `select_many`; the
 /// `e == 0` boundary takes the below-branch (`2*(1-alpha)*e`) like upstream's
 /// `> 0` test. Elementwise, no reduction (D-02).
 #[cube(launch)]
 pub fn expectile_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
-    alpha: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
+    alpha: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -554,7 +554,7 @@ pub fn expectile_gradient_kernel<F: Float, N: Size>(
         let two = Vector::<F, N>::new(F::new(2.0_f32));
         let a = Vector::<F, N>::new(alpha[0]);
         let e = target[ABSOLUTE_POS] - approx[ABSOLUTE_POS];
-        der1[ABSOLUTE_POS] = select_many(e.greater_than(zero), two * a * e, two * (one - a) * e);
+        der1[ABSOLUTE_POS] = select_many(e.greater_than(&zero), two * a * e, two * (one - a) * e);
     }
 }
 
@@ -562,16 +562,16 @@ pub fn expectile_gradient_kernel<F: Float, N: Size>(
 /// `der2[i] = (e > 0) ? -2*alpha : -2*(1-alpha)`.
 ///
 /// `error_functions.h:532` (`TExpectileError::CalcDer2`). `alpha` passes as a
-/// length-1 `Array<F>` like [`expectile_gradient_kernel`]. Piecewise-constant; the
+/// length-1 `[F]` like [`expectile_gradient_kernel`]. Piecewise-constant; the
 /// `e == 0` boundary selects the below-branch (`-2*(1-alpha)`), matching
 /// upstream's `> 0`. Lane-selected with `select_many`. Elementwise, no reduction
 /// (D-02).
 #[cube(launch)]
 pub fn expectile_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
-    alpha: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
+    alpha: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -580,7 +580,7 @@ pub fn expectile_hessian_kernel<F: Float, N: Size>(
         let a = Vector::<F, N>::new(alpha[0]);
         let e = target[ABSOLUTE_POS] - approx[ABSOLUTE_POS];
         der2[ABSOLUTE_POS] = select_many(
-            e.greater_than(zero),
+            e.greater_than(&zero),
             (zero - two) * a,
             (zero - two) * (one - a),
         );
@@ -597,9 +597,9 @@ pub fn expectile_hessian_kernel<F: Float, N: Size>(
 /// Elementwise, no reduction (D-02); vectorized over `N` objects.
 #[cube(launch)]
 pub fn poisson_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let e = Vector::<F, N>::exp(approx[ABSOLUTE_POS]);
@@ -616,8 +616,8 @@ pub fn poisson_gradient_kernel<F: Float, N: Size>(
 /// objects.
 #[cube(launch)]
 pub fn poisson_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -630,17 +630,17 @@ pub fn poisson_hessian_kernel<F: Float, N: Size>(
 /// `der1[i] = target*e^((1-p)*approx) - e^((2-p)*approx)` over the RAW approx.
 ///
 /// `error_functions.h:1648-1652` (`TTweedieError::CalcDer`). The `variance_power`
-/// passes as a length-1 `Array<F>` (read at index 0 and broadcast) — generics-float
+/// passes as a length-1 `[F]` (read at index 0 and broadcast) — generics-float
 /// discipline (the [`focal_gradient_kernel`] length-1-array precedent). Tweedie is
 /// NOT exp-approx (`error_functions.h:1644`): the `exp` lives INSIDE the der over
 /// the raw approx; no `Exponent` predict transform (A4). `exp` is kernel-legal.
 /// Elementwise, no reduction (D-02); vectorized over `N` objects.
 #[cube(launch)]
 pub fn tweedie_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
-    variance_power: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
+    variance_power: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let one = Vector::<F, N>::new(F::new(1.0_f32));
@@ -659,15 +659,15 @@ pub fn tweedie_gradient_kernel<F: Float, N: Size>(
 /// approx.
 ///
 /// `error_functions.h:1654-1658` (`TTweedieError::CalcDer2`). `variance_power`
-/// passes as a length-1 `Array<F>` like [`tweedie_gradient_kernel`]. exp INSIDE
+/// passes as a length-1 `[F]` like [`tweedie_gradient_kernel`]. exp INSIDE
 /// the der (raw approx, NOT exp-approx). Elementwise, no reduction (D-02);
 /// vectorized over `N` objects.
 #[cube(launch)]
 pub fn tweedie_hessian_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der2: &mut Array<Vector<F, N>>,
-    variance_power: &Array<F>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der2: &mut [Vector<F, N>],
+    variance_power: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let one = Vector::<F, N>::new(F::new(1.0_f32));
@@ -694,9 +694,9 @@ pub fn tweedie_hessian_kernel<F: Float, N: Size>(
 /// reduction (D-02).
 #[cube(launch)]
 pub fn mape_gradient_kernel<F: Float, N: Size>(
-    approx: &Array<Vector<F, N>>,
-    target: &Array<Vector<F, N>>,
-    der1: &mut Array<Vector<F, N>>,
+    approx: &[Vector<F, N>],
+    target: &[Vector<F, N>],
+    der1: &mut [Vector<F, N>],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let zero = Vector::<F, N>::new(F::new(0.0_f32));
@@ -704,7 +704,7 @@ pub fn mape_gradient_kernel<F: Float, N: Size>(
         let a = approx[ABSOLUTE_POS];
         let t = target[ABSOLUTE_POS];
         let denom = max(one, Vector::<F, N>::abs(t));
-        let sign = select_many((t - a).greater_than(zero), one, zero - one);
+        let sign = select_many((t - a).greater_than(&zero), one, zero - one);
         der1[ABSOLUTE_POS] = sign / denom;
     }
 }
@@ -721,11 +721,7 @@ pub fn mape_gradient_kernel<F: Float, N: Size>(
 /// reduction the kernel deliberately does not do). For the unweighted path every
 /// `weight[i] == 1`, so `contrib[i] == der1[i]`.
 #[cube(launch)]
-pub fn histogram_scatter_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    contrib: &mut Array<F>,
-) {
+pub fn histogram_scatter_kernel<F: Float>(der1: &[F], weight: &[F], contrib: &mut [F]) {
     if ABSOLUTE_POS < der1.len() {
         contrib[ABSOLUTE_POS] = der1[ABSOLUTE_POS] * weight[ABSOLUTE_POS];
     }
@@ -753,10 +749,10 @@ pub fn histogram_scatter_kernel<F: Float>(
 /// per-object one-write scatter shape (mirrors [`histogram_scatter_kernel`]).
 #[cube(launch)]
 pub fn apply_leaf_delta_kernel<F: Float>(
-    approx: &mut Array<F>,
-    leaf_of: &Array<u32>,
-    leaf_values: &Array<F>,
-    lr: &Array<F>,
+    approx: &mut [F],
+    leaf_of: &[u32],
+    leaf_values: &[F],
+    lr: &[F],
 ) {
     if ABSOLUTE_POS < approx.len() {
         let leaf = leaf_of[ABSOLUTE_POS] as usize;
@@ -787,21 +783,21 @@ pub fn apply_leaf_delta_kernel<F: Float>(
 /// which returns `false` for a feature the caller did not supply (e.g. a
 /// 6-feature model applied to a 4-column batch).
 ///
-/// `bias` is a length-1 `Array<F>`, NOT a generic-`F` launch scalar: this codebase
-/// passes float values through `Array<F>` because a `#[cube(launch)]` scalar must
+/// `bias` is a length-1 `[F]`, NOT a generic-`F` launch scalar: this codebase
+/// passes float values through `[F]` because a `#[cube(launch)]` scalar must
 /// be a concrete `CubeElement`, not the generic `F` (see the `find_optimal_split_kernel`
 /// `lambda = scaled_l2[0usize]` precedent). The `u32` counts stay plain scalars.
 #[cube(launch)]
 #[allow(clippy::too_many_arguments)]
 pub fn apply_oblivious_float_kernel<F: Float>(
-    features: &Array<F>,
-    split_features: &Array<u32>,
-    split_borders: &Array<F>,
-    tree_split_offsets: &Array<u32>,
-    leaf_values: &Array<F>,
-    tree_leaf_offsets: &Array<u32>,
-    out: &mut Array<F>,
-    bias: &Array<F>,
+    features: &[F],
+    split_features: &[u32],
+    split_borders: &[F],
+    tree_split_offsets: &[u32],
+    leaf_values: &[F],
+    tree_leaf_offsets: &[u32],
+    out: &mut [F],
+    bias: &[F],
     n_objects: u32,
     n_features: u32,
     n_trees: u32,
@@ -873,7 +869,7 @@ pub fn apply_oblivious_float_kernel<F: Float>(
 ///
 /// # In-kernel atomic merge (D-03 / D-7.3-03)
 ///
-/// `bin_sums: &Array<Atomic<F>>` is the GLOBAL histogram; each thread `fetch_add`s its
+/// `bin_sums: &[Atomic<F>]` is the GLOBAL histogram; each thread `fetch_add`s its
 /// per-object contribution directly into the global cell (the genuine D-03 in-kernel
 /// atomic merge — the `block_reduce_atomic_kernel` `acc[0].fetch_add(...)` primitive
 /// generalized to a (feature, bin, channel)-indexed buffer). Because many threads
@@ -908,14 +904,14 @@ pub fn apply_oblivious_float_kernel<F: Float>(
 /// passed as comptime so the bounds and the feature loop are JIT-resolved.
 #[cube(launch)]
 pub fn pointwise_hist2_nonbinary_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    cindex: &Array<u32>,
-    offsets: &Array<u32>,
-    shifts: &Array<u32>,
-    masks: &Array<u32>,
-    indices: &Array<u32>,
-    bin_sums: &Array<Atomic<F>>,
+    der1: &[F],
+    weight: &[F],
+    cindex: &[u32],
+    offsets: &[u32],
+    shifts: &[u32],
+    masks: &[u32],
+    indices: &[u32],
+    bin_sums: &[Atomic<F>],
     n_features: u32,
     grid_stride: u32,
     #[comptime] bits: u32,
@@ -943,7 +939,7 @@ pub fn pointwise_hist2_nonbinary_kernel<F: Float>(
     while i < n {
         // Bounds guard (T-7.1-01); `indices` is length n, indexed directly like the
         // elementwise kernels (`approx[ABSOLUTE_POS]`). The bin/object VALUES are `u32`
-        // (from the `&Array<u32>` inputs); cast them to `usize` for the index math.
+        // (from the `&[u32]` inputs); cast them to `usize` for the index math.
         let obj_u = indices[i];
         let obj = obj_u as usize;
         let d = der1[obj];
@@ -1022,7 +1018,7 @@ pub(crate) const HALF_BYTE_BINS: usize = 16;
 ///
 /// # In-kernel atomic merge (D-03 / D-7.3-03)
 ///
-/// `bin_sums: &Array<Atomic<F>>` is the GLOBAL histogram; each thread `fetch_add`s its
+/// `bin_sums: &[Atomic<F>]` is the GLOBAL histogram; each thread `fetch_add`s its
 /// per-object contribution directly into the global cell — the genuine D-03 in-kernel
 /// atomic merge (the same direct-global-atomic MVP fill Plan A chose for the non-binary
 /// family; upstream's per-block shared-memory `TPointHistHalfByte` working histogram +
@@ -1054,14 +1050,14 @@ pub(crate) const HALF_BYTE_BINS: usize = 16;
 /// 16-bin line size is the comptime [`HALF_BYTE_BINS`] (no runtime bit-count branch).
 #[cube(launch)]
 pub fn pointwise_hist2_half_byte_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    cindex: &Array<u32>,
-    offsets: &Array<u32>,
-    shifts: &Array<u32>,
-    masks: &Array<u32>,
-    indices: &Array<u32>,
-    bin_sums: &Array<Atomic<F>>,
+    der1: &[F],
+    weight: &[F],
+    cindex: &[u32],
+    offsets: &[u32],
+    shifts: &[u32],
+    masks: &[u32],
+    indices: &[u32],
+    bin_sums: &[Atomic<F>],
     n_features: u32,
     grid_stride: u32,
 ) {
@@ -1155,7 +1151,7 @@ pub(crate) const BINARY_BINS: usize = 2;
 ///
 /// # In-kernel atomic merge (D-03 / D-7.3-03)
 ///
-/// `bin_sums: &Array<Atomic<F>>` is the GLOBAL histogram; each thread `fetch_add`s its
+/// `bin_sums: &[Atomic<F>]` is the GLOBAL histogram; each thread `fetch_add`s its
 /// per-object contribution directly into the global cell — the genuine D-03 in-kernel
 /// atomic merge (the same direct-global-atomic MVP fill Plan A chose for the non-binary
 /// family and Plan C for half-byte; upstream's per-block shared-memory `TPointHistHalfByte`
@@ -1187,14 +1183,14 @@ pub(crate) const BINARY_BINS: usize = 2;
 /// line size is the comptime [`BINARY_BINS`] (no runtime bit-count branch).
 #[cube(launch)]
 pub fn pointwise_hist2_binary_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    cindex: &Array<u32>,
-    offsets: &Array<u32>,
-    shifts: &Array<u32>,
-    masks: &Array<u32>,
-    indices: &Array<u32>,
-    bin_sums: &Array<Atomic<F>>,
+    der1: &[F],
+    weight: &[F],
+    cindex: &[u32],
+    offsets: &[u32],
+    shifts: &[u32],
+    masks: &[u32],
+    indices: &[u32],
+    bin_sums: &[Atomic<F>],
     n_features: u32,
     grid_stride: u32,
 ) {
@@ -1286,11 +1282,11 @@ pub fn pointwise_hist2_binary_kernel<F: Float>(
 /// (AGENTS.md generics-float). if-as-STATEMENT only (CubeCL conditionals manual).
 #[cube(launch)]
 pub fn pairwise_hist_nonbinary_kernel<F: Float>(
-    pair_i: &Array<u32>,
-    pair_j: &Array<u32>,
-    pair_weight: &Array<F>,
-    cindex: &Array<u32>,
-    bin_sums: &Array<Atomic<F>>,
+    pair_i: &[u32],
+    pair_j: &[u32],
+    pair_weight: &[F],
+    cindex: &[u32],
+    bin_sums: &[Atomic<F>],
     n_features: u32,
     n_objects: u32,
     grid_stride: u32,
@@ -1408,11 +1404,11 @@ pub fn pairwise_hist_nonbinary_kernel<F: Float>(
 /// manual).
 #[cube(launch)]
 pub fn pairwise_hist_8bit_atomics_kernel<F: Float>(
-    pair_i: &Array<u32>,
-    pair_j: &Array<u32>,
-    pair_weight: &Array<F>,
-    cindex: &Array<u32>,
-    bin_sums: &Array<Atomic<F>>,
+    pair_i: &[u32],
+    pair_j: &[u32],
+    pair_weight: &[F],
+    cindex: &[u32],
+    bin_sums: &[Atomic<F>],
     n_features: u32,
     n_objects: u32,
     grid_stride: u32,
@@ -1535,11 +1531,11 @@ pub fn pairwise_hist_8bit_atomics_kernel<F: Float>(
 /// manual).
 #[cube(launch)]
 pub fn pairwise_hist_half_byte_kernel<F: Float>(
-    pair_i: &Array<u32>,
-    pair_j: &Array<u32>,
-    pair_weight: &Array<F>,
-    cindex: &Array<u32>,
-    bin_sums: &Array<Atomic<F>>,
+    pair_i: &[u32],
+    pair_j: &[u32],
+    pair_weight: &[F],
+    cindex: &[u32],
+    bin_sums: &[Atomic<F>],
     n_features: u32,
     n_objects: u32,
     grid_stride: u32,
@@ -1652,11 +1648,11 @@ pub fn pairwise_hist_half_byte_kernel<F: Float>(
 /// generics-float). if-as-STATEMENT only (CubeCL conditionals manual).
 #[cube(launch)]
 pub fn pairwise_hist_binary_kernel<F: Float>(
-    pair_i: &Array<u32>,
-    pair_j: &Array<u32>,
-    pair_weight: &Array<F>,
-    cindex: &Array<u32>,
-    bin_sums: &Array<Atomic<F>>,
+    pair_i: &[u32],
+    pair_j: &[u32],
+    pair_weight: &[F],
+    cindex: &[u32],
+    bin_sums: &[Atomic<F>],
     n_features: u32,
     n_objects: u32,
     grid_stride: u32,
@@ -1736,7 +1732,7 @@ pub fn pairwise_hist_binary_kernel<F: Float>(
 /// `plane_sum` over `PLANE_DIM` (the runtime plane width — NEVER a literal 32/64),
 /// combining per-plane partials in shared memory keyed by `PLANE_POS` when a cube
 /// spans more than one plane. The fallback path (no `Plane::Ops` capability) is a
-/// `SharedMemory`-backed tree reduction whose stride derives from `CUBE_DIM_X`
+/// `Shared`-backed tree reduction whose stride derives from `CUBE_DIM_X`
 /// (again no warp-size literal). `use_plane` is a `#[comptime]` flag resolved ONCE
 /// host-side from `client.features().plane.contains(Plane::Ops)`, so the unused
 /// branch is pruned at JIT time with zero device divergence (comptime
@@ -1747,16 +1743,12 @@ pub fn pairwise_hist_binary_kernel<F: Float>(
 /// Generic over `F: Float` (AGENTS.md generics-float — no hard-coded float type).
 /// Out-of-range lanes are zero-padded (`F::new(0.0)`) under the
 /// `ABSOLUTE_POS < input.len()` bounds guard (T-7.1-01) so a non-multiple-of-cube
-/// length stays correct. The `SharedMemory::new` SIZE is the comptime
+/// length stays correct. The `Shared::new_slice` SIZE is the comptime
 /// [`BLOCK_REDUCE_SHMEM`] `usize` const (Pitfall 3 — a runtime/topology size will
 /// not compile); the reduction STRIDE is `CUBE_DIM_X` / `PLANE_DIM`, never a
 /// literal. Uses the if-as-STATEMENT pattern only (CubeCL conditionals manual).
 #[cube(launch)]
-pub fn block_reduce_kernel<F: Float>(
-    input: &Array<F>,
-    output: &mut Array<F>,
-    #[comptime] use_plane: bool,
-) {
+pub fn block_reduce_kernel<F: Float>(input: &[F], output: &mut [F], #[comptime] use_plane: bool) {
     let tid = UNIT_POS;
 
     // Load this unit's element, zero-padding the idle out-of-range lanes
@@ -1774,7 +1766,7 @@ pub fn block_reduce_kernel<F: Float>(
         // per-plane partials. The shared array is sized to the comptime CUBE_DIM
         // (an upper bound on the plane count — Pitfall 3).
         let plane_total = plane_sum(acc);
-        let mut partials = SharedMemory::<F>::new(BLOCK_REDUCE_SHMEM);
+        let mut partials = Shared::<[F]>::new_slice(BLOCK_REDUCE_SHMEM);
         if UNIT_POS_PLANE == 0u32 {
             partials[PLANE_POS as usize] = plane_total;
         }
@@ -1796,7 +1788,7 @@ pub fn block_reduce_kernel<F: Float>(
         // Fallback: shared-memory tree reduction (cubecl_reduce_sum.md). The array
         // SIZE is the comptime CUBE_DIM const; the stride starts at CUBE_DIM_X / 2
         // (the runtime cube width) — NEVER a literal 32/64 (D-09).
-        let mut shared = SharedMemory::<F>::new(BLOCK_REDUCE_SHMEM);
+        let mut shared = Shared::<[F]>::new_slice(BLOCK_REDUCE_SHMEM);
         shared[tid as usize] = acc;
         sync_cube();
         let mut s = CUBE_DIM_X / 2u32;
@@ -1843,19 +1835,19 @@ pub fn block_reduce_kernel<F: Float>(
 /// (plane path) or a `CUBE_DIM_X`-strided shared-mem tree-reduce (fallback) —
 /// NEVER a literal 32/64 in any stride. `use_plane` is the `#[comptime]` flag
 /// resolved host-side. Generic over `F: Float` (AGENTS.md generics-float). The
-/// `SharedMemory::new` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] `usize` const
+/// `Shared::new_slice` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] `usize` const
 /// (Pitfall 3). Out-of-range lanes zero-padded under the `ABSOLUTE_POS <
 /// input.len()` bounds guard (T-7.1-01). if-as-STATEMENT only.
 ///
-/// NOTE on `&Array<Atomic<F>>`: the atomic accumulator is bound as a length-1
+/// NOTE on `&[Atomic<F>]`: the atomic accumulator is bound as a length-1
 /// array; the underlying storage is plain `F`, so the host reads it back with the
 /// same `bytemuck::cast_slice::<u8, F>` path as a non-atomic buffer (cubecl
 /// `runtime_tests/atomic.rs` precedent). `fetch_add` takes `&self`, so the array is
-/// `&Array<Atomic<F>>` (the per-element atomic provides interior mutability).
+/// `&[Atomic<F>]` (the per-element atomic provides interior mutability).
 #[cube(launch)]
 pub fn block_reduce_atomic_kernel<F: Float>(
-    input: &Array<F>,
-    acc: &Array<Atomic<F>>,
+    input: &[F],
+    acc: &[Atomic<F>],
     #[comptime] use_plane: bool,
 ) {
     let tid = UNIT_POS;
@@ -1872,7 +1864,7 @@ pub fn block_reduce_atomic_kernel<F: Float>(
     let mut cube_partial = F::new(0.0_f32);
     if use_plane {
         let plane_total = plane_sum(val);
-        let mut partials = SharedMemory::<F>::new(BLOCK_REDUCE_SHMEM);
+        let mut partials = Shared::<[F]>::new_slice(BLOCK_REDUCE_SHMEM);
         if UNIT_POS_PLANE == 0u32 {
             partials[PLANE_POS as usize] = plane_total;
         }
@@ -1888,7 +1880,7 @@ pub fn block_reduce_atomic_kernel<F: Float>(
             cube_partial = sum;
         }
     } else {
-        let mut shared = SharedMemory::<F>::new(BLOCK_REDUCE_SHMEM);
+        let mut shared = Shared::<[F]>::new_slice(BLOCK_REDUCE_SHMEM);
         shared[tid as usize] = val;
         sync_cube();
         let mut s = CUBE_DIM_X / 2u32;
@@ -1944,7 +1936,7 @@ pub fn block_reduce_atomic_kernel<F: Float>(
 /// `kernels::scan` oracle therefore exercise N ≤ CUBE_DIM.
 ///
 /// Generic over `F: Float` (AGENTS.md generics-float — no hard-coded float type).
-/// `SharedMemory::new` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] `usize` const
+/// `Shared::new_slice` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] `usize` const
 /// (Pitfall 3 — a runtime/topology size will not compile); it holds one slot per
 /// plane (an upper bound at CUBE_DIM units). Uses the if-as-STATEMENT pattern only
 /// (CubeCL conditionals manual — never if-as-expression).
@@ -1958,7 +1950,7 @@ pub fn block_reduce_atomic_kernel<F: Float>(
 /// per-unit exclusive prefix over `partials` — see PLANE-FREE FALLBACK at the top of this
 /// module.
 ///
-/// Allocates its OWN `SharedMemory` (sized to the comptime [`BLOCK_REDUCE_SHMEM`] const,
+/// Allocates its OWN `Shared` (sized to the comptime [`BLOCK_REDUCE_SHMEM`] const,
 /// Pitfall 3) and contains its OWN internal barriers — that part of the module-wide
 /// invariant is satisfied here, once, for all four callers. It does NOT emit a trailing
 /// `sync_cube()`: the LOCAL, per-kernel invariant the module doc requires is each
@@ -1975,7 +1967,7 @@ fn plane_carry_scan<F: Float>(scanned_in_plane: F, tid: u32, #[comptime] use_pla
         owns_slot = UNIT_POS_PLANE == PLANE_DIM - 1u32;
     }
 
-    let mut partials = SharedMemory::<F>::new(BLOCK_REDUCE_SHMEM);
+    let mut partials = Shared::<[F]>::new_slice(BLOCK_REDUCE_SHMEM);
     if owns_slot {
         partials[plane_slot as usize] = scanned_in_plane;
     }
@@ -2025,8 +2017,8 @@ fn plane_carry_scan<F: Float>(scanned_in_plane: F, tid: u32, #[comptime] use_pla
 
 #[cube(launch)]
 pub fn block_scan_kernel<F: Float>(
-    input: &Array<F>,
-    output: &mut Array<F>,
+    input: &[F],
+    output: &mut [F],
     #[comptime] inclusive: bool,
     #[comptime] use_plane: bool,
 ) {
@@ -2097,14 +2089,14 @@ pub fn block_scan_kernel<F: Float>(
 ///
 /// Generic over `F: Float` (AGENTS.md generics-float). Every device read/write is under
 /// an `ABSOLUTE_POS < input.len()` bounds guard (T-10-01); no `-inf` literal (T-10-02);
-/// the `SharedMemory::new` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] const (Pitfall 3);
+/// the `Shared::new_slice` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] const (Pitfall 3);
 /// the cross-plane carry stride derives from `CUBE_DIM_X` / `PLANE_DIM`, never a literal
 /// wave width (D-09). if-as-STATEMENT only.
 #[cube(launch)]
 pub fn block_scan_total_kernel<F: Float>(
-    input: &Array<F>,
-    output: &mut Array<F>,
-    block_sums: &mut Array<F>,
+    input: &[F],
+    output: &mut [F],
+    block_sums: &mut [F],
     #[comptime] inclusive: bool,
     #[comptime] use_plane: bool,
 ) {
@@ -2177,7 +2169,7 @@ pub fn block_scan_total_kernel<F: Float>(
 /// One write per lane, bounds-guarded; generic-float; no `-inf` literal. `CUBE_POS` is
 /// bounded by the launch geometry (`num_cubes` cubes) == `block_offsets.len()`.
 #[cube(launch)]
-pub fn add_block_offset_kernel<F: Float>(data: &mut Array<F>, block_offsets: &Array<F>) {
+pub fn add_block_offset_kernel<F: Float>(data: &mut [F], block_offsets: &[F]) {
     if ABSOLUTE_POS < data.len() {
         let offset = block_offsets[CUBE_POS as usize];
         data[ABSOLUTE_POS] += offset;
@@ -2202,7 +2194,7 @@ pub fn add_block_offset_kernel<F: Float>(data: &mut Array<F>, block_offsets: &Ar
 /// reuse this two-level exclusive scan for on-device key-run detection (flags →
 /// per-element segment index) without a host round-trip through [`full_scan`].
 pub(crate) fn full_scan_into<F>(
-    client: &cubecl::client::ComputeClient<crate::SelectedRuntime>,
+    client: &cubecl::client::Client,
     in_handle: Handle,
     n: usize,
     inclusive: bool,
@@ -2217,11 +2209,7 @@ where
     // The cube count MUST follow the actual width.
     let width = crate::gpu_runtime::cube_dim();
     let num_cubes = n.div_ceil(width).max(1);
-    let dim = CubeDim {
-        x: width as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim = CubeDim::new_1d(width as u32);
 
     // Query the plane capability ONCE on the host and drive the comptime branch of
     // both scan kernels (see PLANE-FREE FALLBACK at the top of this module): the CPU
@@ -2234,12 +2222,12 @@ where
     if num_cubes <= 1 {
         // Single-cube base case: n <= width, the documented `block_scan_kernel`
         // scope where the whole scan fits one cube.
-        block_scan_kernel::launch::<F, crate::SelectedRuntime>(
+        block_scan_kernel::launch::<F>(
             client,
             CubeCount::Static(1, 1, 1),
             dim,
-            unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-            unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(in_handle, n) },
+            unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
             inclusive,
             use_plane,
         );
@@ -2248,13 +2236,13 @@ where
 
     // Phase 1: per-block scan + per-block totals.
     let block_sums = client.empty(num_cubes * std::mem::size_of::<F>());
-    block_scan_total_kernel::launch::<F, crate::SelectedRuntime>(
+    block_scan_total_kernel::launch::<F>(
         client,
         CubeCount::Static(num_cubes as u32, 1, 1),
         dim,
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(block_sums.clone(), num_cubes) },
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(block_sums.clone(), num_cubes) },
         inclusive,
         use_plane,
     );
@@ -2264,12 +2252,12 @@ where
     let block_offsets = full_scan_into::<F>(client, block_sums, num_cubes, false)?;
 
     // Phase 3: add each block's offset to its elements.
-    add_block_offset_kernel::launch::<F, crate::SelectedRuntime>(
+    add_block_offset_kernel::launch::<F>(
         client,
         CubeCount::Static(num_cubes as u32, 1, 1),
         dim,
-        unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(block_offsets, num_cubes) },
+        unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(block_offsets, num_cubes) },
     );
 
     Ok(out_handle)
@@ -2295,8 +2283,8 @@ where
         return Ok(Vec::new());
     }
 
-    let device = <crate::SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <crate::SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <crate::SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let in_handle = client.create(cubecl::bytes::Bytes::from_elems(input.to_vec()));
     let out_handle = full_scan_into::<F>(&client, in_handle, n, inclusive)?;
@@ -2328,15 +2316,15 @@ where
 ///
 /// Generic over `F: Float` (AGENTS.md generics-float). Every device access is under an
 /// `ABSOLUTE_POS < input.len()` bounds guard (T-10-01); no `-inf` literal (T-10-02); the
-/// `SharedMemory::new` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] const (Pitfall 3); the
+/// `Shared::new_slice` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] const (Pitfall 3); the
 /// Hillis-Steele stride is bounded by `CUBE_DIM_X`, never a literal wave width (D-09).
 /// The `sflags` values are exactly `0.0`/`1.0` (assigned, never accumulated as floats),
 /// so the `== 0.0` / `> 0.0` segment tests are exact. if-as-STATEMENT only.
 #[cube(launch)]
 pub fn segmented_scan_kernel<F: Float>(
-    input: &Array<F>,
-    flags: &Array<F>,
-    output: &mut Array<F>,
+    input: &[F],
+    flags: &[F],
+    output: &mut [F],
     #[comptime] inclusive: bool,
 ) {
     let tid = UNIT_POS;
@@ -2350,8 +2338,8 @@ pub fn segmented_scan_kernel<F: Float>(
         flag = flags[ABSOLUTE_POS];
     }
 
-    let mut svals = SharedMemory::<F>::new(BLOCK_REDUCE_SHMEM);
-    let mut sflags = SharedMemory::<F>::new(BLOCK_REDUCE_SHMEM);
+    let mut svals = Shared::<[F]>::new_slice(BLOCK_REDUCE_SHMEM);
+    let mut sflags = Shared::<[F]>::new_slice(BLOCK_REDUCE_SHMEM);
     svals[tid as usize] = val;
     sflags[tid as usize] = flag;
     sync_cube();
@@ -2434,15 +2422,11 @@ pub fn segmented_scan_kernel<F: Float>(
 ///
 /// Generic over `F: Float` (AGENTS.md generics-float; integer offsets are `u32`).
 /// Every device access is under a bounds guard (T-10-01); no `-inf` literal
-/// (T-10-08); the `SharedMemory::new` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`]
+/// (T-10-08); the `Shared::new_slice` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`]
 /// const (Pitfall 3); the reduce stride derives from `CUBE_DIM_X`, never a literal
 /// wave width (D-09). if-as-STATEMENT only.
 #[cube(launch)]
-pub fn segmented_reduce_kernel<F: Float>(
-    input: &Array<F>,
-    seg_offsets: &Array<u32>,
-    output: &mut Array<F>,
-) {
+pub fn segmented_reduce_kernel<F: Float>(input: &[F], seg_offsets: &[u32], output: &mut [F]) {
     let tid = UNIT_POS;
     let seg = CUBE_POS;
 
@@ -2460,7 +2444,7 @@ pub fn segmented_reduce_kernel<F: Float>(
     }
 
     // Fixed-order f64 shared-mem tree reduce (deterministic; stride from CUBE_DIM_X).
-    let mut shared = SharedMemory::<f64>::new(BLOCK_REDUCE_SHMEM);
+    let mut shared = Shared::<[f64]>::new_slice(BLOCK_REDUCE_SHMEM);
     shared[tid as usize] = acc;
     sync_cube();
     let mut s = CUBE_DIM_X / 2u32;
@@ -2489,7 +2473,7 @@ pub fn segmented_reduce_kernel<F: Float>(
 /// downstream `> 0.5` head test is exact. Generic over `F: Float` (the scan channel);
 /// keys are `u32`. One write per lane, bounds-guarded; no `-inf` literal.
 #[cube(launch)]
-pub fn key_head_flag_kernel<F: Float>(keys: &Array<u32>, flags: &mut Array<F>) {
+pub fn key_head_flag_kernel<F: Float>(keys: &[u32], flags: &mut [F]) {
     let i = ABSOLUTE_POS;
     if i < keys.len() {
         let mut head = F::new(0.0_f32);
@@ -2513,9 +2497,9 @@ pub fn key_head_flag_kernel<F: Float>(keys: &Array<u32>, flags: &mut Array<F>) {
 /// `u32::cast_from` is exact. One write per lane, bounds-guarded; no `-inf` literal.
 #[cube(launch)]
 pub fn segment_offset_scatter_kernel<F: Float>(
-    flags: &Array<F>,
-    seg_ids: &Array<F>,
-    seg_offsets: &mut Array<u32>,
+    flags: &[F],
+    seg_ids: &[F],
+    seg_offsets: &mut [u32],
 ) {
     let i = ABSOLUTE_POS;
     if i < flags.len() {
@@ -2538,15 +2522,15 @@ pub fn segment_offset_scatter_kernel<F: Float>(
 /// in f64 regardless of `F`; the sum is narrowed to `F` on write.
 ///
 /// Generic over `F: Float` (AGENTS.md generics-float); keys/offsets are `u32`. Bounds-
-/// guarded (T-10-01); no `-inf` literal (T-10-08); `SharedMemory` SIZE is the comptime
+/// guarded (T-10-01); no `-inf` literal (T-10-08); `Shared` SIZE is the comptime
 /// [`BLOCK_REDUCE_SHMEM`] const (Pitfall 3); reduce stride from `CUBE_DIM_X` (D-09).
 #[cube(launch)]
 pub fn reduce_by_key_kernel<F: Float>(
-    keys: &Array<u32>,
-    values: &Array<F>,
-    seg_offsets: &Array<u32>,
-    out_keys: &mut Array<u32>,
-    out_sums: &mut Array<F>,
+    keys: &[u32],
+    values: &[F],
+    seg_offsets: &[u32],
+    out_keys: &mut [u32],
+    out_sums: &mut [F],
 ) {
     let tid = UNIT_POS;
     let seg = CUBE_POS;
@@ -2568,7 +2552,7 @@ pub fn reduce_by_key_kernel<F: Float>(
         i += CUBE_DIM_X;
     }
 
-    let mut shared = SharedMemory::<f64>::new(BLOCK_REDUCE_SHMEM);
+    let mut shared = Shared::<[f64]>::new_slice(BLOCK_REDUCE_SHMEM);
     shared[tid as usize] = acc;
     sync_cube();
     let mut s = CUBE_DIM_X / 2u32;
@@ -2622,11 +2606,11 @@ pub(crate) const REDUCE_FIXEDPOINT_SCALE_F64: f64 = 1_073_741_824.0; // 2^30
 /// Guarded host-side by the device's `Atomic<u64>` add capability (the launcher only
 /// runs this when advertised; otherwise it reports the deterministic host-sum
 /// downgrade — no silent switch). Accumulation is in f64 (a full-magnitude fixed-point
-/// range at `k=30`); `SharedMemory` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] const
+/// range at `k=30`); `Shared` SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] const
 /// (Pitfall 3); reduce stride from `CUBE_DIM_X` (D-09); bounds-guarded (T-10-01); no
 /// `-inf` literal (T-10-08). Generic over `F: Float` (the input channel).
 #[cube(launch)]
-pub fn block_reduce_fixedpoint_kernel<F: Float>(input: &Array<F>, acc: &Array<Atomic<u64>>) {
+pub fn block_reduce_fixedpoint_kernel<F: Float>(input: &[F], acc: &[Atomic<u64>]) {
     let tid = UNIT_POS;
 
     // Load + widen to f64, zero-padding idle out-of-range lanes (T-10-01).
@@ -2636,7 +2620,7 @@ pub fn block_reduce_fixedpoint_kernel<F: Float>(input: &Array<F>, acc: &Array<At
     }
 
     // Fixed-order f64 shared-mem tree reduce → one per-cube partial in unit 0.
-    let mut shared = SharedMemory::<f64>::new(BLOCK_REDUCE_SHMEM);
+    let mut shared = Shared::<[f64]>::new_slice(BLOCK_REDUCE_SHMEM);
     shared[tid as usize] = val;
     sync_cube();
     let mut s = CUBE_DIM_X / 2u32;
@@ -2681,7 +2665,7 @@ pub fn block_reduce_fixedpoint_kernel<F: Float>(input: &Array<F>, acc: &Array<At
 /// `bit` selector is `u32`). One write per lane, bounds-guarded (T-10-09); no `-inf`
 /// literal (T-10-10); if-as-STATEMENT only.
 #[cube(launch)]
-pub fn radix_bit_flag_kernel<F: Float>(keys: &Array<u32>, flags: &mut Array<F>, bit: u32) {
+pub fn radix_bit_flag_kernel<F: Float>(keys: &[u32], flags: &mut [F], bit: u32) {
     let i = ABSOLUTE_POS;
     if i < keys.len() {
         // Branch-assign the exact float flag (avoid a u32->F numeric cast).
@@ -2713,11 +2697,11 @@ pub fn radix_bit_flag_kernel<F: Float>(keys: &Array<u32>, flags: &mut Array<F>, 
 /// device access is under a bounds guard (T-10-09); no `-inf` literal (T-10-10).
 #[cube(launch)]
 pub fn reorder_one_bit_scatter_kernel<F: Float>(
-    keys: &Array<u32>,
-    values: &Array<u32>,
-    ones_before: &Array<F>,
-    out_keys: &mut Array<u32>,
-    out_values: &mut Array<u32>,
+    keys: &[u32],
+    values: &[u32],
+    ones_before: &[F],
+    out_keys: &mut [u32],
+    out_values: &mut [u32],
     bit: u32,
     total_zeros: u32,
 ) {
@@ -2761,12 +2745,12 @@ pub fn reorder_one_bit_scatter_kernel<F: Float>(
 /// lane, bounds-guarded (T-10-09); no `-inf` literal (T-10-10).
 #[cube(launch)]
 pub fn update_partition_offsets_kernel<F: Float>(
-    part_ids: &Array<u32>,
-    flags: &Array<F>,
-    run_ids: &Array<F>,
-    offsets: &mut Array<u32>,
-    run_keys: &mut Array<u32>,
-    run_starts: &mut Array<u32>,
+    part_ids: &[u32],
+    flags: &[F],
+    run_ids: &[F],
+    offsets: &mut [u32],
+    run_keys: &mut [u32],
+    run_starts: &mut [u32],
 ) {
     let i = ABSOLUTE_POS;
     if i < part_ids.len() {
@@ -2795,9 +2779,9 @@ pub fn update_partition_offsets_kernel<F: Float>(
 /// (T-10-10). Generic over `F: Float` for launch-signature symmetry (ids are `u32`).
 #[cube(launch)]
 pub fn update_partition_sizes_kernel<F: Float>(
-    run_keys: &Array<u32>,
-    run_starts: &Array<u32>,
-    sizes: &mut Array<u32>,
+    run_keys: &[u32],
+    run_starts: &[u32],
+    sizes: &mut [u32],
     n: u32,
     num_runs: u32,
 ) {
@@ -2827,7 +2811,7 @@ pub fn update_partition_sizes_kernel<F: Float>(
 /// precedent — a Float launch scalar as a resident length-1 handle). One write per lane,
 /// bounds-guarded (T-10-10); no `-inf` literal; generic-float.
 #[cube(launch)]
-pub fn fill_kernel<F: Float>(buf: &mut Array<F>, value: &Array<F>) {
+pub fn fill_kernel<F: Float>(buf: &mut [F], value: &[F]) {
     if ABSOLUTE_POS < buf.len() {
         buf[ABSOLUTE_POS] = value[0];
     }
@@ -2837,7 +2821,7 @@ pub fn fill_kernel<F: Float>(buf: &mut Array<F>, value: &Array<F>) {
 /// + one write per lane, bounds-guarded (T-10-09/10 — every scatter/gather index access
 /// is guarded); no `-inf` literal; generic-float (indices are `u32`).
 #[cube(launch)]
-pub fn gather_kernel<F: Float>(src: &Array<F>, idx: &Array<u32>, out: &mut Array<F>) {
+pub fn gather_kernel<F: Float>(src: &[F], idx: &[u32], out: &mut [F]) {
     if ABSOLUTE_POS < out.len() {
         let j = idx[ABSOLUTE_POS];
         out[ABSOLUTE_POS] = src[j as usize];
@@ -2847,7 +2831,7 @@ pub fn gather_kernel<F: Float>(src: &Array<F>, idx: &Array<u32>, out: &mut Array
 /// Elementwise vector `add`: `out[i] = a[i] + b[i]` (upstream `transform.cu`
 /// AddVector). One write per lane, bounds-guarded; no `-inf` literal; generic-float.
 #[cube(launch)]
-pub fn vector_add_kernel<F: Float>(a: &Array<F>, b: &Array<F>, out: &mut Array<F>) {
+pub fn vector_add_kernel<F: Float>(a: &[F], b: &[F], out: &mut [F]) {
     if ABSOLUTE_POS < out.len() {
         out[ABSOLUTE_POS] = a[ABSOLUTE_POS] + b[ABSOLUTE_POS];
     }
@@ -2856,7 +2840,7 @@ pub fn vector_add_kernel<F: Float>(a: &Array<F>, b: &Array<F>, out: &mut Array<F
 /// Elementwise vector `sub`: `out[i] = a[i] - b[i]`. One write per lane, bounds-guarded;
 /// no `-inf` literal; generic-float.
 #[cube(launch)]
-pub fn vector_sub_kernel<F: Float>(a: &Array<F>, b: &Array<F>, out: &mut Array<F>) {
+pub fn vector_sub_kernel<F: Float>(a: &[F], b: &[F], out: &mut [F]) {
     if ABSOLUTE_POS < out.len() {
         out[ABSOLUTE_POS] = a[ABSOLUTE_POS] - b[ABSOLUTE_POS];
     }
@@ -2865,7 +2849,7 @@ pub fn vector_sub_kernel<F: Float>(a: &Array<F>, b: &Array<F>, out: &mut Array<F
 /// Elementwise vector `mul`: `out[i] = a[i] * b[i]`. One write per lane, bounds-guarded;
 /// no `-inf` literal; generic-float.
 #[cube(launch)]
-pub fn vector_mul_kernel<F: Float>(a: &Array<F>, b: &Array<F>, out: &mut Array<F>) {
+pub fn vector_mul_kernel<F: Float>(a: &[F], b: &[F], out: &mut [F]) {
     if ABSOLUTE_POS < out.len() {
         out[ABSOLUTE_POS] = a[ABSOLUTE_POS] * b[ABSOLUTE_POS];
     }
@@ -2875,7 +2859,7 @@ pub fn vector_mul_kernel<F: Float>(a: &Array<F>, b: &Array<F>, out: &mut Array<F
 /// divisors — the oracle uses non-zero `b`). One write per lane, bounds-guarded; no
 /// `-inf` literal; generic-float.
 #[cube(launch)]
-pub fn vector_div_kernel<F: Float>(a: &Array<F>, b: &Array<F>, out: &mut Array<F>) {
+pub fn vector_div_kernel<F: Float>(a: &[F], b: &[F], out: &mut [F]) {
     if ABSOLUTE_POS < out.len() {
         out[ABSOLUTE_POS] = a[ABSOLUTE_POS] / b[ABSOLUTE_POS];
     }
@@ -2987,8 +2971,8 @@ pub(crate) fn bit_pack_layout(n_bins: u32, n: usize) -> CbResult<BitPackLayout> 
 /// uniform (`let _ = F::new(0.0)`).
 #[cube(launch)]
 pub fn pack_bins_kernel<F: Float>(
-    bins: &Array<u32>,
-    words: &mut Array<u32>,
+    bins: &[u32],
+    words: &mut [u32],
     #[comptime] bits_per_key: u32,
     #[comptime] keys_per_word: u32,
     #[comptime] mask: u32,
@@ -3023,8 +3007,8 @@ pub fn pack_bins_kernel<F: Float>(
 /// no `-inf` literal (T-10-14). Pure `u32` transform; `<F: Float>` phantom.
 #[cube(launch)]
 pub fn unpack_bins_kernel<F: Float>(
-    words: &Array<u32>,
-    out: &mut Array<u32>,
+    words: &[u32],
+    out: &mut [u32],
     #[comptime] bits_per_key: u32,
     #[comptime] keys_per_word: u32,
     #[comptime] mask: u32,
@@ -3061,7 +3045,7 @@ pub fn unpack_bins_kernel<F: Float>(
 /// `offset = feature * n, shift = 0, mask = 0xFFFF_FFFF`. Pure `u32` straight-line
 /// device helper (`#[cube]`, inlined at JIT — mirrors [`unpack_bins_kernel`]).
 #[cube]
-pub(crate) fn read_bin(cindex: &Array<u32>, offset: u32, obj: u32, shift: u32, mask: u32) -> u32 {
+pub(crate) fn read_bin(cindex: &[u32], offset: u32, obj: u32, shift: u32, mask: u32) -> u32 {
     // IN-01: widen BEFORE adding so `offset + obj` is computed in the `usize` index
     // domain (matching the `feature * n_bins + bin` cell arithmetic in the histogram
     // consumers), not in `u32` where the sum could wrap before the cast. Not reachable
@@ -3083,11 +3067,11 @@ pub(crate) fn read_bin(cindex: &Array<u32>, offset: u32, obj: u32, shift: u32, m
 /// the `total / n_features` here never divides by zero.
 #[cube(launch)]
 pub fn read_all_bins_kernel<F: Float>(
-    cindex: &Array<u32>,
-    offsets: &Array<u32>,
-    shifts: &Array<u32>,
-    masks: &Array<u32>,
-    out: &mut Array<u32>,
+    cindex: &[u32],
+    offsets: &[u32],
+    shifts: &[u32],
+    masks: &[u32],
+    out: &mut [u32],
     n_features: u32,
     grid_stride: u32,
 ) {
@@ -3146,9 +3130,9 @@ pub fn read_all_bins_kernel<F: Float>(
 /// storage type).
 #[cube(launch)]
 pub fn quantize_pack_feature_kernel<F: Float>(
-    values: &Array<F>,
-    borders: &Array<F>,
-    words: &mut Array<u32>,
+    values: &[F],
+    borders: &[F],
+    words: &mut [u32],
     n_objects: u32,
     col_offset: u32,
     n_borders: u32,
@@ -3236,15 +3220,11 @@ pub fn quantize_pack_feature_kernel<F: Float>(
 /// for `part_props`. `SaveResults` writes the `2^depth` totals.
 ///
 /// Generic over `F: Float` (AGENTS.md generics-float; offsets are `u32`). Every device
-/// access is under a bounds guard (T-10-01); no `-inf` literal (T-10-14); `SharedMemory`
+/// access is under a bounds guard (T-10-01); no `-inf` literal (T-10-14); `Shared`
 /// SIZE is the comptime [`BLOCK_REDUCE_SHMEM`] const (Pitfall 3); the reduce stride
 /// derives from `CUBE_DIM_X`, never a literal wave width (D-09). if-as-STATEMENT only.
 #[cube(launch)]
-pub fn update_part_props_kernel<F: Float>(
-    stat: &Array<F>,
-    part_offsets: &Array<u32>,
-    part_props: &mut Array<F>,
-) {
+pub fn update_part_props_kernel<F: Float>(stat: &[F], part_offsets: &[u32], part_props: &mut [F]) {
     let tid = UNIT_POS;
     let part = CUBE_POS;
 
@@ -3262,7 +3242,7 @@ pub fn update_part_props_kernel<F: Float>(
     }
 
     // Fixed-order f64 shared-mem tree reduce (deterministic; stride from CUBE_DIM_X).
-    let mut shared = SharedMemory::<f64>::new(BLOCK_REDUCE_SHMEM);
+    let mut shared = Shared::<[f64]>::new_slice(BLOCK_REDUCE_SHMEM);
     shared[tid as usize] = acc;
     sync_cube();
     let mut s = CUBE_DIM_X / 2u32;
@@ -3303,7 +3283,7 @@ mod reduce;
 
 // Structural guard for the SHARED-MEMORY CUBE INDEPENDENCE rule at the top of this
 // file (source/test separation): asserts that EVERY `#[cube]` kernel declaring a
-// `SharedMemory` ends with a top-level `sync_cube()`, which is what makes the same
+// `Shared` ends with a top-level `sync_cube()`, which is what makes the same
 // kernel source correct under BOTH the parallel-cube GPU runtimes and the
 // sequential-cube CPU runtime. Structural rather than behavioural on purpose — the
 // bug it prevents is a race, so a behavioural test would have to lose that race to
@@ -3777,12 +3757,12 @@ fn cb_leaf_score_term<F: Float>(sum: F, w: F, lambda: F, #[comptime] score_fn: u
 /// skip the SAME trailing border in EXACT lockstep, so device and CPU oracle agree.
 #[cube(launch)]
 pub fn find_optimal_split_kernel<F: Float>(
-    bin_sums: &Array<F>,
-    scores: &mut Array<F>,
-    best_gain: &mut Array<F>,
-    best_idx: &mut Array<u32>,
-    scaled_l2: &Array<F>,
-    real_folds: &Array<u32>,
+    bin_sums: &[F],
+    scores: &mut [F],
+    best_gain: &mut [F],
+    best_idx: &mut [u32],
+    scaled_l2: &[F],
+    real_folds: &[u32],
     // The FULL feature count. Kept in the signature (and in the caller's argument list)
     // because it defines the `scores` buffer geometry and the absolute candidate index
     // space this kernel writes into; the sweep bound itself now comes from
@@ -3806,7 +3786,7 @@ pub fn find_optimal_split_kernel<F: Float>(
     let hi = (feature_hi as usize) * n_bins_usize;
 
     // The per-tree L2 regularizer is passed as a length-1 device array (the codebase
-    // passes float values through `Array<F>`, never as a generic-`F` launch scalar — a
+    // passes float values through `[F]`, never as a generic-`F` launch scalar — a
     // `#[cube(launch)]` scalar must be a concrete `CubeElement`, not the generic `F`).
     let lambda = scaled_l2[0usize];
 
@@ -3975,8 +3955,8 @@ pub fn find_optimal_split_kernel<F: Float>(
     // cube, with the lowest-index tie-break. Wave-agnostic shared-mem tree (D-09): the
     // SIZE is the comptime ARGMIN_SHMEM; the stride starts at CUBE_DIM_X / 2 (the runtime
     // cube width), never a literal 32/64.
-    let mut sh_gain = SharedMemory::<F>::new(ARGMIN_SHMEM);
-    let mut sh_idx = SharedMemory::<u32>::new(ARGMIN_SHMEM);
+    let mut sh_gain = Shared::<[F]>::new_slice(ARGMIN_SHMEM);
+    let mut sh_idx = Shared::<[u32]>::new_slice(ARGMIN_SHMEM);
     sh_gain[tid as usize] = my_gain;
     sh_idx[tid as usize] = my_idx;
     sync_cube();
@@ -4069,8 +4049,8 @@ pub fn find_optimal_split_kernel<F: Float>(
 /// under a POSITION bounds guard. if-as-STATEMENT only (CubeCL conditionals manual).
 #[cube(launch)]
 pub fn scan_update_pointwise_kernel<F: Float>(
-    bin_sums: &Array<F>,
-    cumulative: &mut Array<F>,
+    bin_sums: &[F],
+    cumulative: &mut [F],
     n_bins: u32,
     #[comptime] use_plane: bool,
 ) {
@@ -4157,7 +4137,7 @@ pub fn scan_update_pointwise_kernel<F: Float>(
 /// The per-object loop is a grid-stride loop over the total thread count
 /// (`grid_stride`), a topology-derived value — NEVER a literal 32/64. The
 /// kernel is generic over `F: Float` (AGENTS.md generics-float): the resident der1
-/// handle is threaded in as `&Array<F>` so the SAME persistent float buffer the grow
+/// handle is threaded in as `&[F]` so the SAME persistent float buffer the grow
 /// loop already holds is bound without a fresh upload; the routing itself reads only
 /// the integer `cindex` (a `_ = der1.len()` keeps the generic real without a value
 /// read). Every device read is under a POSITION bounds guard; the `feature`/`bin`/
@@ -4170,11 +4150,11 @@ pub fn scan_update_pointwise_kernel<F: Float>(
 /// are the chosen split's feature index, split border (bin), and the level's leaf bit.
 #[cube(launch)]
 pub fn partition_split_kernel<F: Float>(
-    der1: &Array<F>,
-    cindex: &Array<u32>,
-    indices: &Array<u32>,
-    leaf_of: &Array<u32>,
-    new_leaf_of: &mut Array<u32>,
+    der1: &[F],
+    cindex: &[u32],
+    indices: &[u32],
+    leaf_of: &[u32],
+    new_leaf_of: &mut [u32],
     offset: u32,
     shift: u32,
     mask: u32,
@@ -4295,12 +4275,12 @@ pub fn partition_split_kernel<F: Float>(
 /// channel 2 = Σ (der2·weight) (the GPUT-07 Newton hessian channel).
 #[cube(launch)]
 pub fn partition_update_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    der2: &Array<F>,
-    indices: &Array<u32>,
-    leaf_of: &Array<u32>,
-    part_stats: &Array<Atomic<F>>,
+    der1: &[F],
+    weight: &[F],
+    der2: &[F],
+    indices: &[u32],
+    leaf_of: &[u32],
+    part_stats: &[Atomic<F>],
     grid_stride: u32,
 ) {
     let n = indices.len();
@@ -4361,16 +4341,16 @@ pub fn partition_update_kernel<F: Float>(
 /// otherwise.
 #[cube(launch)]
 pub fn partition_update_lds_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    der2: &Array<F>,
-    indices: &Array<u32>,
-    leaf_of: &Array<u32>,
-    part_stats: &Array<Atomic<F>>,
+    der1: &[F],
+    weight: &[F],
+    der2: &[F],
+    indices: &[u32],
+    leaf_of: &[u32],
+    part_stats: &[Atomic<F>],
     grid_stride: u32,
     #[comptime] lds_cells: u32,
 ) {
-    let lds = SharedMemory::<Atomic<u64>>::new(comptime!(lds_cells as usize));
+    let lds = Shared::<[Atomic<u64>]>::new_slice(comptime!(lds_cells as usize));
 
     let n = indices.len();
     let cd = CUBE_DIM as usize;
@@ -4500,7 +4480,7 @@ fn fixedpoint_decode<F: Float>(bits: u64) -> F {
 ///
 /// # Deterministic fixed-point accumulate (GPUT-06)
 ///
-/// `bin_sums: &Array<Atomic<u64>>` is the GLOBAL fixed-point histogram. Each contribution
+/// `bin_sums: &[Atomic<u64>]` is the GLOBAL fixed-point histogram. Each contribution
 /// is quantized via [`fixedpoint_encode`] (`round(v·2^30) → i64 → u64` bits) and
 /// integer-atomic-added — the LOCKED deterministic path (SPIKE-REDUCTION §5b) that
 /// REPLACES the depth-1 kernel's naked f64 `fetch_add` (the accepted non-deterministic
@@ -4521,15 +4501,15 @@ fn fixedpoint_decode<F: Float>(bits: u64) -> F {
 #[cube(launch)]
 #[allow(clippy::too_many_arguments)]
 pub fn partition_hist2_nonbinary_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    cindex: &Array<u32>,
-    offsets: &Array<u32>,
-    shifts: &Array<u32>,
-    masks: &Array<u32>,
-    indices: &Array<u32>,
-    leaf_of: &Array<u32>,
-    bin_sums: &Array<Atomic<u64>>,
+    der1: &[F],
+    weight: &[F],
+    cindex: &[u32],
+    offsets: &[u32],
+    shifts: &[u32],
+    masks: &[u32],
+    indices: &[u32],
+    leaf_of: &[u32],
+    bin_sums: &[Atomic<u64>],
     n_features: u32,
     n_copies: u32,
     filter_mask: u32,
@@ -4609,7 +4589,7 @@ pub fn partition_hist2_nonbinary_kernel<F: Float>(
 /// partition histogram: the buffer is `client.empty`-allocated and zeroed ON DEVICE, so
 /// no O(histogram) zero bytes ever cross the PCIe bus.
 #[cube(launch)]
-pub fn zero_u64_kernel(buf: &mut Array<u64>, grid_stride: u32) {
+pub fn zero_u64_kernel(buf: &mut [u64], grid_stride: u32) {
     // Grid-stride step = the launch's total thread count, supplied by the host
     // (`CUBE_COUNT` is not a CPU-runtime builtin) — see GRID STRIDE at the top.
     let stride = grid_stride as usize;
@@ -4631,12 +4611,7 @@ pub fn zero_u64_kernel(buf: &mut Array<u64>, grid_stride: u32) {
 /// The host guarantees `dst_offset + src.len() <= dst.len()`; the `i < src.len()` bound plus
 /// that precondition keeps every store in range.
 #[cube(launch)]
-pub fn copy_u64_block_kernel(
-    src: &Array<u64>,
-    dst: &mut Array<u64>,
-    dst_offset: u32,
-    grid_stride: u32,
-) {
+pub fn copy_u64_block_kernel(src: &[u64], dst: &mut [u64], dst_offset: u32, grid_stride: u32) {
     // Grid-stride step = the launch's total thread count, supplied by the host
     // (`CUBE_COUNT` is not a CPU-runtime builtin) — see GRID STRIDE at the top.
     let stride = grid_stride as usize;
@@ -4656,7 +4631,7 @@ pub fn copy_u64_block_kernel(
 /// output cell (no cross-thread writes → no atomics needed). Downstream consumers read
 /// the handle with length `copy_stride` (copy 0 only).
 #[cube(launch)]
-pub fn fold_hist_copies_kernel(buf: &mut Array<u64>, n_copies: u32, grid_stride: u32) {
+pub fn fold_hist_copies_kernel(buf: &mut [u64], n_copies: u32, grid_stride: u32) {
     let copy_stride = buf.len() / (n_copies as usize);
     // Grid-stride step = the launch's total thread count, supplied by the host
     // (`CUBE_COUNT` is not a CPU-runtime builtin) — see GRID STRIDE at the top.
@@ -4674,8 +4649,8 @@ pub fn fold_hist_copies_kernel(buf: &mut Array<u64>, n_copies: u32, grid_stride:
     }
 }
 
-/// Comptime `SharedMemory` cell budgets for the LDS-privatized partition-histogram fill
-/// ([`partition_hist2_lds_kernel`]) — the size passed to `SharedMemory::new` MUST be a
+/// Comptime `Shared` cell budgets for the LDS-privatized partition-histogram fill
+/// ([`partition_hist2_lds_kernel`]) — the size passed to `Shared::new_slice` MUST be a
 /// compile-time value (Pitfall 3 / `Cubecl_shared_memory.md` Static Sizing), so the host
 /// launcher picks the SMALLEST budget covering the cube's tile (`n_active_parts *
 /// tile_features * n_bins * HIST_CHANNELS` cells) and the kernel is JIT-instantiated per
@@ -4739,15 +4714,15 @@ pub(crate) const HIST_LDS_CELLS_LARGE: usize = 4096;
 #[cube(launch)]
 #[allow(clippy::too_many_arguments)]
 pub fn partition_hist2_lds_kernel<F: Float>(
-    der1: &Array<F>,
-    weight: &Array<F>,
-    cindex: &Array<u32>,
-    offsets: &Array<u32>,
-    shifts: &Array<u32>,
-    masks: &Array<u32>,
-    indices: &Array<u32>,
-    leaf_of: &Array<u32>,
-    bin_sums: &Array<Atomic<u64>>,
+    der1: &[F],
+    weight: &[F],
+    cindex: &[u32],
+    offsets: &[u32],
+    shifts: &[u32],
+    masks: &[u32],
+    indices: &[u32],
+    leaf_of: &[u32],
+    bin_sums: &[Atomic<u64>],
     n_features: u32,
     filter_mask: u32,
     n_active_parts: u32,
@@ -4760,7 +4735,7 @@ pub fn partition_hist2_lds_kernel<F: Float>(
     let n_bins = comptime!((1u32 << bits) as usize);
     // The per-cube private sub-histogram (comptime-sized budget; only the ACTIVE prefix
     // `n_active_parts * tile_actual * n_bins * 2` is touched — manual §4 rule 1).
-    let lds = SharedMemory::<Atomic<u64>>::new(comptime!(lds_cells as usize));
+    let lds = Shared::<[Atomic<u64>]>::new_slice(comptime!(lds_cells as usize));
 
     let n = indices.len();
     let n_features_usize = n_features as usize;
@@ -4887,8 +4862,8 @@ pub fn partition_hist2_lds_kernel<F: Float>(
 /// construction. Generic over `F: Float` (AGENTS.md generics-float); if-as-STATEMENT only.
 #[cube(launch)]
 pub fn derive_sibling_partition_hist_kernel<F: Float>(
-    parent: &Array<u64>,
-    hist: &mut Array<u64>,
+    parent: &[u64],
+    hist: &mut [u64],
     half: u32,
     leaf_stride: u32,
     grid_stride: u32,
@@ -4941,9 +4916,9 @@ pub fn derive_sibling_partition_hist_kernel<F: Float>(
 #[cube(launch)]
 #[allow(clippy::too_many_arguments)]
 pub fn subtract_histograms_kernel<F: Float>(
-    parent: &Array<u64>,
-    smaller: &Array<u64>,
-    bigger: &mut Array<u64>,
+    parent: &[u64],
+    smaller: &[u64],
+    bigger: &mut [u64],
     parent_base: u32,
     smaller_base: u32,
     bigger_base: u32,
@@ -5006,7 +4981,7 @@ pub fn subtract_histograms_kernel<F: Float>(
 /// lowest-`(feature, bin)`-index tie-break, then each cube block-reduces (wave-agnostic
 /// `CUBE_DIM_X`-strided shared-mem tree, D-09) into its per-block `(best_gain, best_idx)`
 /// winner. The two winners write into TWO SEPARATE output buffers — `best_gain[CUBE_POS]` /
-/// `best_idx[CUBE_POS]` — mirroring [`find_optimal_split_kernel`]'s `best_idx: &mut Array<u32>`,
+/// `best_idx[CUBE_POS]` — mirroring [`find_optimal_split_kernel`]'s `best_idx: &mut [u32]`,
 /// rather than widening the candidate index into the channel float `F` and packing it
 /// alongside the gain: `F` is `f32` on the wgpu backend (RESEARCH A1 channel-float table),
 /// whose 24-bit mantissa only represents integers EXACTLY up to `2^24` — a candidate index at
@@ -5027,11 +5002,11 @@ pub fn subtract_histograms_kernel<F: Float>(
 #[cube(launch)]
 #[allow(clippy::too_many_arguments)]
 pub fn find_optimal_split_partition_kernel<F: Float>(
-    bin_sums: &Array<u64>,
-    best_gain: &mut Array<F>,
-    best_idx: &mut Array<u32>,
-    scaled_l2: &Array<F>,
-    real_folds: &Array<u32>,
+    bin_sums: &[u64],
+    best_gain: &mut [F],
+    best_idx: &mut [u32],
+    scaled_l2: &[F],
+    real_folds: &[u32],
     n_parts: u32,
     n_features: u32,
     n_bins_used: u32,
@@ -5192,8 +5167,8 @@ pub fn find_optimal_split_partition_kernel<F: Float>(
 
     // Block-reduce the per-thread bests into ONE (gain, candidate-index) winner (the SAME
     // wave-agnostic shared-mem tree + lowest-index tie-break as find_optimal_split_kernel).
-    let mut sh_gain = SharedMemory::<F>::new(ARGMIN_SHMEM);
-    let mut sh_idx = SharedMemory::<u32>::new(ARGMIN_SHMEM);
+    let mut sh_gain = Shared::<[F]>::new_slice(ARGMIN_SHMEM);
+    let mut sh_idx = Shared::<[u32]>::new_slice(ARGMIN_SHMEM);
     sh_gain[tid as usize] = my_gain;
     sh_idx[tid as usize] = my_idx;
     sync_cube();
@@ -5276,7 +5251,7 @@ pub fn find_optimal_split_partition_kernel<F: Float>(
 /// `bin_sums` holds the `n_segments` prefix histograms back to back, each exactly the
 /// `n_parts * n_features * n_bins * 2` line the partition fill already writes; segment `s`
 /// starts at `s * seg_stride`. `scaled_l2` is a length-`n_segments` array (the partition
-/// scorer's length-1 `Array<F>` widened — a `#[cube(launch)]` scalar cannot be an `F`).
+/// scorer's length-1 `[F]` widened — a `#[cube(launch)]` scalar cannot be an `F`).
 ///
 /// Threshold splits only (`bin > border`): the ordered CPU search enumerates float borders
 /// alone (`select_level_ordered` loops `matrix.feature_borders`), so there is no `one_hot`
@@ -5285,11 +5260,11 @@ pub fn find_optimal_split_partition_kernel<F: Float>(
 #[cube(launch)]
 #[allow(clippy::too_many_arguments)]
 pub fn find_optimal_split_ordered_kernel<F: Float>(
-    bin_sums: &Array<u64>,
-    best_gain: &mut Array<F>,
-    best_idx: &mut Array<u32>,
-    scaled_l2: &Array<F>,
-    real_folds: &Array<u32>,
+    bin_sums: &[u64],
+    best_gain: &mut [F],
+    best_idx: &mut [u32],
+    scaled_l2: &[F],
+    real_folds: &[u32],
     n_parts: u32,
     n_features: u32,
     n_bins_used: u32,
@@ -5397,8 +5372,8 @@ pub fn find_optimal_split_ordered_kernel<F: Float>(
 
     // Block-reduce into ONE (gain, candidate-index) winner — the same wave-agnostic shared-mem
     // tree and lowest-index tie-break as the partition scorer (D-09 verbatim reuse).
-    let mut sh_gain = SharedMemory::<F>::new(ARGMIN_SHMEM);
-    let mut sh_idx = SharedMemory::<u32>::new(ARGMIN_SHMEM);
+    let mut sh_gain = Shared::<[F]>::new_slice(ARGMIN_SHMEM);
+    let mut sh_idx = Shared::<[u32]>::new_slice(ARGMIN_SHMEM);
     sh_gain[tid as usize] = my_gain;
     sh_idx[tid as usize] = my_idx;
     sync_cube();
@@ -5489,8 +5464,8 @@ pub fn find_optimal_split_ordered_kernel<F: Float>(
 /// under a POSITION bounds guard. if-as-STATEMENT only (CubeCL conditionals manual).
 #[cube(launch)]
 pub fn scan_update_pairwise_kernel<F: Float>(
-    bin_sums: &Array<F>,
-    cumulative: &mut Array<F>,
+    bin_sums: &[F],
+    cumulative: &mut [F],
     n_bins: u32,
     #[comptime] use_plane: bool,
 ) {
@@ -5585,10 +5560,10 @@ pub fn scan_update_pairwise_kernel<F: Float>(
 /// zero-initialised). `n_features` the feature-group width.
 #[cube(launch)]
 pub fn pairwise_make_derivatives_kernel<F: Float>(
-    der1: &Array<F>,
-    cindex: &Array<u32>,
-    indices: &Array<u32>,
-    der_sums: &mut Array<Atomic<F>>,
+    der1: &[F],
+    cindex: &[u32],
+    indices: &[u32],
+    der_sums: &mut [Atomic<F>],
     n_features: u32,
     grid_stride: u32,
     #[comptime] n_bins: u32,
@@ -5643,10 +5618,10 @@ pub fn pairwise_make_derivatives_kernel<F: Float>(
 /// launcher, never here.
 #[cube(launch)]
 pub fn pairwise_assemble_system_kernel(
-    weight_sums: &Array<f64>,
-    der_sums: &Array<f64>,
-    params: &Array<f64>,
-    out: &mut Array<f64>,
+    weight_sums: &[f64],
+    der_sums: &[f64],
+    params: &[f64],
+    out: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         let leaf_count = der_sums.len();
@@ -5685,7 +5660,7 @@ pub fn pairwise_assemble_system_kernel(
     }
 }
 
-/// Comptime `SharedMemory` size for the [`select_best_split_kernel`] argmin tree —
+/// Comptime `Shared` size for the [`select_best_split_kernel`] argmin tree —
 /// the SAME `BLOCK_REDUCE_SHMEM` (== `CUBE_DIM`) the [`find_optimal_split_kernel`]
 /// argmin uses ([`ARGMIN_SHMEM`]). One shared slot per unit. NOT a wave/warp-size
 /// literal in any stride (D-09).
@@ -5708,9 +5683,9 @@ pub(crate) const PAIRWISE_ARGMIN_SHMEM: usize = BLOCK_REDUCE_SHMEM;
 /// over `F: Float`. if-as-STATEMENT only. Every shared/global access is bounds-guarded.
 #[cube(launch)]
 pub fn select_best_split_kernel<F: Float>(
-    scores: &Array<F>,
-    best_gain: &mut Array<F>,
-    best_idx: &mut Array<u32>,
+    scores: &[F],
+    best_gain: &mut [F],
+    best_idx: &mut [u32],
     n_candidates: u32,
 ) {
     let tid = UNIT_POS;
@@ -5750,8 +5725,8 @@ pub fn select_best_split_kernel<F: Float>(
     // Shared-mem tree-reduce argmax with the lowest-index tie-break (mirrors the
     // find_optimal_split_kernel argmin VERBATIM). SIZE is the comptime
     // PAIRWISE_ARGMIN_SHMEM; the stride starts at CUBE_DIM_X / 2 and halves.
-    let mut sh_gain = SharedMemory::<F>::new(PAIRWISE_ARGMIN_SHMEM);
-    let mut sh_idx = SharedMemory::<u32>::new(PAIRWISE_ARGMIN_SHMEM);
+    let mut sh_gain = Shared::<[F]>::new_slice(PAIRWISE_ARGMIN_SHMEM);
+    let mut sh_idx = Shared::<[u32]>::new_slice(PAIRWISE_ARGMIN_SHMEM);
     sh_gain[tid as usize] = my_gain;
     sh_idx[tid as usize] = my_idx;
     sync_cube();

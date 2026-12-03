@@ -48,7 +48,7 @@
 //! channel 0 = Σ der1 ("target"), channel 1 = Σ weight. The buffer length is
 //! `histLineSize * 2 = n_features * n_bins * 2` floats.
 
-use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use cb_core::sum_f64;
 

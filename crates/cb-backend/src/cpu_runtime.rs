@@ -64,7 +64,7 @@ pub struct CpuBackend;
 /// 1. our own `to_vec()` of the caller's slice;
 /// 2. `Bytes::from_elems` re-allocating to enforce the runtime's alignment
 ///    (`try_enforce_runtime_align` -> `alloc_with_data`);
-/// 3. `ComputeClient::do_create` copying the `Bytes` AGAIN
+/// 3. `Client::create` copying the `Bytes` AGAIN
 ///    (`Bytes::from_bytes_vec(data.to_vec())`, `cubecl-runtime` `client.rs`);
 /// 4. the queue thread's `copy_from_slice` into the freshly `alloc_zeroed` pool page.
 ///
@@ -94,7 +94,7 @@ pub struct CpuBackend;
 /// [`DerInputs::read`] truncates to `n`. The padding costs at most `line - 1` elements
 /// per buffer and keeps every launch on the vectorized path.
 struct DerInputs {
-    client: cubecl::client::ComputeClient<cubecl::cpu::CpuRuntime>,
+    client: cubecl::client::Client,
     /// Uploaded `approx` (`n_pad` elements) — read by every gradient and hessian kernel.
     approx: cubecl::server::Handle,
     /// Uploaded `target` (`n_pad` elements) — read by every BINARY kernel (the unary
@@ -153,7 +153,7 @@ enum UnaryKernel {
 
 /// Which single-parameter smooth-loss derivative kernel to launch (Lq{q},
 /// Huber{delta}, Expectile{alpha}). Each carries one scalar loss parameter passed
-/// as a length-1 device `Array<F>` (the `focal` length-1-array precedent — keeps
+/// as a length-1 device `[F]` (the `focal` length-1-array precedent — keeps
 /// the kernel generic over `F: Float`, AGENTS.md), and has a gradient and a
 /// hessian form selected by the `hessian` flag.
 #[derive(Clone, Copy)]
@@ -181,7 +181,7 @@ impl ParamKernel {
 /// the `n_pad - data.len()` pad lanes. See [`DerInputs`] for why this bypasses
 /// `client.create`.
 fn upload_padded(
-    client: &cubecl::client::ComputeClient<cubecl::cpu::CpuRuntime>,
+    client: &cubecl::client::Client,
     data: &[f64],
     n_pad: usize,
 ) -> CbResult<cubecl::server::Handle> {
@@ -190,11 +190,15 @@ fn upload_padded(
     // `get_resource` runs the stream to completion before handing out the resource, so
     // nothing is in flight on this allocation, and the `ManagedResource` keeps the
     // binding alive for as long as the pointer is used.
-    let resource = client.get_resource(handle.clone()).map_err(|e| {
-        CbError::Degenerate(format!(
-            "CubeCL device upload failed to map the buffer: {e:?}"
-        ))
-    })?;
+    let resource = client
+        .get_resource::<<cubecl::cpu::CpuRuntime as cubecl_runtime::runtime::Runtime>::Server>(
+            handle.clone(),
+        )
+        .map_err(|e| {
+            CbError::Degenerate(format!(
+                "CubeCL device upload failed to map the buffer: {e:?}"
+            ))
+        })?;
     let (dst, dst_len) = resource.resource().get_write_ptr_and_length();
     let src = bytemuck::cast_slice::<f64, u8>(data);
     if dst_len < total_bytes || src.len() > total_bytes {
@@ -223,7 +227,7 @@ impl DerInputs {
     /// launch below reads these handles.
     fn new(approx: &[f64], target: &[f64]) -> CbResult<Self> {
         let device = cubecl::cpu::CpuDevice;
-        let client = <cubecl::cpu::CpuRuntime as cubecl::Runtime>::client(&device);
+        let client = <cubecl::cpu::CpuRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
         let line = der_line_size(&client, std::mem::size_of::<f64>());
         let n = approx.len();
         let n_pad = n.div_ceil(line) * line;
@@ -312,12 +316,12 @@ impl DerInputs {
     fn binary(&self, kernel: BinaryKernel) -> CbResult<Vec<f64>> {
         let out = self.out();
         let (count, dim) = self.geometry(kernel.lane());
-        let approx = unsafe { ArrayArg::from_raw_parts(self.approx.clone(), self.n_pad) };
-        let target = unsafe { ArrayArg::from_raw_parts(self.target.clone(), self.n_pad) };
-        let der = unsafe { ArrayArg::from_raw_parts(out.clone(), self.n_pad) };
+        let approx = unsafe { BufferArg::from_raw_parts(self.approx.clone(), self.n_pad) };
+        let target = unsafe { BufferArg::from_raw_parts(self.target.clone(), self.n_pad) };
+        let der = unsafe { BufferArg::from_raw_parts(out.clone(), self.n_pad) };
 
         match kernel {
-            BinaryKernel::RmseGradient => gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
+            BinaryKernel::RmseGradient => gradient_kernel::launch::<f64>(
                 &self.client,
                 count,
                 dim,
@@ -326,61 +330,51 @@ impl DerInputs {
                 target,
                 der,
             ),
-            BinaryKernel::LoglossGradient => {
-                logloss_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    &self.client,
-                    count,
-                    dim,
-                    self.line,
-                    approx,
-                    target,
-                    der,
-                )
-            }
-            BinaryKernel::LogCoshGradient => {
-                logcosh_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    &self.client,
-                    count,
-                    dim,
-                    self.line,
-                    approx,
-                    target,
-                    der,
-                )
-            }
-            BinaryKernel::LogCoshHessian => {
-                logcosh_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    &self.client,
-                    count,
-                    dim,
-                    self.line,
-                    approx,
-                    target,
-                    der,
-                )
-            }
-            BinaryKernel::PoissonGradient => {
-                poisson_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    &self.client,
-                    count,
-                    dim,
-                    self.line,
-                    approx,
-                    target,
-                    der,
-                )
-            }
-            BinaryKernel::MapeGradient => {
-                mape_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    &self.client,
-                    count,
-                    dim,
-                    self.line,
-                    approx,
-                    target,
-                    der,
-                )
-            }
+            BinaryKernel::LoglossGradient => logloss_gradient_kernel::launch::<f64>(
+                &self.client,
+                count,
+                dim,
+                self.line,
+                approx,
+                target,
+                der,
+            ),
+            BinaryKernel::LogCoshGradient => logcosh_gradient_kernel::launch::<f64>(
+                &self.client,
+                count,
+                dim,
+                self.line,
+                approx,
+                target,
+                der,
+            ),
+            BinaryKernel::LogCoshHessian => logcosh_hessian_kernel::launch::<f64>(
+                &self.client,
+                count,
+                dim,
+                self.line,
+                approx,
+                target,
+                der,
+            ),
+            BinaryKernel::PoissonGradient => poisson_gradient_kernel::launch::<f64>(
+                &self.client,
+                count,
+                dim,
+                self.line,
+                approx,
+                target,
+                der,
+            ),
+            BinaryKernel::MapeGradient => mape_gradient_kernel::launch::<f64>(
+                &self.client,
+                count,
+                dim,
+                self.line,
+                approx,
+                target,
+                der,
+            ),
         }
 
         self.read(out)
@@ -392,21 +386,25 @@ impl DerInputs {
         let out = self.out();
         // Both unary hessians evaluate an f64 `exp` — the compute-bound tier.
         let (count, dim) = self.geometry(TRANSCENDENTAL_LANE);
-        let approx = unsafe { ArrayArg::from_raw_parts(self.approx.clone(), self.n_pad) };
-        let der = unsafe { ArrayArg::from_raw_parts(out.clone(), self.n_pad) };
+        let approx = unsafe { BufferArg::from_raw_parts(self.approx.clone(), self.n_pad) };
+        let der = unsafe { BufferArg::from_raw_parts(out.clone(), self.n_pad) };
 
         match kernel {
-            UnaryKernel::LoglossHessian => logloss_hessian_kernel::launch::<
-                f64,
-                cubecl::cpu::CpuRuntime,
-            >(
-                &self.client, count, dim, self.line, approx, der
+            UnaryKernel::LoglossHessian => logloss_hessian_kernel::launch::<f64>(
+                &self.client,
+                count,
+                dim,
+                self.line,
+                approx,
+                der,
             ),
-            UnaryKernel::PoissonHessian => poisson_hessian_kernel::launch::<
-                f64,
-                cubecl::cpu::CpuRuntime,
-            >(
-                &self.client, count, dim, self.line, approx, der
+            UnaryKernel::PoissonHessian => poisson_hessian_kernel::launch::<f64>(
+                &self.client,
+                count,
+                dim,
+                self.line,
+                approx,
+                der,
             ),
         }
 
@@ -427,14 +425,14 @@ impl DerInputs {
         let out = self.out();
         // Focal evaluates `exp`, `ln` and `powf` per lane — the compute-bound tier.
         let (count, dim) = self.geometry(TRANSCENDENTAL_LANE);
-        let approx = unsafe { ArrayArg::from_raw_parts(self.approx.clone(), self.n_pad) };
-        let target = unsafe { ArrayArg::from_raw_parts(self.target.clone(), self.n_pad) };
-        let der = unsafe { ArrayArg::from_raw_parts(out.clone(), self.n_pad) };
-        let alpha_arg = unsafe { ArrayArg::from_raw_parts(alpha_h, 1) };
-        let gamma_arg = unsafe { ArrayArg::from_raw_parts(gamma_h, 1) };
+        let approx = unsafe { BufferArg::from_raw_parts(self.approx.clone(), self.n_pad) };
+        let target = unsafe { BufferArg::from_raw_parts(self.target.clone(), self.n_pad) };
+        let der = unsafe { BufferArg::from_raw_parts(out.clone(), self.n_pad) };
+        let alpha_arg = unsafe { BufferArg::from_raw_parts(alpha_h, 1) };
+        let gamma_arg = unsafe { BufferArg::from_raw_parts(gamma_h, 1) };
 
         if hessian {
-            focal_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
+            focal_hessian_kernel::launch::<f64>(
                 &self.client,
                 count,
                 dim,
@@ -446,7 +444,7 @@ impl DerInputs {
                 gamma_arg,
             );
         } else {
-            focal_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
+            focal_gradient_kernel::launch::<f64>(
                 &self.client,
                 count,
                 dim,
@@ -474,16 +472,16 @@ impl DerInputs {
         // Quantile is compare-and-select only (no transcendental) — the streaming tier.
         let (count, dim) = self.geometry(STREAMING_LANE);
 
-        quantile_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
+        quantile_gradient_kernel::launch::<f64>(
             &self.client,
             count,
             dim,
             self.line,
-            unsafe { ArrayArg::from_raw_parts(self.approx.clone(), self.n_pad) },
-            unsafe { ArrayArg::from_raw_parts(self.target.clone(), self.n_pad) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), self.n_pad) },
-            unsafe { ArrayArg::from_raw_parts(alpha_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(delta_h, 1) },
+            unsafe { BufferArg::from_raw_parts(self.approx.clone(), self.n_pad) },
+            unsafe { BufferArg::from_raw_parts(self.target.clone(), self.n_pad) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), self.n_pad) },
+            unsafe { BufferArg::from_raw_parts(alpha_h, 1) },
+            unsafe { BufferArg::from_raw_parts(delta_h, 1) },
         );
 
         self.read(out)
@@ -503,49 +501,37 @@ impl DerInputs {
     ) -> CbResult<Vec<f64>> {
         let out = self.out();
         let (count, dim) = self.geometry(kind.lane());
-        let approx = unsafe { ArrayArg::from_raw_parts(self.approx.clone(), self.n_pad) };
-        let target = unsafe { ArrayArg::from_raw_parts(self.target.clone(), self.n_pad) };
-        let der = unsafe { ArrayArg::from_raw_parts(out.clone(), self.n_pad) };
-        let param_arg = unsafe { ArrayArg::from_raw_parts(param_h, 1) };
+        let approx = unsafe { BufferArg::from_raw_parts(self.approx.clone(), self.n_pad) };
+        let target = unsafe { BufferArg::from_raw_parts(self.target.clone(), self.n_pad) };
+        let der = unsafe { BufferArg::from_raw_parts(out.clone(), self.n_pad) };
+        let param_arg = unsafe { BufferArg::from_raw_parts(param_h, 1) };
         let c = &self.client;
 
         match (kind, hessian) {
-            (ParamKernel::Lq, false) => lq_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
+            (ParamKernel::Lq, false) => lq_gradient_kernel::launch::<f64>(
                 c, count, dim, self.line, approx, target, der, param_arg,
             ),
-            (ParamKernel::Lq, true) => lq_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
+            (ParamKernel::Lq, true) => lq_hessian_kernel::launch::<f64>(
                 c, count, dim, self.line, approx, target, der, param_arg,
             ),
-            (ParamKernel::Huber, false) => {
-                huber_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    c, count, dim, self.line, approx, target, der, param_arg,
-                )
-            }
-            (ParamKernel::Huber, true) => {
-                huber_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    c, count, dim, self.line, approx, target, der, param_arg,
-                )
-            }
-            (ParamKernel::Expectile, false) => {
-                expectile_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    c, count, dim, self.line, approx, target, der, param_arg,
-                )
-            }
-            (ParamKernel::Expectile, true) => {
-                expectile_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    c, count, dim, self.line, approx, target, der, param_arg,
-                )
-            }
-            (ParamKernel::Tweedie, false) => {
-                tweedie_gradient_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    c, count, dim, self.line, approx, target, der, param_arg,
-                )
-            }
-            (ParamKernel::Tweedie, true) => {
-                tweedie_hessian_kernel::launch::<f64, cubecl::cpu::CpuRuntime>(
-                    c, count, dim, self.line, approx, target, der, param_arg,
-                )
-            }
+            (ParamKernel::Huber, false) => huber_gradient_kernel::launch::<f64>(
+                c, count, dim, self.line, approx, target, der, param_arg,
+            ),
+            (ParamKernel::Huber, true) => huber_hessian_kernel::launch::<f64>(
+                c, count, dim, self.line, approx, target, der, param_arg,
+            ),
+            (ParamKernel::Expectile, false) => expectile_gradient_kernel::launch::<f64>(
+                c, count, dim, self.line, approx, target, der, param_arg,
+            ),
+            (ParamKernel::Expectile, true) => expectile_hessian_kernel::launch::<f64>(
+                c, count, dim, self.line, approx, target, der, param_arg,
+            ),
+            (ParamKernel::Tweedie, false) => tweedie_gradient_kernel::launch::<f64>(
+                c, count, dim, self.line, approx, target, der, param_arg,
+            ),
+            (ParamKernel::Tweedie, true) => tweedie_hessian_kernel::launch::<f64>(
+                c, count, dim, self.line, approx, target, der, param_arg,
+            ),
         }
 
         self.read(out)

@@ -86,8 +86,8 @@ fn rotate_right_u32(v: u32, r: u32) -> u32 {
 /// [`cb_core::rng::pcg_mix`] exactly.
 #[cube]
 fn pcg_mix(x: u64) -> u32 {
-    let xorshifted = u32::cast_from(((x >> 18u32) ^ x) >> 27u32);
-    let rot = u32::cast_from(x >> 59u32);
+    let xorshifted = u32::cast_from(((x >> 18u64) ^ x) >> 27u64);
+    let rot = u32::cast_from(x >> 59u64);
     rotate_right_u32(xorshifted, rot)
 }
 
@@ -104,12 +104,7 @@ fn pcg_mix(x: u64) -> u32 {
 /// per-block reseeded RNG reweights each object with a CONDITIONAL `NextUniformF` draw (`p > ε`).
 /// No `-inf` literal; no host reach.
 #[cube(launch)]
-fn mvs_sample_kernel(
-    der: &Array<f64>,
-    params: &Array<f64>,
-    seed: &Array<u64>,
-    weights: &mut Array<f64>,
-) {
+fn mvs_sample_kernel(der: &[f64], params: &[f64], seed: &[u64], weights: &mut [f64]) {
     if ABSOLUTE_POS == 0 {
         let a = LCG_MULTIPLIER;
         let lambda = params[0];
@@ -189,7 +184,7 @@ fn mvs_sample_kernel(
             let s1_lo = pcg_mix(dx);
             dx = dx * a + dc;
             let s1_hi = pcg_mix(dx);
-            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u32);
+            let seed1 = u64::cast_from(s1_lo) | (u64::cast_from(s1_hi) << 32u64);
             // seq1 = gen_rand32.
             dx = dx * a + dc;
             let seq1 = pcg_mix(dx);
@@ -198,7 +193,7 @@ fn mvs_sample_kernel(
             let s2_lo = pcg_mix(dx);
             dx = dx * a + dc;
             let s2_hi = pcg_mix(dx);
-            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u32);
+            let seed2 = u64::cast_from(s2_lo) | (u64::cast_from(s2_hi) << 32u64);
             // seq2 = gen_rand32.
             dx = dx * a + dc;
             let seq2 = pcg_mix(dx);
@@ -210,9 +205,9 @@ fn mvs_sample_kernel(
                 r2seq = !seq2;
             }
             let mut r1x = seed1;
-            let r1c = (u64::cast_from(seq1) << 1u32) | 1u64;
+            let r1c = (u64::cast_from(seq1) << 1u64) | 1u64;
             let mut r2x = seed2;
-            let r2c = (u64::cast_from(r2seq) << 1u32) | 1u64;
+            let r2c = (u64::cast_from(r2seq) << 1u64) | 1u64;
 
             // advance(10): 10 sequential iterates on each stream (comptime-unrolled).
             #[unroll]
@@ -240,8 +235,8 @@ fn mvs_sample_kernel(
                     let hi_w = pcg_mix(r1x);
                     r2x = r2x * a + r2c;
                     let lo_w = pcg_mix(r2x);
-                    let rand64 = (u64::cast_from(hi_w) << 32u32) | u64::cast_from(lo_w);
-                    let r = f64::cast_from(rand64 >> 11u32) * REAL1_INV;
+                    let rand64 = (u64::cast_from(hi_w) << 32u64) | u64::cast_from(lo_w);
+                    let r = f64::cast_from(rand64 >> 11u64) * REAL1_INV;
                     let mut keep = 0.0_f64;
                     if r < p {
                         keep = 1.0_f64;
@@ -279,7 +274,7 @@ fn wgpu_reject() -> CbError {
 /// (residency, Pitfall 3). Empty `n` short-circuits to a zero-length handle (no launch).
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_mvs_weights_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     der_h: &Handle,
     rand_seed: u64,
     sample_rate: f64,
@@ -304,15 +299,15 @@ pub(crate) fn launch_mvs_weights_resident(
         let seed_h = client.create(cubecl::bytes::Bytes::from_elems(vec![rand_seed]));
         // Serial single-thread launch (unit 0 loops the blocks); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
-        mvs_sample_kernel::launch::<SelectedRuntime>(
+        let dim = CubeDim::new_1d(1);
+        mvs_sample_kernel::launch(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(der_h.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 2) },
-            unsafe { ArrayArg::from_raw_parts(seed_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(der_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(params_h, 2) },
+            unsafe { BufferArg::from_raw_parts(seed_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         Ok(out)
     }
@@ -334,8 +329,8 @@ pub(crate) fn draw_mvs_weights_host(
     if n == 0 {
         return Ok(Vec::new());
     }
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     let der_h = client.create(cubecl::bytes::Bytes::from_elems(derivatives.to_vec()));
     let handle = launch_mvs_weights_resident(&client, &der_h, rand_seed, sample_rate, lambda, n)?;
     let bytes = client

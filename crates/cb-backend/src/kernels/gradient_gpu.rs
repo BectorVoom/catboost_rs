@@ -17,7 +17,7 @@
 //! bounds (f32 ~1e-3 relative, f64 ~1e-9 relative) that catch a wrong der without
 //! pinning the final epsilon.
 
-use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::gpu_runtime::{
     const_der_handle, launch_der_binary, launch_der_binary_handle, launch_der_param,
@@ -462,7 +462,7 @@ fn logloss_der_edge_cases() {
 
 // ===========================================================================
 // Task 2 (Plan 07.2-02): Quantile / MAE der1 (parametric launch, alpha/delta as
-// length-1 Array<F>) + constant-0 der2 handle self-oracle vs the
+// length-1 [F]) + constant-0 der2 handle self-oracle vs the
 // `cb-compute::loss` baseline.
 //
 // MAE routes through the SAME quantile kernel at (QUANTILE_ALPHA, QUANTILE_DELTA)
@@ -696,7 +696,7 @@ fn quantile_der_edge_cases() {
 
 // ===========================================================================
 // Task 1 (Plan 07.2-03): Focal der1 (parametric, alpha/gamma as length-1
-// Array<F>) + der2 (parametric hessian, SAME params) self-oracle vs the
+// [F]) + der2 (parametric hessian, SAME params) self-oracle vs the
 // `cb-compute::loss` baseline. Focal is the TWO-kernel parametric family:
 // `focal_gradient_kernel` (der1) AND `focal_hessian_kernel` (der2), BOTH
 // launched through the Plan-02 `DerParamKernel` parametric seam — no new launch

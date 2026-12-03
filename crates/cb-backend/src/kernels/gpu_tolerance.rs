@@ -50,6 +50,7 @@
 //! backend (rocm in-env + wgpu host run + cuda/cpu compile).
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use cb_core::sum_f64;
 
@@ -131,7 +132,7 @@ fn expected_atomic_finalize_path() -> AtomicFinalizePath {
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
     let advertises_atomic = {
-        let ty = <cubecl::prelude::Atomic<f64> as CubePrimitive>::as_type_native_unchecked();
+        let ty = cubecl::prelude::Type::atomic(<f64 as Scalar>::elem_type_native());
         client
             .properties()
             .atomic_type_usage(ty)

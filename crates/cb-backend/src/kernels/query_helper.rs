@@ -71,8 +71,8 @@ fn rotate_right_u32(v: u32, r: u32) -> u32 {
 /// [`cb_core::rng::pcg_mix`] exactly.
 #[cube]
 fn pcg_mix(x: u64) -> u32 {
-    let xorshifted = u32::cast_from(((x >> 18u32) ^ x) >> 27u32);
-    let rot = u32::cast_from(x >> 59u32);
+    let xorshifted = u32::cast_from(((x >> 18u64) ^ x) >> 27u64);
+    let rot = u32::cast_from(x >> 59u64);
     rotate_right_u32(xorshifted, rot)
 }
 
@@ -101,7 +101,7 @@ fn sampled_query_size(sample_rate: f64, q_size: u32) -> u32 {
 /// Serial (unit 0) walk over the `n_groups` query spans `[q_offsets[g], q_offsets[g+1])`. `q_offsets`
 /// has `n_groups + 1` entries.
 #[cube(launch)]
-fn compute_group_ids_kernel(q_offsets: &Array<u32>, qids: &mut Array<u32>) {
+fn compute_group_ids_kernel(q_offsets: &[u32], qids: &mut [u32]) {
     if ABSOLUTE_POS == 0 {
         let n_groups = q_offsets.len() - 1;
         let mut g = 0usize;
@@ -127,10 +127,10 @@ fn compute_group_ids_kernel(q_offsets: &Array<u32>, qids: &mut Array<u32>) {
 /// `weights` is length `n` (the host expands a uniform `1.0` column when unweighted).
 #[cube(launch)]
 fn compute_group_means_kernel(
-    values: &Array<f64>,
-    weights: &Array<f64>,
-    q_offsets: &Array<u32>,
-    out_means: &mut Array<f64>,
+    values: &[f64],
+    weights: &[f64],
+    q_offsets: &[u32],
+    out_means: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         let scale = REDUCE_FIXEDPOINT_SCALE_F64;
@@ -166,7 +166,7 @@ fn compute_group_means_kernel(
 /// query, seeded with the query's FIRST element (NO `-inf` literal — Pattern D); an empty query
 /// writes `0`. Order-invariant, so no fixed-point channel is needed.
 #[cube(launch)]
-fn compute_group_max_kernel(values: &Array<f64>, q_offsets: &Array<u32>, out_max: &mut Array<f64>) {
+fn compute_group_max_kernel(values: &[f64], q_offsets: &[u32], out_max: &mut [f64]) {
     if ABSOLUTE_POS == 0 {
         let n_groups = q_offsets.len() - 1;
         let mut g = 0usize;
@@ -195,12 +195,7 @@ fn compute_group_max_kernel(values: &Array<f64>, q_offsets: &Array<u32>, out_max
 /// `out[d] = values[d] - group_means[qids[d]]`. Each doc is independent (ABSOLUTE_POS-indexed), so the
 /// write is order-independent.
 #[cube(launch)]
-fn remove_group_means_kernel(
-    values: &Array<f64>,
-    qids: &Array<u32>,
-    group_means: &Array<f64>,
-    out: &mut Array<f64>,
-) {
+fn remove_group_means_kernel(values: &[f64], qids: &[u32], group_means: &[f64], out: &mut [f64]) {
     let d = ABSOLUTE_POS;
     if d < values.len() {
         let g = qids[d];
@@ -214,7 +209,7 @@ fn remove_group_means_kernel(
 /// queries stay contiguous while the low bits shuffle docs WITHIN a query). Per-doc inline PCG seed
 /// `base_seed + d` mixed once — doc-parallel, deterministic for a pinned `base_seed`.
 #[cube(launch)]
-fn create_sort_keys_kernel(seed: &Array<u64>, keys: &mut Array<u32>) {
+fn create_sort_keys_kernel(seed: &[u64], keys: &mut [u32]) {
     let d = ABSOLUTE_POS;
     if d < keys.len() {
         let a = LCG_MULTIPLIER;
@@ -230,7 +225,7 @@ fn create_sort_keys_kernel(seed: &Array<u64>, keys: &mut Array<u32>) {
 /// The mask is over the CURRENT doc order (compose with [`shuffle_within_queries_host`] first for a
 /// random in-query sample).
 #[cube(launch)]
-fn fill_taken_docs_mask_kernel(q_offsets: &Array<u32>, params: &Array<f64>, mask: &mut Array<u32>) {
+fn fill_taken_docs_mask_kernel(q_offsets: &[u32], params: &[f64], mask: &mut [u32]) {
     if ABSOLUTE_POS == 0 {
         let rate = params[0];
         let n_groups = q_offsets.len() - 1;
@@ -260,11 +255,7 @@ fn fill_taken_docs_mask_kernel(q_offsets: &Array<u32>, params: &Array<f64>, mask
 /// [`sampled_query_size`] floor (`ComputeSampledSizes`), so the ≥2 floor is directly observable.
 /// Serial (unit 0) per query; `params = [sample_rate]`.
 #[cube(launch)]
-fn compute_sampled_sizes_kernel(
-    q_offsets: &Array<u32>,
-    params: &Array<f64>,
-    out_sizes: &mut Array<u32>,
-) {
+fn compute_sampled_sizes_kernel(q_offsets: &[u32], params: &[f64], out_sizes: &mut [u32]) {
     if ABSOLUTE_POS == 0 {
         let rate = params[0];
         let n_groups = q_offsets.len() - 1;
@@ -282,7 +273,7 @@ fn compute_sampled_sizes_kernel(
 /// rest `0` (the host pre-zeroes the buffer). Serial (unit 0) per query — the per-query segment-end
 /// flags a scan uses to reset per-query prefix state.
 #[cube(launch)]
-fn fill_query_end_mask_kernel(q_offsets: &Array<u32>, mask: &mut Array<u32>) {
+fn fill_query_end_mask_kernel(q_offsets: &[u32], mask: &mut [u32]) {
     if ABSOLUTE_POS == 0 {
         let n_groups = q_offsets.len() - 1;
         let mut g = 0usize;
@@ -314,9 +305,9 @@ fn wgpu_reject() -> CbError {
 
 /// The selected-runtime client (one per call, mirroring [`crate::kernels::mvs_device`]).
 #[cfg(not(feature = "wgpu"))]
-fn selected_client() -> cubecl::client::ComputeClient<SelectedRuntime> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    <SelectedRuntime as cubecl::Runtime>::client(&device)
+fn selected_client() -> cubecl::client::Client {
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device)
 }
 
 /// Build the per-query head-flag array (`head_flags[begin] == 1` at every query start, else `0`;
@@ -351,12 +342,12 @@ pub(crate) fn compute_group_ids_host(q_offsets: &[u32], n: usize) -> CbResult<Ve
         let client = selected_client();
         let off_h = client.create(cubecl::bytes::Bytes::from_elems(q_offsets.to_vec()));
         let out = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; n]));
-        compute_group_ids_kernel::launch::<SelectedRuntime>(
+        compute_group_ids_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         read_u32(&client, out, "compute_group_ids")
     }
@@ -422,14 +413,14 @@ pub(crate) fn compute_group_means_host(
         let w_h = client.create(cubecl::bytes::Bytes::from_elems(weight_col));
         let off_h = client.create(cubecl::bytes::Bytes::from_elems(q_offsets.to_vec()));
         let out = client.empty(n_groups * std::mem::size_of::<f64>());
-        compute_group_means_kernel::launch::<SelectedRuntime>(
+        compute_group_means_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(val_h, n) },
-            unsafe { ArrayArg::from_raw_parts(w_h, n) },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n_groups) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(val_h, n) },
+            unsafe { BufferArg::from_raw_parts(w_h, n) },
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n_groups) },
         );
         read_f64(&client, out, "compute_group_means")
     }
@@ -454,13 +445,13 @@ pub(crate) fn compute_group_max_host(values: &[f64], q_offsets: &[u32]) -> CbRes
         let val_h = client.create(cubecl::bytes::Bytes::from_elems(values.to_vec()));
         let off_h = client.create(cubecl::bytes::Bytes::from_elems(q_offsets.to_vec()));
         let out = client.empty(n_groups * std::mem::size_of::<f64>());
-        compute_group_max_kernel::launch::<SelectedRuntime>(
+        compute_group_max_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(val_h, n) },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n_groups) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(val_h, n) },
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n_groups) },
         );
         read_f64(&client, out, "compute_group_max")
     }
@@ -498,18 +489,14 @@ pub(crate) fn remove_group_means_host(
         let out = client.empty(n * std::mem::size_of::<f64>());
         let block = 64u32;
         let cubes = n.div_ceil(block as usize).max(1) as u32;
-        remove_group_means_kernel::launch::<SelectedRuntime>(
+        remove_group_means_kernel::launch(
             &client,
             CubeCount::Static(cubes, 1, 1),
-            CubeDim {
-                x: block,
-                y: 1,
-                z: 1,
-            },
-            unsafe { ArrayArg::from_raw_parts(val_h, n) },
-            unsafe { ArrayArg::from_raw_parts(qid_h, n) },
-            unsafe { ArrayArg::from_raw_parts(means_h, group_means.len()) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            CubeDim::new_1d(block),
+            unsafe { BufferArg::from_raw_parts(val_h, n) },
+            unsafe { BufferArg::from_raw_parts(qid_h, n) },
+            unsafe { BufferArg::from_raw_parts(means_h, group_means.len()) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         read_f64(&client, out, "remove_group_means")
     }
@@ -533,16 +520,12 @@ pub(crate) fn create_sort_keys_host(base_seed: u64, n: usize) -> CbResult<Vec<u3
         let out = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; n]));
         let block = 64u32;
         let cubes = n.div_ceil(block as usize).max(1) as u32;
-        create_sort_keys_kernel::launch::<SelectedRuntime>(
+        create_sort_keys_kernel::launch(
             &client,
             CubeCount::Static(cubes, 1, 1),
-            CubeDim {
-                x: block,
-                y: 1,
-                z: 1,
-            },
-            unsafe { ArrayArg::from_raw_parts(seed_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            CubeDim::new_1d(block),
+            unsafe { BufferArg::from_raw_parts(seed_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         read_u32(&client, out, "create_sort_keys")
     }
@@ -569,13 +552,13 @@ pub(crate) fn compute_sampled_sizes_host(
         let off_h = client.create(cubecl::bytes::Bytes::from_elems(q_offsets.to_vec()));
         let params_h = client.create(cubecl::bytes::Bytes::from_elems(vec![sample_rate]));
         let out = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; n_groups]));
-        compute_sampled_sizes_kernel::launch::<SelectedRuntime>(
+        compute_sampled_sizes_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n_groups) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(params_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n_groups) },
         );
         read_u32(&client, out, "compute_sampled_sizes")
     }
@@ -603,13 +586,13 @@ pub(crate) fn fill_taken_docs_mask_host(
         let off_h = client.create(cubecl::bytes::Bytes::from_elems(q_offsets.to_vec()));
         let params_h = client.create(cubecl::bytes::Bytes::from_elems(vec![sample_rate]));
         let out = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; n]));
-        fill_taken_docs_mask_kernel::launch::<SelectedRuntime>(
+        fill_taken_docs_mask_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(params_h, 1) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         read_u32(&client, out, "fill_taken_docs_mask")
     }
@@ -631,12 +614,12 @@ pub(crate) fn fill_query_end_mask_host(q_offsets: &[u32], n: usize) -> CbResult<
         let client = selected_client();
         let off_h = client.create(cubecl::bytes::Bytes::from_elems(q_offsets.to_vec()));
         let out = client.create(cubecl::bytes::Bytes::from_elems(vec![0u32; n]));
-        fill_query_end_mask_kernel::launch::<SelectedRuntime>(
+        fill_query_end_mask_kernel::launch(
             &client,
             CubeCount::Static(1, 1, 1),
-            CubeDim { x: 1, y: 1, z: 1 },
-            unsafe { ArrayArg::from_raw_parts(off_h, q_offsets.len()) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            CubeDim::new_1d(1),
+            unsafe { BufferArg::from_raw_parts(off_h, q_offsets.len()) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         read_u32(&client, out, "fill_query_end_mask")
     }
@@ -666,11 +649,7 @@ pub(crate) fn shuffle_within_queries_host(
 /// Read a resident `f64` handle back to host, mapping a failure to [`CbError::Degenerate`] (WR-05),
 /// never a silent zero buffer.
 #[cfg(not(feature = "wgpu"))]
-fn read_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-    who: &str,
-) -> CbResult<Vec<f64>> {
+fn read_f64(client: &cubecl::client::Client, handle: Handle, who: &str) -> CbResult<Vec<f64>> {
     let bytes = client.read_one(handle).map_err(|e| {
         CbError::Degenerate(format!("query_helper {who} f64 read-back failed: {e:?}"))
     })?;
@@ -679,11 +658,7 @@ fn read_f64(
 
 /// Read a resident `u32` handle back to host, mapping a failure to [`CbError::Degenerate`] (WR-05).
 #[cfg(not(feature = "wgpu"))]
-fn read_u32(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-    who: &str,
-) -> CbResult<Vec<u32>> {
+fn read_u32(client: &cubecl::client::Client, handle: Handle, who: &str) -> CbResult<Vec<u32>> {
     let bytes = client.read_one(handle).map_err(|e| {
         CbError::Degenerate(format!("query_helper {who} u32 read-back failed: {e:?}"))
     })?;

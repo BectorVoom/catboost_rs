@@ -16,6 +16,7 @@
 
 use cubecl::features::{AtomicUsage, Plane};
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::{
     block_reduce_atomic_kernel, block_reduce_fixedpoint_kernel, block_reduce_kernel,
@@ -55,16 +56,12 @@ where
     let num_cubes = n.div_ceil(crate::gpu_runtime::cube_dim()).max(1);
     let out_handle = client.empty(num_cubes * std::mem::size_of::<F>());
 
-    block_reduce_kernel::launch::<F, crate::SelectedRuntime>(
+    block_reduce_kernel::launch::<F>(
         &client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim {
-            x: crate::gpu_runtime::cube_dim() as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(out_handle.clone(), num_cubes) },
+        CubeDim::new_1d(crate::gpu_runtime::cube_dim() as u32),
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(out_handle.clone(), num_cubes) },
         use_plane,
     );
 
@@ -94,16 +91,12 @@ where
     // from the additive identity.
     let acc_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![F::new(0.0)]));
 
-    block_reduce_atomic_kernel::launch::<F, crate::SelectedRuntime>(
+    block_reduce_atomic_kernel::launch::<F>(
         &client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim {
-            x: crate::gpu_runtime::cube_dim() as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(acc_handle.clone(), 1) },
+        CubeDim::new_1d(crate::gpu_runtime::cube_dim() as u32),
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(acc_handle.clone(), 1) },
         use_plane,
     );
 
@@ -334,7 +327,7 @@ fn block_reduce_atomic_finalize_matches_cpu_sum_and_reports_variance() {
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
     let advertises_atomic = {
-        let ty = <cubecl::prelude::Atomic<f64> as CubePrimitive>::as_type_native_unchecked();
+        let ty = cubecl::prelude::Type::atomic(<f64 as Scalar>::elem_type_native());
         client
             .properties()
             .atomic_type_usage(ty)
@@ -455,17 +448,13 @@ where
     let off_handle = client.create(cubecl::bytes::Bytes::from_elems(seg_offsets.to_vec()));
     let out_handle = client.empty(num_segments * std::mem::size_of::<F>());
 
-    segmented_reduce_kernel::launch::<F, crate::SelectedRuntime>(
+    segmented_reduce_kernel::launch::<F>(
         &client,
         CubeCount::Static(num_segments as u32, 1, 1),
-        CubeDim {
-            x: crate::gpu_runtime::cube_dim() as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(in_handle, input.len()) },
-        unsafe { ArrayArg::from_raw_parts(off_handle, seg_offsets.len()) },
-        unsafe { ArrayArg::from_raw_parts(out_handle.clone(), num_segments) },
+        CubeDim::new_1d(crate::gpu_runtime::cube_dim() as u32),
+        unsafe { BufferArg::from_raw_parts(in_handle, input.len()) },
+        unsafe { BufferArg::from_raw_parts(off_handle, seg_offsets.len()) },
+        unsafe { BufferArg::from_raw_parts(out_handle.clone(), num_segments) },
     );
 
     let bytes = client.read_one(out_handle).unwrap();
@@ -507,11 +496,7 @@ where
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim {
-        x: crate::gpu_runtime::cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim32 = CubeDim::new_1d(crate::gpu_runtime::cube_dim() as u32);
     let n_cubes = n.div_ceil(crate::gpu_runtime::cube_dim()).max(1);
 
     let keys_h = client.create(cubecl::bytes::Bytes::from_elems(keys.to_vec()));
@@ -519,12 +504,12 @@ where
 
     // Phase 1: key-head flags.
     let flags_h = client.empty(n * std::mem::size_of::<F>());
-    key_head_flag_kernel::launch::<F, crate::SelectedRuntime>(
+    key_head_flag_kernel::launch::<F>(
         &client,
         CubeCount::Static(n_cubes as u32, 1, 1),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(keys_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(flags_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(keys_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(flags_h.clone(), n) },
     );
 
     // Phase 2: exclusive scan of the flags → per-element segment index (10-01 reuse,
@@ -537,27 +522,27 @@ where
         n as u32;
         num_segments + 1
     ]));
-    segment_offset_scatter_kernel::launch::<F, crate::SelectedRuntime>(
+    segment_offset_scatter_kernel::launch::<F>(
         &client,
         CubeCount::Static(n_cubes as u32, 1, 1),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(flags_h, n) },
-        unsafe { ArrayArg::from_raw_parts(seg_ids_h, n) },
-        unsafe { ArrayArg::from_raw_parts(seg_offsets_h.clone(), num_segments + 1) },
+        unsafe { BufferArg::from_raw_parts(flags_h, n) },
+        unsafe { BufferArg::from_raw_parts(seg_ids_h, n) },
+        unsafe { BufferArg::from_raw_parts(seg_offsets_h.clone(), num_segments + 1) },
     );
 
     // Phase 4: per-run key + f64 sum (one cube per run).
     let out_keys_h = client.empty(num_segments * std::mem::size_of::<u32>());
     let out_sums_h = client.empty(num_segments * std::mem::size_of::<F>());
-    reduce_by_key_kernel::launch::<F, crate::SelectedRuntime>(
+    reduce_by_key_kernel::launch::<F>(
         &client,
         CubeCount::Static(num_segments as u32, 1, 1),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(keys_h, n) },
-        unsafe { ArrayArg::from_raw_parts(values_h, n) },
-        unsafe { ArrayArg::from_raw_parts(seg_offsets_h, num_segments + 1) },
-        unsafe { ArrayArg::from_raw_parts(out_keys_h.clone(), num_segments) },
-        unsafe { ArrayArg::from_raw_parts(out_sums_h.clone(), num_segments) },
+        unsafe { BufferArg::from_raw_parts(keys_h, n) },
+        unsafe { BufferArg::from_raw_parts(values_h, n) },
+        unsafe { BufferArg::from_raw_parts(seg_offsets_h, num_segments + 1) },
+        unsafe { BufferArg::from_raw_parts(out_keys_h.clone(), num_segments) },
+        unsafe { BufferArg::from_raw_parts(out_sums_h.clone(), num_segments) },
     );
 
     let keys_bytes = client.read_one(out_keys_h).unwrap();
@@ -730,7 +715,7 @@ enum ReduceFinalizeStrategy {
 fn device_supports_u64_atomic_add() -> bool {
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let ty = <cubecl::prelude::Atomic<u64> as CubePrimitive>::as_type_native_unchecked();
+    let ty = cubecl::prelude::Type::atomic(<u64 as Scalar>::elem_type_native());
     client
         .properties()
         .atomic_type_usage(ty)
@@ -742,22 +727,18 @@ fn device_supports_u64_atomic_add() -> bool {
 /// reducing `n` elements to `ceil(n/32)` per-cube partials, recursing until one scalar
 /// remains. Deterministic on every backend.
 fn tree_reduce_into(
-    client: &cubecl::client::ComputeClient<crate::SelectedRuntime>,
+    client: &cubecl::client::Client,
     in_handle: cubecl::server::Handle,
     n: usize,
 ) -> cubecl::server::Handle {
     let num_cubes = n.div_ceil(crate::gpu_runtime::cube_dim()).max(1);
     let out = client.empty(num_cubes * std::mem::size_of::<f64>());
-    block_reduce_kernel::launch::<f64, crate::SelectedRuntime>(
+    block_reduce_kernel::launch::<f64>(
         client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim {
-            x: crate::gpu_runtime::cube_dim() as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(out.clone(), num_cubes) },
+        CubeDim::new_1d(crate::gpu_runtime::cube_dim() as u32),
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(out.clone(), num_cubes) },
         false,
     );
     if num_cubes <= 1 {
@@ -809,16 +790,12 @@ fn run_fixedpoint_reduce(input: &[f64]) -> (f64, ReduceFinalizeStrategy) {
     let acc_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![0u64]));
     let num_cubes = n.div_ceil(crate::gpu_runtime::cube_dim()).max(1);
 
-    block_reduce_fixedpoint_kernel::launch::<f64, crate::SelectedRuntime>(
+    block_reduce_fixedpoint_kernel::launch::<f64>(
         &client,
         CubeCount::Static(num_cubes as u32, 1, 1),
-        CubeDim {
-            x: crate::gpu_runtime::cube_dim() as u32,
-            y: 1,
-            z: 1,
-        },
-        unsafe { ArrayArg::from_raw_parts(in_handle, n) },
-        unsafe { ArrayArg::from_raw_parts(acc_handle.clone(), 1) },
+        CubeDim::new_1d(crate::gpu_runtime::cube_dim() as u32),
+        unsafe { BufferArg::from_raw_parts(in_handle, n) },
+        unsafe { BufferArg::from_raw_parts(acc_handle.clone(), 1) },
     );
 
     let bytes = client.read_one(acc_handle).unwrap();

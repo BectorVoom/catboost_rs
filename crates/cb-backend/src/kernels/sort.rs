@@ -26,6 +26,7 @@
 //! from PRODUCTION session code, whereas this module is a `#[cfg(test)]` self-oracle.)
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::{full_scan_into, radix_bit_flag_kernel, reorder_one_bit_scatter_kernel};
 
@@ -48,11 +49,7 @@ fn run_reorder_one_bit(keys: &[u32], values: &[u32], bit: u32) -> (Vec<u32>, Vec
     assert_eq!(n, values.len(), "keys/values length mismatch");
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim32 = CubeDim::new_1d(cube_dim() as u32);
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 
@@ -61,12 +58,12 @@ fn run_reorder_one_bit(keys: &[u32], values: &[u32], bit: u32) -> (Vec<u32>, Vec
 
     // Phase A: per-element bit flags (f64 scan channel — exact for the 0/1 sums).
     let flags_h = client.empty(n * std::mem::size_of::<f64>());
-    radix_bit_flag_kernel::launch::<f64, crate::SelectedRuntime>(
+    radix_bit_flag_kernel::launch::<f64>(
         &client,
         count.clone(),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(keys_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(flags_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(keys_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(flags_h.clone(), n) },
         bit,
     );
 
@@ -79,15 +76,15 @@ fn run_reorder_one_bit(keys: &[u32], values: &[u32], bit: u32) -> (Vec<u32>, Vec
     // Phase C: stable scatter.
     let out_keys_h = client.empty(n * std::mem::size_of::<u32>());
     let out_values_h = client.empty(n * std::mem::size_of::<u32>());
-    reorder_one_bit_scatter_kernel::launch::<f64, crate::SelectedRuntime>(
+    reorder_one_bit_scatter_kernel::launch::<f64>(
         &client,
         count,
         dim32,
-        unsafe { ArrayArg::from_raw_parts(keys_h, n) },
-        unsafe { ArrayArg::from_raw_parts(values_h, n) },
-        unsafe { ArrayArg::from_raw_parts(ones_before_h, n) },
-        unsafe { ArrayArg::from_raw_parts(out_keys_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(out_values_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(keys_h, n) },
+        unsafe { BufferArg::from_raw_parts(values_h, n) },
+        unsafe { BufferArg::from_raw_parts(ones_before_h, n) },
+        unsafe { BufferArg::from_raw_parts(out_keys_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(out_values_h.clone(), n) },
         bit,
         total_zeros,
     );
@@ -113,11 +110,7 @@ fn run_radix_sort(keys: &[u32], values: &[u32]) -> (Vec<u32>, Vec<u32>) {
     }
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim32 = CubeDim::new_1d(cube_dim() as u32);
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 
@@ -137,12 +130,12 @@ fn run_radix_sort(keys: &[u32], values: &[u32]) -> (Vec<u32>, Vec<u32>) {
     for bit in 0..num_bits {
         // Bit flags on the CURRENT key order.
         let flags_h = client.empty(n * std::mem::size_of::<f64>());
-        radix_bit_flag_kernel::launch::<f64, crate::SelectedRuntime>(
+        radix_bit_flag_kernel::launch::<f64>(
             &client,
             count.clone(),
             dim32,
-            unsafe { ArrayArg::from_raw_parts(cur_keys.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(flags_h.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(cur_keys.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(flags_h.clone(), n) },
             bit,
         );
         // Exclusive scan → onesBefore (10-01 reuse, device-resident).
@@ -150,15 +143,15 @@ fn run_radix_sort(keys: &[u32], values: &[u32]) -> (Vec<u32>, Vec<u32>) {
         // Order-invariant zero count for this bit.
         let total_zeros = keys.iter().filter(|&&k| (k >> bit) & 1 == 0).count() as u32;
         // Stable scatter into the alternate buffers.
-        reorder_one_bit_scatter_kernel::launch::<f64, crate::SelectedRuntime>(
+        reorder_one_bit_scatter_kernel::launch::<f64>(
             &client,
             count.clone(),
             dim32,
-            unsafe { ArrayArg::from_raw_parts(cur_keys.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(cur_vals.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(ones_before_h, n) },
-            unsafe { ArrayArg::from_raw_parts(alt_keys.clone(), n) },
-            unsafe { ArrayArg::from_raw_parts(alt_vals.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(cur_keys.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(cur_vals.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(ones_before_h, n) },
+            unsafe { BufferArg::from_raw_parts(alt_keys.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(alt_vals.clone(), n) },
             bit,
             total_zeros,
         );

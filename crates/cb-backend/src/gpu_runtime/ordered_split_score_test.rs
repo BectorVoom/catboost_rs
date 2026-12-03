@@ -60,9 +60,9 @@ fn encode(v: f64) -> u64 {
     ((v * REDUCE_FIXEDPOINT_SCALE_F64).round() as i64) as u64
 }
 
-fn client() -> cubecl::client::ComputeClient<SelectedRuntime> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    <SelectedRuntime as cubecl::Runtime>::client(&device)
+fn client() -> cubecl::client::Client {
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device)
 }
 
 /// The fixture: per-object quantized bin per feature, der1, weight, and the learn

@@ -52,9 +52,9 @@ fn host_quantile_der(approx: &[f64], target: &[f64], alpha: f64, delta: f64) -> 
         .collect()
 }
 
-fn client() -> cubecl::client::ComputeClient<SelectedRuntime> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    <SelectedRuntime as cubecl::Runtime>::client(&device)
+fn client() -> cubecl::client::Client {
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device)
 }
 
 /// The resident parametric der must reproduce the host quantile derivative exactly, for

@@ -26,7 +26,7 @@ use super::*;
 /// tuning. It lives in `launch_geometry` — mounted under EVERY backend — rather than
 /// in the `cpu`-gated `cpu_runtime`, so this import also compiles on wgpu/cuda/rocm.
 use crate::launch_geometry::STREAMING_LANE as CHEAP_WORK_PER_LANE;
-// The der kernels are vectorized (`Array<Vector<F, N>>`, see VECTORIZED ELEMENTWISE
+// The der kernels are vectorized (`[Vector<F, N>]`, see VECTORIZED ELEMENTWISE
 // DER KERNELS in `kernels.rs`) and take their width at launch. These seams keep their
 // resident handles at exactly `n` elements — no padding — so they launch at width 1,
 // which lowers to the scalar codegen they had before; see `SCALAR_LINE`'s doc for why
@@ -75,7 +75,7 @@ pub enum DerBinaryKernel {
 /// downstream by `histogram_scatter_kernel`, never folded here.
 ///
 /// Mirrors [`launch_block_reduce_f64`]'s per-call client + `Bytes::from_elems`
-/// host->device transfer + `ArrayArg::from_raw_parts` launch shape EXACTLY, but
+/// host->device transfer + `BufferArg::from_raw_parts` launch shape EXACTLY, but
 /// the output is per-ELEMENT (length `n`, NOT one slot per cube — a der is not a
 /// reduction). The empty input short-circuits to a zero-length device handle
 /// (no launch). NO `read_one` on this path. No `unwrap`/`expect`/`panic`/indexing
@@ -85,8 +85,8 @@ pub fn launch_der_binary_handle(
     target: &[f64],
     kernel: DerBinaryKernel,
 ) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_der_binary_into(&client, approx, target, kernel)
 }
 
@@ -114,7 +114,7 @@ pub fn launch_der_binary_handle(
 // `gpu_runtime` parent (the boosting pass calls it) after the module split. Still
 // crate-internal — no external API change.
 pub(crate) fn launch_der_binary_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx: &[f64],
     target: &[f64],
     kernel: DerBinaryKernel,
@@ -172,26 +172,24 @@ pub(crate) fn launch_der_binary_into(
     // approx/target input handles are also consumed by `from_raw_parts`, so each
     // launch arm rebuilds them from the already-uploaded `*_handle.clone()`.
     match kernel {
-        DerBinaryKernel::RmseGradient => gradient_kernel::launch::<f64, SelectedRuntime>(
+        DerBinaryKernel::RmseGradient => gradient_kernel::launch::<f64>(
             client,
             count,
             dim,
             SCALAR_LINE,
-            unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
-            unsafe { ArrayArg::from_raw_parts(target_handle, n) },
-            unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(approx_handle, n) },
+            unsafe { BufferArg::from_raw_parts(target_handle, n) },
+            unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
         ),
-        DerBinaryKernel::LoglossGradient => {
-            logloss_gradient_kernel::launch::<f64, SelectedRuntime>(
-                client,
-                count,
-                dim,
-                SCALAR_LINE,
-                unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
-                unsafe { ArrayArg::from_raw_parts(target_handle, n) },
-                unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-            )
-        }
+        DerBinaryKernel::LoglossGradient => logloss_gradient_kernel::launch::<f64>(
+            client,
+            count,
+            dim,
+            SCALAR_LINE,
+            unsafe { BufferArg::from_raw_parts(approx_handle, n) },
+            unsafe { BufferArg::from_raw_parts(target_handle, n) },
+            unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+        ),
     }
 
     Ok(out_handle)
@@ -213,7 +211,7 @@ pub(crate) fn launch_der_binary_into(
 /// unaffected. No `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_der_binary_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx_h: Handle,
     target_h: Handle,
     kernel: DerBinaryKernel,
@@ -247,26 +245,24 @@ pub(crate) fn launch_der_binary_resident(
         // stays returnable on-device. NO `read_one` here (SC-3). Each match arm consumes
         // approx_h/target_h — mutually exclusive at runtime, so the moves do not conflict.
         match kernel {
-            DerBinaryKernel::RmseGradient => gradient_kernel::launch::<f64, SelectedRuntime>(
+            DerBinaryKernel::RmseGradient => gradient_kernel::launch::<f64>(
                 client,
                 count,
                 dim,
                 SCALAR_LINE,
-                unsafe { ArrayArg::from_raw_parts(approx_h, n) },
-                unsafe { ArrayArg::from_raw_parts(target_h, n) },
-                unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+                unsafe { BufferArg::from_raw_parts(approx_h, n) },
+                unsafe { BufferArg::from_raw_parts(target_h, n) },
+                unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
             ),
-            DerBinaryKernel::LoglossGradient => {
-                logloss_gradient_kernel::launch::<f64, SelectedRuntime>(
-                    client,
-                    count,
-                    dim,
-                    SCALAR_LINE,
-                    unsafe { ArrayArg::from_raw_parts(approx_h, n) },
-                    unsafe { ArrayArg::from_raw_parts(target_h, n) },
-                    unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-                )
-            }
+            DerBinaryKernel::LoglossGradient => logloss_gradient_kernel::launch::<f64>(
+                client,
+                count,
+                dim,
+                SCALAR_LINE,
+                unsafe { BufferArg::from_raw_parts(approx_h, n) },
+                unsafe { BufferArg::from_raw_parts(target_h, n) },
+                unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+            ),
         }
         Ok(out_handle)
     }
@@ -299,7 +295,7 @@ pub(crate) fn launch_der_binary_resident(
 /// Returns [`CbError::OutOfRange`] on wgpu (no f64 channel, WR-02) or when `params` is
 /// shorter than the kernel requires — never a panic, never a silently defaulted parameter.
 pub(crate) fn launch_der_param_resident(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx_h: Handle,
     target_h: Handle,
     kernel: DerParamKernel,
@@ -332,16 +328,16 @@ pub(crate) fn launch_der_param_resident(
                 let (alpha, delta) = param_pair(params, "QuantileGradient")?;
                 let alpha_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![alpha]));
                 let delta_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![delta]));
-                quantile_gradient_kernel::launch::<f64, SelectedRuntime>(
+                quantile_gradient_kernel::launch::<f64>(
                     client,
                     count,
                     dim,
                     SCALAR_LINE,
-                    unsafe { ArrayArg::from_raw_parts(approx_h, n) },
-                    unsafe { ArrayArg::from_raw_parts(target_h, n) },
-                    unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-                    unsafe { ArrayArg::from_raw_parts(alpha_handle, 1) },
-                    unsafe { ArrayArg::from_raw_parts(delta_handle, 1) },
+                    unsafe { BufferArg::from_raw_parts(approx_h, n) },
+                    unsafe { BufferArg::from_raw_parts(target_h, n) },
+                    unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+                    unsafe { BufferArg::from_raw_parts(alpha_handle, 1) },
+                    unsafe { BufferArg::from_raw_parts(delta_handle, 1) },
                 );
             }
             DerParamKernel::FocalGradient | DerParamKernel::FocalHessian => {
@@ -390,8 +386,8 @@ pub fn launch_der_binary(
         return Ok(Vec::new());
     }
 
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let handle = launch_der_binary_into(&client, approx, target, kernel)?;
 
@@ -430,8 +426,8 @@ pub enum DerUnaryKernel {
 /// device handle (no launch). NO `read_one` on this path. No
 /// `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 pub fn launch_der_unary_handle(approx: &[f64], kernel: DerUnaryKernel) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_der_unary_into(&client, approx, kernel)
 }
 
@@ -445,7 +441,7 @@ pub fn launch_der_unary_handle(approx: &[f64], kernel: DerUnaryKernel) -> CbResu
 // args read as unused and the f64 launch below is dead on that cfg only.
 #[cfg_attr(feature = "wgpu", allow(unused_variables, unreachable_code))]
 fn launch_der_unary_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx: &[f64],
     kernel: DerUnaryKernel,
 ) -> CbResult<Handle> {
@@ -476,15 +472,15 @@ fn launch_der_unary_into(
     let (count, dim) = crate::launch_geometry::launch_1d(client, n, WORK_PER_LANE);
 
     match kernel {
-        DerUnaryKernel::LoglossHessian => logloss_hessian_kernel::launch::<f64, SelectedRuntime>(
+        DerUnaryKernel::LoglossHessian => logloss_hessian_kernel::launch::<f64>(
             client,
             count,
             dim,
             SCALAR_LINE,
-            unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
+            unsafe { BufferArg::from_raw_parts(approx_handle, n) },
             // Clone so the original output handle stays returnable (the 7.1 idiom).
             // NO `read_one` here (SC-3).
-            unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
         ),
     }
 
@@ -506,8 +502,8 @@ pub fn launch_der_unary(approx: &[f64], kernel: DerUnaryKernel) -> CbResult<Vec<
         return Ok(Vec::new());
     }
 
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let handle = launch_der_unary_into(&client, approx, kernel)?;
 
@@ -519,7 +515,7 @@ pub fn launch_der_unary(approx: &[f64], kernel: DerUnaryKernel) -> CbResult<Vec<
 
 /// Which PARAMETRIC elementwise der kernel the device-resident der seam launches
 /// (Phase 7.2, GPU-01 der). The parametric family carries one or more scalar loss
-/// parameters passed as length-1 `Array<F>` device buffers read at index 0 — NOT
+/// parameters passed as length-1 `[F]` device buffers read at index 0 — NOT
 /// scalar kernel args — to keep the kernels fully generic over `F: Float` (AGENTS.md
 /// generics-float; the `launch_quantile_f64` / `launch_focal_f64` precedent: a
 /// generic scalar arg would force the non-generic `F: ScalarArgType` bound).
@@ -550,7 +546,7 @@ pub enum DerParamKernel {
     /// Focal{alpha, gamma} SECOND derivative (the reused [`focal_hessian_kernel`],
     /// D-7.2-03 — no new math): the analytic hessian of [`Self::FocalGradient`]
     /// (`u*dv + du*v` chain, `error_functions.h:1684-1709`). Same `[alpha, gamma]`
-    /// params, same length-1 `Array<F>` discipline, same `p` clamp (T-04-02-02). This
+    /// params, same length-1 `[F]` discipline, same `p` clamp (T-04-02-02). This
     /// is the SECOND kernel of the Focal two-kernel family; both run through this ONE
     /// parametric seam (no new launch geometry).
     FocalHessian,
@@ -580,7 +576,7 @@ fn param_pair(params: &[f64], who: &str) -> CbResult<(f64, f64)> {
 /// hand-off seam for the parametric losses (Quantile/MAE; Focal in Plan 03): the
 /// returned handle stays on-device for the 7.3 histogram kernels.
 ///
-/// The loss params pass as length-1 `Array<F>` device buffers (read at index 0) —
+/// The loss params pass as length-1 `[F]` device buffers (read at index 0) —
 /// the `launch_quantile_f64` precedent — keeping the kernel generic over `F: Float`.
 /// A malformed `params` slice surfaces [`CbError::Degenerate`] (no panic/indexing,
 /// D-13). The empty input short-circuits to a zero-length device handle (no launch).
@@ -591,8 +587,8 @@ pub fn launch_der_param_handle(
     kernel: DerParamKernel,
     params: &[f64],
 ) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     launch_der_param_into(&client, approx, target, kernel, params)
 }
 
@@ -605,7 +601,7 @@ pub fn launch_der_param_handle(
 // args read as unused and the f64 launch below is dead on that cfg only.
 #[cfg_attr(feature = "wgpu", allow(unused_variables, unreachable_code))]
 fn launch_der_param_into(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     approx: &[f64],
     target: &[f64],
     kernel: DerParamKernel,
@@ -656,17 +652,17 @@ fn launch_der_param_into(
             let (alpha, delta) = param_pair(params, "QuantileGradient")?;
             let alpha_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![alpha]));
             let delta_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![delta]));
-            quantile_gradient_kernel::launch::<f64, SelectedRuntime>(
+            quantile_gradient_kernel::launch::<f64>(
                 client,
                 count,
                 dim,
                 SCALAR_LINE,
-                unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
-                unsafe { ArrayArg::from_raw_parts(target_handle, n) },
+                unsafe { BufferArg::from_raw_parts(approx_handle, n) },
+                unsafe { BufferArg::from_raw_parts(target_handle, n) },
                 // Clone so the original output handle stays returnable (SC-3, no read).
-                unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-                unsafe { ArrayArg::from_raw_parts(alpha_handle, 1) },
-                unsafe { ArrayArg::from_raw_parts(delta_handle, 1) },
+                unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+                unsafe { BufferArg::from_raw_parts(alpha_handle, 1) },
+                unsafe { BufferArg::from_raw_parts(delta_handle, 1) },
             );
         }
         DerParamKernel::FocalGradient => {
@@ -676,17 +672,17 @@ fn launch_der_param_into(
             let (alpha, gamma) = param_pair(params, "FocalGradient")?;
             let alpha_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![alpha]));
             let gamma_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![gamma]));
-            focal_gradient_kernel::launch::<f64, SelectedRuntime>(
+            focal_gradient_kernel::launch::<f64>(
                 client,
                 count,
                 dim,
                 SCALAR_LINE,
-                unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
-                unsafe { ArrayArg::from_raw_parts(target_handle, n) },
+                unsafe { BufferArg::from_raw_parts(approx_handle, n) },
+                unsafe { BufferArg::from_raw_parts(target_handle, n) },
                 // Clone so the original output handle stays returnable (SC-3, no read).
-                unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-                unsafe { ArrayArg::from_raw_parts(alpha_handle, 1) },
-                unsafe { ArrayArg::from_raw_parts(gamma_handle, 1) },
+                unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+                unsafe { BufferArg::from_raw_parts(alpha_handle, 1) },
+                unsafe { BufferArg::from_raw_parts(gamma_handle, 1) },
             );
         }
         DerParamKernel::FocalHessian => {
@@ -694,16 +690,16 @@ fn launch_der_param_into(
             let (alpha, gamma) = param_pair(params, "FocalHessian")?;
             let alpha_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![alpha]));
             let gamma_handle = client.create(cubecl::bytes::Bytes::from_elems(vec![gamma]));
-            focal_hessian_kernel::launch::<f64, SelectedRuntime>(
+            focal_hessian_kernel::launch::<f64>(
                 client,
                 count,
                 dim,
                 SCALAR_LINE,
-                unsafe { ArrayArg::from_raw_parts(approx_handle, n) },
-                unsafe { ArrayArg::from_raw_parts(target_handle, n) },
-                unsafe { ArrayArg::from_raw_parts(out_handle.clone(), n) },
-                unsafe { ArrayArg::from_raw_parts(alpha_handle, 1) },
-                unsafe { ArrayArg::from_raw_parts(gamma_handle, 1) },
+                unsafe { BufferArg::from_raw_parts(approx_handle, n) },
+                unsafe { BufferArg::from_raw_parts(target_handle, n) },
+                unsafe { BufferArg::from_raw_parts(out_handle.clone(), n) },
+                unsafe { BufferArg::from_raw_parts(alpha_handle, 1) },
+                unsafe { BufferArg::from_raw_parts(gamma_handle, 1) },
             );
         }
     }
@@ -742,8 +738,8 @@ pub fn launch_der_param(
         return Ok(Vec::new());
     }
 
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
     let handle = launch_der_param_into(&client, approx, target, kernel, params)?;
 
@@ -763,8 +759,8 @@ pub fn launch_der_param(
 /// The empty case short-circuits to a zero-length handle (no allocation churn). No
 /// `unwrap`/`expect`/`panic`/indexing (workspace lints + D-13).
 pub fn const_der_handle(value: f64, n: usize) -> CbResult<Handle> {
-    let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-    let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+    let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+    let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
     if n == 0 {
         return Ok(client.empty(0));
     }

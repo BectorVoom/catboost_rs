@@ -403,7 +403,7 @@ pub(crate) fn pack_cindex(
 /// [`CbError::LengthMismatch`] on a column/borders arity mismatch (defense in depth —
 /// the caller validates first).
 pub(crate) fn fill_packed_cindex_on_device(
-    client: &cubecl::client::ComputeClient<crate::SelectedRuntime>,
+    client: &cubecl::client::Client,
     columns: &[Vec<f32>],
     borders: &[Vec<f64>],
     plan: &CindexPlan,
@@ -434,7 +434,7 @@ pub(crate) fn fill_packed_cindex_on_device(
 
     // 256-lane cubes, one thread per object (the kernel is a single bounds-guarded
     // pass — no CUBE_COUNT grid-stride, so it also runs on cubecl-cpu).
-    let cube_dim = CubeDim { x: 256, y: 1, z: 1 };
+    let cube_dim = CubeDim::new_1d(256);
     let num_cubes = u32::try_from(n.div_ceil(256).max(1)).map_err(|_| {
         CbError::OutOfRange(format!(
             "fill_packed_cindex_on_device: cube count for n = {n} exceeds u32"
@@ -496,13 +496,13 @@ pub(crate) fn fill_packed_cindex_on_device(
             ))
         })?;
 
-        crate::kernels::quantize_pack_feature_kernel::launch::<f32, crate::SelectedRuntime>(
+        crate::kernels::quantize_pack_feature_kernel::launch::<f32>(
             client,
             CubeCount::Static(num_cubes.max(1), 1, 1),
             cube_dim,
-            unsafe { ArrayArg::from_raw_parts(col_h, n) },
-            unsafe { ArrayArg::from_raw_parts(borders_h, n_borders.max(1)) },
-            unsafe { ArrayArg::from_raw_parts(words_h.clone(), num_words) },
+            unsafe { BufferArg::from_raw_parts(col_h, n) },
+            unsafe { BufferArg::from_raw_parts(borders_h, n_borders.max(1)) },
+            unsafe { BufferArg::from_raw_parts(words_h.clone(), num_words) },
             n_objects,
             /* col_offset = */ 0,
             u32::try_from(n_borders).map_err(|_| {

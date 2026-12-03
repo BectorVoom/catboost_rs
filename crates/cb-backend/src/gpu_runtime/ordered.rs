@@ -196,8 +196,8 @@ pub(crate) fn accumulate_ordered_trajectory(trees: &[OrderedTree], n: usize) -> 
         if n == 0 {
             return Ok(Vec::new());
         }
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
 
         // The resident trajectory, all-zero, RESIDENT across iterations (updated IN PLACE below).
         let mut trajectory_h: Handle =

@@ -772,7 +772,7 @@ fn btmv_sum_output_buffer_is_f32_wide() {
     //
     // SCOPE, stated deliberately: this pins the per-document OUTPUT buffer
     // (`ResidentCtrMean.sum`) at `f32`. It does NOT pin the per-bucket `sums` ACCUMULATOR — an
-    // `Array<f64>` bucket history feeding an `f32` output would satisfy every assertion here.
+    // `[f64]` bucket history feeding an `f32` output would satisfy every assertion here.
     // It is a cheap shape-regression guard, nothing more. PLAN §6 C-2 withdrew the earlier claim
     // that "an f64 accumulator produces n * 8 bytes"; that assumed the accumulator and the output
     // share a type. `btmv_f32_accumulation_width_is_load_bearing` below is the actual proof.

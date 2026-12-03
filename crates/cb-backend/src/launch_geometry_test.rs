@@ -15,7 +15,7 @@
 //!    against the hard-coded 32-wide geometry this replaced.
 
 use cubecl::prelude::CubeCount;
-use cubecl::Runtime;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::launch_geometry::{
     barrier_cube_dim, der_line_size, has_planes, launch_1d, LaneCost, SCALAR_LINE,
@@ -30,7 +30,7 @@ fn total_units(count: &CubeCount, dim: cubecl::prelude::CubeDim) -> usize {
     cubes * dim.num_elems() as usize
 }
 
-fn client() -> cubecl::client::ComputeClient<crate::SelectedRuntime> {
+fn client() -> cubecl::client::Client {
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     <crate::SelectedRuntime as Runtime>::client(&device)
 }
@@ -282,7 +282,7 @@ fn gpu_width_is_plane_aligned_and_within_device_limits() {
 /// one to check before doing so.
 #[test]
 fn elementwise_output_is_bit_identical_across_geometries() {
-    use cubecl::prelude::{ArrayArg, CubeDim};
+    use cubecl::prelude::{BufferArg, CubeDim};
 
     let client = client();
     let n = 10_000usize;
@@ -293,22 +293,18 @@ fn elementwise_output_is_bit_identical_across_geometries() {
         let a = client.create(cubecl::bytes::Bytes::from_elems(approx.clone()));
         let t = client.create(cubecl::bytes::Bytes::from_elems(target.clone()));
         let out = client.empty(n * std::mem::size_of::<f64>());
-        let dim = CubeDim {
-            x: width,
-            y: 1,
-            z: 1,
-        };
+        let dim = CubeDim::new_1d(width);
         let cubes = n.div_ceil(width as usize).max(1) as u32;
-        crate::kernels::gradient_kernel::launch::<f64, crate::SelectedRuntime>(
+        crate::kernels::gradient_kernel::launch::<f64>(
             &client,
             cubecl::prelude::CubeCount::Static(cubes, 1, 1),
             dim,
             // Width 1: this test allocates at exactly `n` (no padding), so only the scalar
             // line is admissible — see `SCALAR_LINE`.
             SCALAR_LINE,
-            unsafe { ArrayArg::from_raw_parts(a, n) },
-            unsafe { ArrayArg::from_raw_parts(t, n) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), n) },
+            unsafe { BufferArg::from_raw_parts(a, n) },
+            unsafe { BufferArg::from_raw_parts(t, n) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), n) },
         );
         let bytes = client.read_one(out).unwrap();
         bytemuck::cast_slice::<u8, f64>(&bytes).to_vec()

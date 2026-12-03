@@ -78,12 +78,12 @@ const F32_EPSILON: f32 = 1.192_092_9e-7;
 /// NaN, T-13-11). No `-inf` literal; no host reach.
 #[cube(launch)]
 fn multi_newton_solve_kernel(
-    ders: &Array<f64>,
-    der2_packed: &Array<f64>,
-    params: &Array<f64>,
-    dims: &Array<u32>,
-    out: &mut Array<f64>,
-    scratch: &mut Array<f64>,
+    ders: &[f64],
+    der2_packed: &[f64],
+    params: &[f64],
+    dims: &[u32],
+    out: &mut [f64],
+    scratch: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         let k = dims[0] as usize;
@@ -340,7 +340,7 @@ fn packed_len(k: usize) -> CbResult<usize> {
 /// yields an empty handle (no launch, no 0-len read).
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_multi_newton_solve(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     ders_h: &Handle,
     der2_packed_h: &Handle,
     k: usize,
@@ -385,17 +385,17 @@ pub(crate) fn launch_multi_newton_solve(
 
         // Serial single-thread launch (unit 0 loops the batch); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
-        multi_newton_solve_kernel::launch::<SelectedRuntime>(
+        let dim = CubeDim::new_1d(1);
+        multi_newton_solve_kernel::launch(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(ders_h.clone(), der_len) },
-            unsafe { ArrayArg::from_raw_parts(der2_packed_h.clone(), pack_total) },
-            unsafe { ArrayArg::from_raw_parts(params_h, 1) },
-            unsafe { ArrayArg::from_raw_parts(dims_h, 3) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), der_len) },
-            unsafe { ArrayArg::from_raw_parts(scratch, scr_len) },
+            unsafe { BufferArg::from_raw_parts(ders_h.clone(), der_len) },
+            unsafe { BufferArg::from_raw_parts(der2_packed_h.clone(), pack_total) },
+            unsafe { BufferArg::from_raw_parts(params_h, 1) },
+            unsafe { BufferArg::from_raw_parts(dims_h, 3) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), der_len) },
+            unsafe { BufferArg::from_raw_parts(scratch, scr_len) },
         );
         Ok(out)
     }
@@ -404,10 +404,7 @@ pub(crate) fn launch_multi_newton_solve(
 /// Read a resident f64 handle back to a host `Vec<f64>` (the self-oracle seam; NOT the residency
 /// path). A read-back failure surfaces [`CbError::Degenerate`], never a silent zero buffer.
 #[cfg(not(feature = "wgpu"))]
-fn read_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-) -> CbResult<Vec<f64>> {
+fn read_f64(client: &cubecl::client::Client, handle: Handle) -> CbResult<Vec<f64>> {
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("Newton block solve read-back failed: {e:?}")))?;
@@ -444,8 +441,8 @@ pub(crate) fn solve_multi_newton_host(
     }
     #[cfg(not(feature = "wgpu"))]
     {
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
         let ders_h = client.create(cubecl::bytes::Bytes::from_elems(sum_der.to_vec()));
         let packed_h = client.create(cubecl::bytes::Bytes::from_elems(sum_der2_packed.to_vec()));
         let handle =

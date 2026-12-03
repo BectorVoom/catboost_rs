@@ -5,7 +5,7 @@
 //! scan/update → the Plan-A score + deterministic argmin → ONE O(1) ~16-byte
 //! [`crate::gpu_runtime::BestSplit`] read-back → the Plan-C `partition_split` (forward-bit
 //! doc-routing) → the Plan-C `partition_update` (per-partition Σ der1 / Σ weight reduce),
-//! over persistent device buffers threaded through ONE `ComputeClient`, then reads back
+//! over persistent device buffers threaded through ONE `Client`, then reads back
 //! ONLY the `2^depth` part-stats at the leaves and computes leaf values via the FROZEN
 //! `cb_compute::calc_average` formula. Histograms / partitions / doc-routing stay
 //! device-resident across launches (reading the full histogram/partition buffer to score
@@ -38,7 +38,7 @@
 //! This runs on `rocm` in-env on gfx1100 (wave32) and builds/runs under every backend
 //! over [`crate::SelectedRuntime`], like `kernels::score_split`/`pointwise_hist`.
 
-use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use cb_core::sum_f64;
 

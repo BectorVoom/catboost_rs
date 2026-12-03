@@ -18,7 +18,7 @@
 //!
 //! # Backend
 //!
-//! `ctr_covered` is a pure host classifier — it touches no `ComputeClient` — so this module
+//! `ctr_covered` is a pure host classifier — it touches no `Client` — so this module
 //! runs on **every** non-wgpu backend, exactly like `session_depth_gt1_test`'s gate arm.
 //! wgpu is excluded at module scope because `ctr_covered` force-declines there (WR-02: the
 //! f64 CTR seam does not exist), which would make every positive assertion below vacuous.

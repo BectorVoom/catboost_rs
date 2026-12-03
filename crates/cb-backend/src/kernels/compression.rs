@@ -16,6 +16,7 @@
 //! ground truth.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::{bit_pack_layout, pack_bins_kernel, unpack_bins_kernel, BitPackLayout};
 
@@ -42,23 +43,19 @@ fn run_pack_unpack(bins: &[u32], n_bins: u32) -> Vec<u32> {
 
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim32 = CubeDim::new_1d(cube_dim() as u32);
 
     let bins_h = client.create(cubecl::bytes::Bytes::from_elems(bins.to_vec()));
 
     // Pack: one lane per OUTPUT word (each thread owns a word — no cross-lane |= race).
     let words_h = client.empty(num_words * std::mem::size_of::<u32>());
     let word_cubes = num_words.div_ceil(cube_dim()).max(1);
-    pack_bins_kernel::launch::<f64, crate::SelectedRuntime>(
+    pack_bins_kernel::launch::<f64>(
         &client,
         CubeCount::Static(word_cubes as u32, 1, 1),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(bins_h, n) },
-        unsafe { ArrayArg::from_raw_parts(words_h.clone(), num_words) },
+        unsafe { BufferArg::from_raw_parts(bins_h, n) },
+        unsafe { BufferArg::from_raw_parts(words_h.clone(), num_words) },
         bits_per_key,
         keys_per_word,
         mask,
@@ -67,12 +64,12 @@ fn run_pack_unpack(bins: &[u32], n_bins: u32) -> Vec<u32> {
     // Unpack: one lane per KEY.
     let out_h = client.empty(n * std::mem::size_of::<u32>());
     let key_cubes = n.div_ceil(cube_dim()).max(1);
-    unpack_bins_kernel::launch::<f64, crate::SelectedRuntime>(
+    unpack_bins_kernel::launch::<f64>(
         &client,
         CubeCount::Static(key_cubes as u32, 1, 1),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(words_h, num_words) },
-        unsafe { ArrayArg::from_raw_parts(out_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(words_h, num_words) },
+        unsafe { BufferArg::from_raw_parts(out_h.clone(), n) },
         bits_per_key,
         keys_per_word,
         mask,

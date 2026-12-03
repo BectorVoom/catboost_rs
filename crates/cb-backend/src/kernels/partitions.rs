@@ -11,6 +11,7 @@
 //! (bit-exact) is human-gated via 10-09.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::{
     full_scan_into, key_head_flag_kernel, update_partition_offsets_kernel,
@@ -33,11 +34,7 @@ fn run_partition_update(part_ids: &[u32], num_partitions: usize) -> (Vec<u32>, V
     let n = part_ids.len();
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
-    let dim32 = CubeDim {
-        x: cube_dim() as u32,
-        y: 1,
-        z: 1,
-    };
+    let dim32 = CubeDim::new_1d(cube_dim() as u32);
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     let count = CubeCount::Static(n_cubes as u32, 1, 1);
 
@@ -58,12 +55,12 @@ fn run_partition_update(part_ids: &[u32], num_partitions: usize) -> (Vec<u32>, V
 
     // Phase 1: key-run head flags (reuse the 10-03 key_head_flag kernel; f64 channel).
     let flags_h = client.empty(n * std::mem::size_of::<f64>());
-    key_head_flag_kernel::launch::<f64, crate::SelectedRuntime>(
+    key_head_flag_kernel::launch::<f64>(
         &client,
         count.clone(),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(part_ids_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(flags_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(part_ids_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(flags_h.clone(), n) },
     );
 
     // Phase 2: exclusive scan of the flags → per-element run index (10-01 reuse,
@@ -73,27 +70,27 @@ fn run_partition_update(part_ids: &[u32], num_partitions: usize) -> (Vec<u32>, V
     // Phase 3: offsets scatter + compact run_keys/run_starts.
     let run_keys_h = client.empty(num_runs * std::mem::size_of::<u32>());
     let run_starts_h = client.empty(num_runs * std::mem::size_of::<u32>());
-    update_partition_offsets_kernel::launch::<f64, crate::SelectedRuntime>(
+    update_partition_offsets_kernel::launch::<f64>(
         &client,
         count.clone(),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(part_ids_h, n) },
-        unsafe { ArrayArg::from_raw_parts(flags_h, n) },
-        unsafe { ArrayArg::from_raw_parts(run_ids_h, n) },
-        unsafe { ArrayArg::from_raw_parts(offsets_h.clone(), num_partitions) },
-        unsafe { ArrayArg::from_raw_parts(run_keys_h.clone(), num_runs) },
-        unsafe { ArrayArg::from_raw_parts(run_starts_h.clone(), num_runs) },
+        unsafe { BufferArg::from_raw_parts(part_ids_h, n) },
+        unsafe { BufferArg::from_raw_parts(flags_h, n) },
+        unsafe { BufferArg::from_raw_parts(run_ids_h, n) },
+        unsafe { BufferArg::from_raw_parts(offsets_h.clone(), num_partitions) },
+        unsafe { BufferArg::from_raw_parts(run_keys_h.clone(), num_runs) },
+        unsafe { BufferArg::from_raw_parts(run_starts_h.clone(), num_runs) },
     );
 
     // Phase 4: per-run sizes (one lane per run).
     let runs_cubes = num_runs.div_ceil(cube_dim()).max(1);
-    update_partition_sizes_kernel::launch::<f64, crate::SelectedRuntime>(
+    update_partition_sizes_kernel::launch::<f64>(
         &client,
         CubeCount::Static(runs_cubes as u32, 1, 1),
         dim32,
-        unsafe { ArrayArg::from_raw_parts(run_keys_h, num_runs) },
-        unsafe { ArrayArg::from_raw_parts(run_starts_h, num_runs) },
-        unsafe { ArrayArg::from_raw_parts(sizes_h.clone(), num_partitions) },
+        unsafe { BufferArg::from_raw_parts(run_keys_h, num_runs) },
+        unsafe { BufferArg::from_raw_parts(run_starts_h, num_runs) },
+        unsafe { BufferArg::from_raw_parts(sizes_h.clone(), num_partitions) },
         n as u32,
         num_runs as u32,
     );

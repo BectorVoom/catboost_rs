@@ -66,12 +66,12 @@ use crate::SelectedRuntime;
 /// `-inf` literal; no host reach.
 #[cube(launch)]
 fn cholesky_solve_kernel(
-    matrices: &Array<f64>,
-    ders: &Array<f64>,
-    reg_params: &Array<f64>,
-    dims: &Array<u32>,
-    out: &mut Array<f64>,
-    scratch: &mut Array<f64>,
+    matrices: &[f64],
+    ders: &[f64],
+    reg_params: &[f64],
+    dims: &[u32],
+    out: &mut [f64],
+    scratch: &mut [f64],
 ) {
     if ABSOLUTE_POS == 0 {
         let n = dims[0] as usize;
@@ -315,7 +315,7 @@ fn scratch_len(n: usize) -> CbResult<usize> {
 /// launch, no 0-len read).
 #[cfg_attr(feature = "wgpu", allow(unused_variables))]
 pub(crate) fn launch_cholesky_solve(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
+    client: &cubecl::client::Client,
     matrices_h: &Handle,
     ders_h: &Handle,
     n: usize,
@@ -367,17 +367,17 @@ pub(crate) fn launch_cholesky_solve(
 
         // Serial single-thread launch (unit 0 loops the batch); one cube, one unit.
         let count = CubeCount::Static(1, 1, 1);
-        let dim = CubeDim { x: 1, y: 1, z: 1 };
-        cholesky_solve_kernel::launch::<SelectedRuntime>(
+        let dim = CubeDim::new_1d(1);
+        cholesky_solve_kernel::launch(
             client,
             count,
             dim,
-            unsafe { ArrayArg::from_raw_parts(matrices_h.clone(), mat_len) },
-            unsafe { ArrayArg::from_raw_parts(ders_h.clone(), der_len) },
-            unsafe { ArrayArg::from_raw_parts(reg_h, 2) },
-            unsafe { ArrayArg::from_raw_parts(dims_h, 3) },
-            unsafe { ArrayArg::from_raw_parts(out.clone(), out_len) },
-            unsafe { ArrayArg::from_raw_parts(scratch, scr_len) },
+            unsafe { BufferArg::from_raw_parts(matrices_h.clone(), mat_len) },
+            unsafe { BufferArg::from_raw_parts(ders_h.clone(), der_len) },
+            unsafe { BufferArg::from_raw_parts(reg_h, 2) },
+            unsafe { BufferArg::from_raw_parts(dims_h, 3) },
+            unsafe { BufferArg::from_raw_parts(out.clone(), out_len) },
+            unsafe { BufferArg::from_raw_parts(scratch, scr_len) },
         );
         Ok(out)
     }
@@ -386,10 +386,7 @@ pub(crate) fn launch_cholesky_solve(
 /// Read a resident f64 handle back to a host `Vec<f64>` (the self-oracle seam; NOT the residency
 /// path). A read-back failure surfaces [`CbError::Degenerate`], never a silent zero buffer.
 #[cfg(not(feature = "wgpu"))]
-fn read_f64(
-    client: &cubecl::client::ComputeClient<SelectedRuntime>,
-    handle: Handle,
-) -> CbResult<Vec<f64>> {
+fn read_f64(client: &cubecl::client::Client, handle: Handle) -> CbResult<Vec<f64>> {
     let bytes = client
         .read_one(handle)
         .map_err(|e| CbError::Degenerate(format!("Cholesky solve read-back failed: {e:?}")))?;
@@ -429,8 +426,8 @@ pub(crate) fn solve_pairwise_leaf_values_host(
     }
     #[cfg(not(feature = "wgpu"))]
     {
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
         let mat_h = client.create(cubecl::bytes::Bytes::from_elems(weight_sums.to_vec()));
         let der_h = client.create(cubecl::bytes::Bytes::from_elems(der_sums.to_vec()));
         let handle = launch_cholesky_solve(
@@ -479,8 +476,8 @@ pub(crate) fn score_pairwise_cholesky_host(
     }
     #[cfg(not(feature = "wgpu"))]
     {
-        let device = <SelectedRuntime as cubecl::Runtime>::Device::default();
-        let client = <SelectedRuntime as cubecl::Runtime>::client(&device);
+        let device = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::Device::default();
+        let client = <SelectedRuntime as cubecl_runtime::runtime::Runtime>::client(&device);
         let mat_h = client.create(cubecl::bytes::Bytes::from_elems(weight_sum.to_vec()));
         let der_h = client.create(cubecl::bytes::Bytes::from_elems(der_sum.to_vec()));
         let handle = launch_cholesky_solve(

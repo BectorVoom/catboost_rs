@@ -12,6 +12,7 @@
 //! (NOT the signed-off GPU-06 epsilon); f64 arithmetic here is elementwise so exact.
 
 use cubecl::prelude::*;
+use cubecl_runtime::runtime::Runtime;
 
 use crate::kernels::{
     fill_kernel, gather_kernel, vector_add_kernel, vector_div_kernel, vector_mul_kernel,
@@ -30,24 +31,14 @@ fn cube_dim() -> usize {
 /// device result is bit-exact with the serial f64 reference for f64 inputs.
 const ABS_TOL: f64 = 1e-12;
 
-fn client_dim(
-    n: usize,
-) -> (
-    cubecl::client::ComputeClient<crate::SelectedRuntime>,
-    CubeCount,
-    CubeDim,
-) {
+fn client_dim(n: usize) -> (cubecl::client::Client, CubeCount, CubeDim) {
     let device = <crate::SelectedRuntime as Runtime>::Device::default();
     let client = <crate::SelectedRuntime as Runtime>::client(&device);
     let n_cubes = n.div_ceil(cube_dim()).max(1);
     (
         client,
         CubeCount::Static(n_cubes as u32, 1, 1),
-        CubeDim {
-            x: cube_dim() as u32,
-            y: 1,
-            z: 1,
-        },
+        CubeDim::new_1d(cube_dim() as u32),
     )
 }
 
@@ -56,12 +47,12 @@ fn run_fill(n: usize, value: f64) -> Vec<f64> {
     let (client, count, dim) = client_dim(n);
     let buf_h = client.empty(n * std::mem::size_of::<f64>());
     let val_h = client.create(cubecl::bytes::Bytes::from_elems(vec![value]));
-    fill_kernel::launch::<f64, crate::SelectedRuntime>(
+    fill_kernel::launch::<f64>(
         &client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(buf_h.clone(), n) },
-        unsafe { ArrayArg::from_raw_parts(val_h, 1) },
+        unsafe { BufferArg::from_raw_parts(buf_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(val_h, 1) },
     );
     let b = client.read_one(buf_h).unwrap();
     bytemuck::cast_slice::<u8, f64>(&b).to_vec()
@@ -74,13 +65,13 @@ fn run_gather(src: &[f64], idx: &[u32]) -> Vec<f64> {
     let src_h = client.create(cubecl::bytes::Bytes::from_elems(src.to_vec()));
     let idx_h = client.create(cubecl::bytes::Bytes::from_elems(idx.to_vec()));
     let out_h = client.empty(n * std::mem::size_of::<f64>());
-    gather_kernel::launch::<f64, crate::SelectedRuntime>(
+    gather_kernel::launch::<f64>(
         &client,
         count,
         dim,
-        unsafe { ArrayArg::from_raw_parts(src_h, src.len()) },
-        unsafe { ArrayArg::from_raw_parts(idx_h, n) },
-        unsafe { ArrayArg::from_raw_parts(out_h.clone(), n) },
+        unsafe { BufferArg::from_raw_parts(src_h, src.len()) },
+        unsafe { BufferArg::from_raw_parts(idx_h, n) },
+        unsafe { BufferArg::from_raw_parts(out_h.clone(), n) },
     );
     let b = client.read_one(out_h).unwrap();
     bytemuck::cast_slice::<u8, f64>(&b).to_vec()
@@ -102,22 +93,14 @@ fn run_vector(a: &[f64], b: &[f64], op: VecOp) -> Vec<f64> {
     let a_h = client.create(cubecl::bytes::Bytes::from_elems(a.to_vec()));
     let b_h = client.create(cubecl::bytes::Bytes::from_elems(b.to_vec()));
     let out_h = client.empty(n * std::mem::size_of::<f64>());
-    let a_arg = unsafe { ArrayArg::from_raw_parts(a_h, n) };
-    let b_arg = unsafe { ArrayArg::from_raw_parts(b_h, n) };
-    let out_arg = unsafe { ArrayArg::from_raw_parts(out_h.clone(), n) };
+    let a_arg = unsafe { BufferArg::from_raw_parts(a_h, n) };
+    let b_arg = unsafe { BufferArg::from_raw_parts(b_h, n) };
+    let out_arg = unsafe { BufferArg::from_raw_parts(out_h.clone(), n) };
     match op {
-        VecOp::Add => vector_add_kernel::launch::<f64, crate::SelectedRuntime>(
-            &client, count, dim, a_arg, b_arg, out_arg,
-        ),
-        VecOp::Sub => vector_sub_kernel::launch::<f64, crate::SelectedRuntime>(
-            &client, count, dim, a_arg, b_arg, out_arg,
-        ),
-        VecOp::Mul => vector_mul_kernel::launch::<f64, crate::SelectedRuntime>(
-            &client, count, dim, a_arg, b_arg, out_arg,
-        ),
-        VecOp::Div => vector_div_kernel::launch::<f64, crate::SelectedRuntime>(
-            &client, count, dim, a_arg, b_arg, out_arg,
-        ),
+        VecOp::Add => vector_add_kernel::launch::<f64>(&client, count, dim, a_arg, b_arg, out_arg),
+        VecOp::Sub => vector_sub_kernel::launch::<f64>(&client, count, dim, a_arg, b_arg, out_arg),
+        VecOp::Mul => vector_mul_kernel::launch::<f64>(&client, count, dim, a_arg, b_arg, out_arg),
+        VecOp::Div => vector_div_kernel::launch::<f64>(&client, count, dim, a_arg, b_arg, out_arg),
     }
     let bytes = client.read_one(out_h).unwrap();
     bytemuck::cast_slice::<u8, f64>(&bytes).to_vec()
